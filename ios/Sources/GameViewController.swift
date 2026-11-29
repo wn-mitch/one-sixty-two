@@ -51,7 +51,9 @@ final class GameViewController: UIViewController {
         case .success(let url):
             launchURL = url
             urlPolicy = GameURLPolicy(appURL: url)
-            load(url: url)
+            let path = Self.pendingPath
+            Self.pendingPath = nil
+            load(url: path.flatMap { URL(string: $0, relativeTo: url)?.absoluteURL } ?? url)
         case .failure(let error):
             showFailure(error.message)
         }
@@ -170,6 +172,19 @@ final class GameViewController: UIViewController {
             retryButton.centerXAnchor.constraint(equalTo: failureView.centerXAnchor),
             retryButton.bottomAnchor.constraint(equalTo: failureView.bottomAnchor, constant: -24)
         ])
+    }
+
+    /// A path opened before any game view loaded, such as a notification tap that launched the app.
+    private static var pendingPath: String?
+
+    /// Opens a same-origin path, such as `/daily` from the daily reminder.
+    static func open(path: String, in game: GameViewController?) {
+        guard let game, let launchURL = game.launchURL else {
+            pendingPath = path
+            return
+        }
+        guard let url = URL(string: path, relativeTo: launchURL)?.absoluteURL else { return }
+        game.load(url: url)
     }
 
     private func load(url: URL) {
