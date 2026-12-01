@@ -13,6 +13,8 @@
 	import type { MediaManifest } from '../media/types.ts';
 	import type { WarRankings } from '../rankings/types.ts';
 	import { createShareRenderModel } from '../share/model.ts';
+	import { resolveShareStyle } from '../share/style.ts';
+	import { shopState } from '../cosmetics/store.svelte.ts';
 	import type { ShareAction, ShareFormat, SharePublication, ShareRenderModel } from '../share/types.ts';
 	import type { SeasonResult } from '../sim/types.ts';
 	import type { NewCard, NewSticker } from '../collection/collection.ts';
@@ -135,7 +137,11 @@
 	const resultsReviewId = 'results-card-review';
 
 	let resultsModel = $derived(createResultsModel({ result, draft, profiles, manifest, rankings }));
-	let shareModel = $derived(createShareRenderModel({ result, draft, profiles, manifest, media, rankings, scouting: scouting?.label }));
+	// Only the player's own season wears their share style; it matches what `publishSeason` draws.
+	let shareStyle = $derived(ownSeason ? resolveShareStyle(shopState.snapshot?.shareStyle, shopState.snapshot?.tagName, media) : null);
+	// An era look prints only the Cards layout, so the quick share uses it whenever one is equipped.
+	let quickFormat = $derived<ShareFormat>(shareStyle?.era ? 'fan' : 'field');
+	let shareModel = $derived(createShareRenderModel({ result, draft, profiles, manifest, media, rankings, scouting: scouting?.label, style: shareStyle }));
 	let cardViews = $derived<ReadonlyMap<string, CardViewModel>>(
 		new Map(shareModel.cards.map((entry) => [entry.seasonId, entry.card]))
 	);
@@ -264,8 +270,8 @@
 		{/snippet}
 		{#snippet actions()}
 			<div class="share-shortcuts">
-				<button class="primary" type="button" disabled={sharing} onclick={() => onShare('challenge', 'field', shareModel)}>{sharing ? 'Preparing…' : 'Challenge a friend'}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 11l6-6M6 5h5v5"></path></svg></button>
-				<button class="secondary" type="button" title="Copy link" disabled={sharing} onclick={() => onShare('copy-link', 'field', shareModel)}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"></path></svg><span class="action-label">{sharing ? 'Preparing…' : 'Copy link'}</span></button>
+				<button class="primary" type="button" disabled={sharing} onclick={() => onShare('challenge', quickFormat, shareModel)}>{sharing ? 'Preparing…' : 'Challenge a friend'}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 11l6-6M6 5h5v5"></path></svg></button>
+				<button class="secondary" type="button" title="Copy link" disabled={sharing} onclick={() => onShare('copy-link', quickFormat, shareModel)}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"></path></svg><span class="action-label">{sharing ? 'Preparing…' : 'Copy link'}</span></button>
 			</div>
 			<div class="more-actions">
 				<a class="button" href={headToHeadHref}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 5.5h9l-2.5-2.5M13 10.5H4l2.5 2.5"></path></svg>Head-to-head with this team</a>

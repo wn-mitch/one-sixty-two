@@ -1,6 +1,7 @@
 import { appearanceFor, colorwayItemId, COSMETICS, costOf, itemsForTier, type CustomTier } from './catalogue.ts';
 import { CARD_ERAS, type CardEra } from '../cards/era.ts';
 import type { Db, Row, Statement } from '../storage/sql.ts';
+import { isNameplateFinish, NAMEPLATE_ITEM, NO_SHARE_STYLE, type ShareStyleChoice } from '../share/style.ts';
 
 export type EquippedFinish = { itemId: string | null; colorway: string | null };
 
@@ -12,6 +13,10 @@ export type ShopSnapshot = {
  equipped: Partial<Record<CustomTier, { itemId: string; colorway: string | null }>>;
  /** Card factory choices: one era's finish for one tier, overriding `equipped`. A null item keeps the era's own finish. */
  eras: Partial<Record<CustomTier, Partial<Record<CardEra, EquippedFinish>>>>;
+ /** How this device's share images are drawn. */
+ shareStyle: ShareStyleChoice;
+ /** The board name the daily board last accepted from this device: the only name a nameplate prints. */
+ tagName: string | null;
 };
 
 /** Coins earned by play, plus purchased coins not taken back by a refund, less what unlocks cost. */
@@ -21,18 +26,23 @@ export const BALANCE_SQL = `((SELECT COALESCE(SUM(credit), 0) FROM shop_completi
 
 /** Read all three parts from one SQLite snapshot, even when another tab is buying a finish. */
 export async function readShop(db: Db): Promise<ShopSnapshot> {
- const rows = await db.all<Row & { balance: number; first: number; owned: string; equipped: string; eras: string }>(`SELECT
+ const rows = await db.all<Row & { balance: number; first: number; owned: string; equipped: string; eras: string; style: string | null; tag_name: string | null }>(`SELECT
   ${BALANCE_SQL} AS balance,
   NOT EXISTS (SELECT 1 FROM shop_completions) AS first,
   (SELECT json_group_array(item_id) FROM (SELECT item_id FROM shop_owned ORDER BY item_id)) AS owned,
   (SELECT json_group_object(tier, json_object('itemId', item_id, 'colorway', colorway)) FROM shop_equipped) AS equipped,
-  (SELECT json_group_array(json_object('tier', tier, 'era', era, 'itemId', item_id, 'colorway', colorway)) FROM shop_era_equipped) AS eras`);
+  (SELECT json_group_array(json_object('tier', tier, 'era', era, 'itemId', item_id, 'colorway', colorway)) FROM shop_era_equipped) AS eras,
+  (SELECT json_object('theme', theme, 'plate', plate, 'nameplate', nameplate) FROM share_style WHERE id = 1) AS style,
+  (SELECT board_name FROM daily_runs WHERE board_name IS NOT NULL ORDER BY date DESC LIMIT 1) AS tag_name`);
  const row = rows[0];
  const eras: ShopSnapshot['eras'] = {};
  for (const { tier, era, itemId, colorway } of JSON.parse(row.eras) as ({ tier: CustomTier; era: CardEra } & EquippedFinish)[]) {
   (eras[tier] ??= {})[era] = { itemId, colorway };
  }
- return { balance: row.balance, firstSeasonBonus: row.first === 1, owned: JSON.parse(row.owned), equipped: JSON.parse(row.equipped), eras };
+ return {
+  balance: row.balance, firstSeasonBonus: row.first === 1, owned: JSON.parse(row.owned), equipped: JSON.parse(row.equipped), eras,
+  shareStyle: row.style ? JSON.parse(row.style) : NO_SHARE_STYLE, tagName: row.tag_name
+ };
 }
 
 /** The caller includes this receipt in the same transaction as its own completed season. */
@@ -130,4 +140,22 @@ export async function equipCosmetic(db: Db, target: FinishTarget, id: string | n
 export async function resetEra(db: Db, tier: CustomTier, era: CardEra): Promise<void> {
  checkChoice({ tier, era }, null, null);
  await db.run([{ sql: 'DELETE FROM shop_era_equipped WHERE tier = ? AND era = ?', bind: [tier, era] }]);
+}
+
+/** The unlocks a share style needs: its theme, its plate, and the nameplate when the tag shows. */
+export function shareStyleUnlocks(choice: ShareStyleChoice): string[] {
+ return [choice.theme, choice.plate, choice.nameplate === null ? null : NAMEPLATE_ITEM].filter((id): id is string => id !== null);
+}
+
+/** Unlocks what the style still needs and applies it in one transaction, like `unlockAndEquip`. */
+export async function setShareStyle(db: Db, choice: ShareStyleChoice): Promise<void> {
+ const kind = (id: string | null) => id === null ? null : COSMETICS.find(item => item.id === id)?.kind;
+ if (choice.theme !== null && kind(choice.theme) !== 'theme') throw new Error('Unknown team theme.');
+ if (choice.plate !== null && kind(choice.plate) !== 'share-plate') throw new Error('Unknown share plate.');
+ if (choice.nameplate !== null && !isNameplateFinish(choice.nameplate)) throw new Error('Unknown nameplate finish.');
+ await db.run([...shareStyleUnlocks(choice).map(ownStatement), {
+  sql: `INSERT INTO share_style (id, theme, plate, nameplate) VALUES (1, ?, ?, ?)
+   ON CONFLICT (id) DO UPDATE SET theme = excluded.theme, plate = excluded.plate, nameplate = excluded.nameplate`,
+  bind: [choice.theme, choice.plate, choice.nameplate]
+ }]);
 }

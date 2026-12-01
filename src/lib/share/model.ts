@@ -8,6 +8,7 @@ import type { WarRankings } from '../rankings/types.ts';
 import type { ScoutingLabel } from '../game/scouting.ts';
 import type { SeasonResult } from '../sim/types.ts';
 import { validateProfile } from '../sim/validation.ts';
+import type { ShareStyle } from './style.ts';
 import type { ShareFormat, ShareRecord, ShareRenderModel, ShareStadium } from './types.ts';
 
 export interface CreateShareRenderModelInput {
@@ -19,6 +20,8 @@ export interface CreateShareRenderModelInput {
 	rankings: WarRankings | null;
 	/** The draft's scouting label from `scoutingReport`, when card values and rankings have loaded. */
 	scouting?: ScoutingLabel | null;
+	/** The device's share style from `resolveShareStyle`; only the player's own seasons wear one. */
+	style?: ShareStyle | null;
 }
 
 
@@ -174,6 +177,7 @@ export function shareImageUrls(input: Omit<CreateShareRenderModelInput, 'result'
 	const stadium = manifest.stadiums.find(item => item.ref.id === draft.homeStadium?.id && item.ref.version === draft.homeStadium?.version);
 	const photo = stadium ? venuePhoto(media, stadium.franchiseId) : null;
 	if (photo) urls.push(photo.url);
+	if (input.style?.theme?.logo) urls.push(input.style.theme.logo);
 	return urls;
 }
 
@@ -232,7 +236,8 @@ export function createShareRenderModel(input: CreateShareRenderModelInput): Shar
 		battingOrder: [...draft.battingOrder],
 		starterOrder: [...draft.starterOrder],
 		...(draft.daily === undefined ? {} : { daily: draft.daily }),
-		...(input.scouting ? { scouting: input.scouting } : {})
+		...(input.scouting ? { scouting: input.scouting } : {}),
+		...(input.style ? { style: input.style } : {})
 	};
 }
 

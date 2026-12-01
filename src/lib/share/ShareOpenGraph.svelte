@@ -4,19 +4,25 @@
 	import GradeBadge from '../components/GradeBadge.svelte';
 	import { dailyLabel } from '../game/daily.ts';
 	import { gradeRange, seasonGrade } from '../game/grade.ts';
+	import EraPennant from './EraPennant.svelte';
+	import { eraParts, fitLine } from './era.ts';
 	import { previewCards } from './og-cards.ts';
+	import { shareStyleVars } from './style.ts';
 	import type { ShareRenderModel } from './types.ts';
 
 	/**
 	 * The season's 1200×630 link preview, published only as `og:image`: the record large enough to
 	 * read in a chat thumbnail, the grade and two season facts, the daily stamp on a daily run, and the
 	 * roster's best cards laid out as a collage on the right. Every length is a share of the frame's width, like the site preview it stands beside.
+	 * An era look frames it in its tier's material, sets the board name in the era's type in place of the
+	 * wordmark, and pins the club pennant over the collage.
 	 */
 	let { model }: { model: ShareRenderModel } = $props();
 	let hydrated = $state(false);
 	const record = $derived(model.record);
 	const grade = $derived(seasonGrade(record.wins, record.losses));
 	const collage = $derived(previewCards(model.cards));
+	const era = $derived(model.style?.era ? eraParts(model) : null);
 	const facts = $derived([
 		record.firstLoss === null ? 'No losses' : `First loss: Game ${record.firstLoss}`,
 		`${record.longestWinningStreak}-game win streak`
@@ -28,6 +34,7 @@
 
 <section
 	class="og"
+	style={shareStyleVars(model.style)}
 	data-share-artwork
 	data-share-format="og"
 	data-share-hydrated={hydrated}
@@ -39,7 +46,8 @@
 >
 	<div class="copy">
 		<div class="masthead">
-			<strong class="wordmark"><i aria-hidden="true"></i>162-0</strong>
+			{#if era}<strong class={['headline', `era-${model.style?.era}`, `tier-${era.tier}`]} style={era.vars} use:fitLine={era.headline}>{era.headline}</strong>
+			{:else}<strong class="wordmark"><i aria-hidden="true"></i>162-0</strong>{/if}
 			{#if model.daily}<span class="daily">Daily <b>{dailyLabel(model.daily)}</b></span>{/if}
 		</div>
 		<div class="final">
@@ -57,30 +65,42 @@
 			</span>
 		{/each}
 	</div>
+	{#if era?.club}<div class="pennant-slot" style={`${era.vars};--pennant-w:24cqw`}><EraPennant club={era.club} logo={era.logo} tier={era.tier} /></div>{/if}
+	{#if era}<i class={['edge', `tier-${era.tier}`]} style={era.vars} aria-hidden="true"></i>{/if}
 </section>
 
 <style>
-	.og { position:relative; box-sizing:border-box; width:100%; aspect-ratio:1200/630; container-type:inline-size; overflow:hidden; background:radial-gradient(120% 140% at 85% 30%, oklch(26% .02 255), oklch(14% .009 255) 60%); color:oklch(97% .006 255); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; font-variant-numeric:tabular-nums; line-height:1; isolation:isolate; }
+	.og { position:relative; box-sizing:border-box; width:100%; aspect-ratio:1200/630; container-type:inline-size; overflow:hidden; background:radial-gradient(120% 140% at 85% 30%, var(--share-raised, oklch(26% .02 255)), var(--share-bg, oklch(14% .009 255)) 60%); color:var(--share-ink, oklch(97% .006 255)); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; font-variant-numeric:tabular-nums; line-height:1; isolation:isolate; }
 	.copy { position:absolute; z-index:2; left:5cqw; top:4.6cqw; bottom:4.6cqw; width:44cqw; display:flex; flex-direction:column; align-items:flex-start; gap:2cqw; }
 	.wordmark { display:inline-flex; align-items:center; gap:1.3cqw; font-size:4.4cqw; font-weight:850; letter-spacing:-.04em; }
-	.masthead { display:flex; align-items:center; gap:2.4cqw; }
+	.masthead { display:flex; align-items:center; gap:2.4cqw; max-width:100%; }
+	/* The board name in the era's own type, filled with the tier's metal. */
+	.headline { min-width:0; flex:0 1 auto; max-width:100%; overflow:hidden; white-space:nowrap; padding:0 .6cqw .3cqw 0; font:900 5.6cqw / 1.05 'Barlow Condensed', sans-serif; letter-spacing:.01em; text-transform:uppercase; background:var(--stamp); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.15cqw .2cqw 0 rgb(0 0 0 / .55)); }
+	.headline.tier-gem { background:var(--holo); -webkit-background-clip:text; background-clip:text; }
+	.era-1950s { font:italic 700 5.4cqw / 1.1 'Roboto Serif', serif; text-transform:none; letter-spacing:-.01em; }
+	.era-1980s, .era-1990s { font-style:italic; }
+	.era-2000s { font-weight:700; }
+	.edge { position:absolute; inset:0; z-index:4; pointer-events:none; border:1cqw solid transparent; background:var(--stamp) border-box; -webkit-mask:linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0); mask:linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0); }
+	.edge.tier-gem { border-width:1.4cqw; background:var(--ring) border-box; }
+	/* Pinned over the collage's top-left corner, like a pennant tacked to the same board. */
+	.pennant-slot { position:absolute; z-index:3; left:49cqw; top:3cqw; }
 	/* The daily run's stamp, as on results, the share images and the site preview. */
-	.daily { padding:.8cqw 1.6cqw; border:.3cqw solid oklch(83% .16 120); color:oklch(83% .16 120); font:italic 800 2.6cqw / 1 'Barlow Condensed', sans-serif; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; transform:rotate(-3deg); }
-	.daily b { color:oklch(97% .006 255); font-weight:800; }
+	.daily { padding:.8cqw 1.6cqw; border:.3cqw solid var(--share-accent, oklch(83% .16 120)); color:var(--share-accent, oklch(83% .16 120)); font:italic 800 2.6cqw / 1 'Barlow Condensed', sans-serif; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; transform:rotate(-3deg); }
+	.daily b { color:var(--share-ink, oklch(97% .006 255)); font-weight:800; }
 	.wordmark i { display:block; width:1.7cqw; height:1.7cqw; border:.35cqw solid currentColor; transform:rotate(45deg); }
 	.final { display:grid; gap:.9cqw; }
-	.final small { color:oklch(76% .018 255); font:700 2.2cqw / 1 'Barlow Condensed', sans-serif; letter-spacing:.08em; text-transform:uppercase; }
+	.final small { color:var(--share-muted, oklch(76% .018 255)); font:700 2.2cqw / 1 'Barlow Condensed', sans-serif; letter-spacing:.08em; text-transform:uppercase; }
 	.record { display:flex; align-items:baseline; gap:1cqw; font-size:13.5cqw; font-weight:850; letter-spacing:-.05em; line-height:.82; white-space:nowrap; }
 	/* A three-digit total steps down so the record never runs under the collage. */
 	.record.long { font-size:11.4cqw; }
-	.record span { color:oklch(52% .016 255); font-weight:600; }
-	.record .losses { color:oklch(76% .018 255); }
+	.record span { color:var(--share-dim, oklch(52% .016 255)); font-weight:600; }
+	.record .losses { color:var(--share-muted, oklch(76% .018 255)); }
 	.grade { display:inline-flex; align-items:center; gap:1.4cqw; }
 	.badge { font-size:4.6cqw; }
-	.grade small { color:oklch(82% .016 255); font:700 2.3cqw / 1 'Barlow Condensed', sans-serif; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
-	.facts { margin:0; padding:0; list-style:none; display:grid; gap:.8cqw; color:oklch(86% .014 255); font-size:2.5cqw; font-weight:650; }
+	.grade small { color:var(--share-muted, oklch(82% .016 255)); font:700 2.3cqw / 1 'Barlow Condensed', sans-serif; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
+	.facts { margin:0; padding:0; list-style:none; display:grid; gap:.8cqw; color:var(--share-muted, oklch(86% .014 255)); font-size:2.5cqw; font-weight:650; }
 	.cta { margin-top:auto; font-size:2.8cqw; font-weight:800; letter-spacing:-.02em; white-space:nowrap; }
-	.cta em { font-style:normal; color:oklch(83% .16 120); }
+	.cta em { font-style:normal; color:var(--share-accent, oklch(83% .16 120)); }
 	/* Up to eight cards in two rows of four, each tipped slightly like prints pinned to a board. */
 	/* The collage clips at the frame's edge itself, so a tilted corner never counts as overflow that fails the capture. */
 	.collage { position:absolute; inset:4.6cqw 3.5cqw 4.6cqw 50cqw; display:grid; grid-template-columns:repeat(4, 1fr); align-content:center; justify-items:center; gap:1.6cqw 1.2cqw; overflow:hidden; padding:.8cqw; }

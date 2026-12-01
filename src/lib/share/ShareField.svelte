@@ -15,7 +15,7 @@
 	const art = $derived(fieldArt({ outline: [...stadium.outline] }));
 	const palette = $derived(stadium.color ? roles({ primary: stadium.color, secondary: STOCK }) : null);
 	const grade = $derived(seasonGrade(model.record.wins, model.record.losses));
-	const fieldStyle = $derived(palette ? `--stock: ${palette.field}; --stock-ink: ${palette.onField};` : undefined);
+	const fieldStyle = $derived(`--stock: ${palette?.field ?? 'oklch(27% .016 255)'}; --stock-ink: ${palette?.onField ?? 'oklch(97% .006 255)'};`);
 
 	/** The relievers sit under the rotation's columns so the grade ladder takes the closer's column below. */
 	const RELIEF_SHIFT: Partial<Record<Slot, number>> = { RP1: FIELD.slots.SP1.x - FIELD.slots.RP1.x, RP2: FIELD.slots.SP2.x - FIELD.slots.RP2.x, RP3: FIELD.slots.SP3.x - FIELD.slots.RP3.x };
@@ -28,7 +28,7 @@
 	function ignoreCardDetails(): void { /* Front-only export has no details action. */ }
 </script>
 
-<div class="field-card" style={`--field-ratio: ${FIELD.width} / ${FIELD.height}; --field-aspect: ${FIELD.width / FIELD.height};${fieldStyle ?? ''}`}>
+<div class="field-card" style={`--field-ratio: ${FIELD.width} / ${FIELD.height}; --field-aspect: ${FIELD.width / FIELD.height};${fieldStyle}`}>
 	<svg class="field-art" viewBox="0 0 {FIELD.width} {FIELD.height}" aria-hidden="true" focusable="false">
 		<rect class="stock" width={FIELD.width} height={FIELD.height} rx="14"></rect>
 		<rect class="ground" x={fieldWindow.x} y={fieldWindow.y} width={fieldWindow.width} height={fieldWindow.height} rx="6"></rect>
@@ -60,7 +60,7 @@
 	/* Draft field geometry in card units (FIELD), scaled by the field card's own width. */
 	.field-card { position:relative; width:min(100cqw, calc(100cqh * var(--field-aspect))); aspect-ratio:var(--field-ratio); container-type:inline-size; border-radius:calc(100cqi * 14 / 424); box-shadow:0 2cqw 4cqw oklch(8% .01 255 / .45); }
 	.field-art { position:absolute; inset:0; width:100%; height:100%; }
-	.stock { fill:var(--stock, oklch(27% .016 255)); }
+	.stock { fill:var(--stock); }
 	.ground { fill:oklch(19% .02 160); }
 	.fair { fill:oklch(24% .028 158); stroke:oklch(70% .02 255 / .45); stroke-width:2; }
 	.infield-dirt { fill:oklch(32% .035 65 / .7); }
@@ -71,8 +71,8 @@
 	.staff-plate { fill:oklch(17% .012 255 / .88); }
 	.park, .slot { position:absolute; left:var(--x); display:grid; justify-items:center; transform:translateX(-50%); }
 	.park-card img { display:block; width:100%; height:100%; object-fit:cover; border-radius:calc(100cqi * 2 / 424); }
-	.park-card b { display:-webkit-box; overflow:hidden; color:var(--stock-ink, oklch(97% .006 255)); font:italic 900 calc(100cqi * 8 / 424) / .95 'Barlow Condensed', sans-serif; text-transform:uppercase; -webkit-line-clamp:4; line-clamp:4; -webkit-box-orient:vertical; }
-	.park-card { display:block; width:var(--mini); aspect-ratio:5 / 7; padding:calc(100cqi * 3 / 424); box-sizing:border-box; overflow:hidden; border-radius:calc(100cqi * 4 / 424); background:var(--stock, oklch(27% .016 255)); box-shadow:0 .3rem .7rem oklch(8% .01 255 / .4); }
+	.park-card b { display:-webkit-box; overflow:hidden; color:var(--stock-ink); font:italic 900 calc(100cqi * 8 / 424) / .95 'Barlow Condensed', sans-serif; text-transform:uppercase; -webkit-line-clamp:4; line-clamp:4; -webkit-box-orient:vertical; }
+	.park-card { display:block; width:var(--mini); aspect-ratio:5 / 7; padding:calc(100cqi * 3 / 424); box-sizing:border-box; overflow:hidden; border-radius:calc(100cqi * 4 / 424); background:var(--stock); box-shadow:0 .3rem .7rem oklch(8% .01 255 / .4); }
 	.park { --mini:calc(100cqi * 56 / 424); top:calc(var(--y) - var(--mini) * .7); gap:calc(100cqi * 2 / 424); width:calc(100cqi * 80 / 424); }
 	.slot { --mini:calc(100cqi * 56 / 424); top:calc(var(--y) - var(--mini) * .7); gap:calc(100cqi * 2 / 424); width:calc(100cqi * 76 / 424); }
 	/* Staff columns are 101 units apart, so their captions get the extra width. */

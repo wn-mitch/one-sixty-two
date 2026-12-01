@@ -4,7 +4,7 @@ import { addPack, choosePack, commitPick, createDailyDraft, createDraft, reassig
 import { dailyRewardKey, libraryKey, saveSeason } from './library.ts';
 import { newCards, newStickers, type NewCard, type NewSticker } from '../collection/collection.ts';
 import { refreshStickers } from '../collection/store.svelte.ts';
-import { refreshShop } from '../cosmetics/store.svelte.ts';
+import { refreshShop, shopState } from '../cosmetics/store.svelte.ts';
 import { grantedReward, type SeasonReward } from '../cosmetics/ledger.ts';
 import { loadDailyStandings, saveBoardName, savedBoardName, type DailyStandingsView } from './standings.ts';
 import { submitStadiumRun, type StadiumStandingsView } from './stadium-standings.ts';
@@ -34,6 +34,7 @@ import type { SeasonInput, SeasonResult, WorkerResponse } from '../sim/types.ts'
 import { PUBLISHED_FORMATS, type ShareAction, type ShareFormat, type SharePublication, type ShareRenderModel } from '../share/types.ts';
 import { holdRasterization, renderSharePng, slowCaptureDevice, untilRasterAllowed, warmShareCapture } from '../share/render.ts';
 import { createShareRenderModel, shareImageUrls } from '../share/model.ts';
+import { resolveShareStyle } from '../share/style.ts';
 import { loadMedia } from '../media/client.ts';
 import type { MediaManifest } from '../media/types.ts';
 import { loadRankings } from '../rankings/client.ts';
@@ -201,7 +202,8 @@ export class Session {
    loadCardValues(manifest).catch(() => null)
   ]).then(([media, rankings, values]) => ({ media, rankings, scouting: rankings && values ? scoutingLabelOf(draft, manifest, values, rankings) : null }));
   this.shareAssets = { epoch: this.epoch, assets };
-  void assets.then(({ media, rankings }) => warmShareCapture(shareImageUrls({ draft, profiles, manifest, media, rankings }))).catch(() => undefined);
+  void assets.then(({ media, rankings }) => warmShareCapture(shareImageUrls({ draft, profiles, manifest, media, rankings,
+   style: resolveShareStyle(shopState.snapshot?.shareStyle, shopState.snapshot?.tagName, media) }))).catch(() => undefined);
  }
 
  /**
@@ -217,7 +219,8 @@ export class Session {
   const ready = slowCaptureDevice() ? Promise.all([this.shareAssets!.assets, untilRasterAllowed()]).then(([assets]) => assets) : this.shareAssets!.assets;
   void ready.then(({ media, rankings, scouting }) => {
    if (epoch !== this.epoch) return;
-   return this.publishImages(draft, createShareRenderModel({ draft, result, profiles, manifest, media, rankings, scouting }));
+   const style = resolveShareStyle(shopState.snapshot?.shareStyle, shopState.snapshot?.tagName, media);
+   return this.publishImages(draft, createShareRenderModel({ draft, result, profiles, manifest, media, rankings, scouting, style }));
   }).catch(() => undefined);
  }
 

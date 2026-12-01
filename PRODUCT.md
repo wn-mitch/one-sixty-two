@@ -65,6 +65,8 @@ The entry label is `Support 162-0`. Describe offers as purchases, not charitable
 
 The base USD exchange rate is **4 coins per $1**, or **$0.25 per coin**. “Coins” means the same Plate Store currency called tokens here, not a second balance or a code-wide rename. The intended redemption price is **1 coin per cosmetic plate**, interpreting the $0.25-per-cosmetic target; this is a pricing commitment, not a verified claim about the current implementation. Preserve one earned coin per draft, so each draft earns one cosmetic's worth of currency. Earned and purchased coins buy the same cosmetics.
 
+Share image styles are priced separately from card finishes, because they are a bigger, more visible purchase and a regular daily player earns about 60 coins a month: a **team theme costs 10 coins**, a **share plate 20**, and the **nameplate tag 5**, with every nameplate finish included. Card plates, films and colorways stay at 1 coin.
+
 Keep the exchange rate flat, without bulk discounts or bonus-coin pressure. Illustrative offers—not configured store products—are:
 
 | Base USD price | Coins |

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import WinChart from '#lib/components/WinChart.svelte';
-	import { dailyLabel } from '#lib/game/daily.ts';
+	import { dailyDate, dailyLabel } from '#lib/game/daily.ts';
 	import { dailyEntry, loadDailyBoard, reportDailyName, type DailyBoardView } from '#lib/game/standings.ts';
 	import { deviceDb } from '#lib/storage/db.ts';
 	import type { PageProps } from './$types';
@@ -19,6 +19,8 @@
 	let reported = $state(new Set<string>());
 	let reportError = $state('');
 	let request = 0;
+	/** `/daily` reopens today's finished run, so only today's board links back to its results. */
+	const backToResults = $derived(mine !== null && data.date === dailyDate());
 	const count = (value: number) => value.toLocaleString('en-US');
 	const signed = (value: number) => value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '±0';
 
@@ -66,6 +68,7 @@
 
 <main class="board-page">
 	<header>
+		{#if backToResults}<a class="back" href="/daily"><span aria-hidden="true">‹</span> Back to results</a>{/if}
 		<h1>Daily <span>{label}</span> leaderboard</h1>
 		{#if view}
 			<p class="lede">{view.total === 0 ? 'No runs yet.' : `${count(view.total)} daily ${view.total === 1 ? 'run' : 'runs'}${view.final ? '' : ' so far'}.`} Entries appear once verified automatically.</p>
@@ -111,6 +114,7 @@
 
 <style>
 	.board-page { width: min(100%, 44rem); margin-inline: auto; padding: var(--space-8) 0 var(--space-16); display: grid; gap: var(--space-6); }
+	.back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2.75rem; margin-bottom: var(--space-2); font-weight: 700; }
 	h1 { margin: 0; font-size: clamp(var(--text-2xl), 7vw, var(--text-3xl)); }
 	h1 span { color: var(--accent); }
 	.lede { margin: var(--space-2) 0 0; color: var(--muted); }

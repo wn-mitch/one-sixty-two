@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, draftChoice, draftStatus, initialDraft, wornChoice } from './factory.ts';
 import type { ShopSnapshot } from './ledger.ts';
+import { NO_SHARE_STYLE } from '../share/style.ts';
 
 const snapshot: ShopSnapshot = {
 	balance: 0, firstSeasonBonus: false, owned: ['film:mojo'],
 	equipped: { gem: { itemId: 'film:mojo', colorway: null } },
-	eras: { gem: { '1980s': { itemId: null, colorway: 'ice' } } }
+	eras: { gem: { '1980s': { itemId: null, colorway: 'ice' } } },
+	shareStyle: NO_SHARE_STYLE, tagName: null
 };
 
 describe('factory choices', () => {

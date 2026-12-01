@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import ScreenLoading from '#lib/components/ScreenLoading.svelte';
 	import FinishShop from '#lib/components/FinishShop.svelte';
+	import ShareStyleShop from '#lib/components/ShareStyleShop.svelte';
 	import TokenAmount from '#lib/components/TokenAmount.svelte';
 	import SupportOffers from '#lib/components/SupportOffers.svelte';
 	import { supportAvailable } from '#lib/cosmetics/support.ts';
@@ -125,10 +126,12 @@
 		<FinishShop bind:tier snapshot={shopState.snapshot} {cards} {loading} {error} {busy} onRetry={retry} onUnlock={unlock} />
 	{/if}
 	{#if mediaNotice}<p class="muted" role="status">{mediaNotice}</p>{/if}
+	{#if !initialLoading}<ShareStyleShop snapshot={shopState.snapshot} />{/if}
 	{#if support}<SupportOffers />{/if}
 	<details class="earning">
 		<summary>How tokens &amp; unlocks work</summary>
 		<p>Finish any season to earn 1 token (your first earns 2, and the daily earns 2). Replays and head-to-head series don’t earn tokens.</p>
+		<p>Share image styles cost more: a team theme is 10 tokens, a share plate 20, and the nameplate 5 with every finish. They change only the images your own seasons share.</p>
 		<p>Each finish or colorway costs 1 token to unlock. Once unlocked, head to <strong>Card factory</strong> to apply it to any decade’s cards. Foil unlocks work on Silver and Gold cards; colorways work on any Gem holo.</p>
 		<p>Everything in the Shop is cosmetic only — finishes never affect stats or game results. Unlocks and earned tokens stay on this device{#if support}; purchased tokens sync with the App Store{/if}.</p>
 	</details>

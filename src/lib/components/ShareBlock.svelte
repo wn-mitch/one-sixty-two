@@ -38,7 +38,7 @@
 	const drawing = new Set<string>();
 	let destroyed = false;
 	/** The model is rebuilt as media and rankings arrive; a drawing belongs to the content it shows. */
-	const modelKey = $derived(`${model.dataVersion}:${model.mediaVersion}:${model.rankingVersion}:${model.record.wins}-${model.record.losses}:${model.battingOrder.join(',')}`);
+	const modelKey = $derived(`${model.dataVersion}:${model.mediaVersion}:${model.rankingVersion}:${model.record.wins}-${model.record.losses}:${model.battingOrder.join(',')}:${JSON.stringify(model.style ?? null)}`);
 	const imageKey = $derived(`${modelKey}|${format}`);
 	/**
 	 * Drawing clones the whole artwork and inlines its styles, so it waits until the panel is near

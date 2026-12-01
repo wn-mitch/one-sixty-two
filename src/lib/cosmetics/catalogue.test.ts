@@ -7,10 +7,11 @@ const SHOP_FILMS = FILMS.filter(film => !film.experimental);
 
 describe('shipped cosmetic catalogue', () => {
  it('offers every shipped plate, film and colorway once for one token, without changing Base', () => {
-  expect(COSMETICS).toHaveLength(PLATES.length + SHOP_FILMS.length + COLORWAYS.length);
+  const finishes = COSMETICS.filter(item => item.kind === 'plate' || item.kind === 'film' || item.kind === 'colorway');
+  expect(finishes).toHaveLength(PLATES.length + SHOP_FILMS.length + COLORWAYS.length);
   expect(COSMETICS.filter(item => item.kind === 'colorway').map(item => item.id)).toEqual(COLORWAYS.map(colorway => `colorway:${colorway.id}`));
   expect(new Set(COSMETICS.map(item => item.id)).size).toBe(COSMETICS.length);
-  expect(COSMETICS.every(item => item.cost === 1)).toBe(true);
+  expect(finishes.every(item => item.cost === 1)).toBe(true);
   expect(itemsForTier('foil').map(item => item.name)).toEqual(PLATES.map(item => item.name));
   expect(itemsForTier('emboss')).toBe(itemsForTier('foil'));
   expect(itemsForTier('gem').map(item => item.name)).toEqual(SHOP_FILMS.map(item => item.name));
@@ -33,5 +34,6 @@ describe('shipped cosmetic catalogue', () => {
   expect(() => appearanceFor('film:refractor', 'missing')).toThrow('Unknown holo colorway');
   expect(() => appearanceFor('plate:brushed', 'ice')).toThrow('only available for Gem');
   expect(() => appearanceFor('colorway:ice')).toThrow('Unknown cosmetic');
+  expect(() => appearanceFor('theme:ATL')).toThrow('Unknown cosmetic');
  });
 });
