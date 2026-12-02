@@ -35,19 +35,9 @@ import spiralMoire from './films/spiral-moire.ts';
 import wallpaper from './films/wallpaper.ts';
 import smoke from './films/smoke.ts';
 import chasingRosette from './films/chasing-rosette.ts';
-import rollingSnowflake from './films/rolling-snowflake.ts';
-import channelFlip from './films/channel-flip.ts';
-import floatingConstellation from './films/floating-constellation.ts';
-import turningBaseball from './films/turning-baseball.ts';
-import mintedCrest from './films/minted-crest.ts';
-import secretInning from './films/secret-inning.ts';
-import quarterTurn from './films/quarter-turn.ts';
-import silverInversion from './films/silver-inversion.ts';
-import quietIsland from './films/quiet-island.ts';
-import lensLettering from './films/lens-lettering.ts';
-import colorLock from './films/color-lock.ts';
-import wireframeJewel from './films/wireframe-jewel.ts';
-import morphingGeometry from './films/morphing-geometry.ts';
+import gravityLens from './films/gravity-lens.ts';
+import caustics from './films/caustics.ts';
+import cathedral from './films/cathedral.ts';
 import smooth from './finishes/smooth.ts';
 import bump from './finishes/bump.ts';
 import brushed from './finishes/brushed.ts';
@@ -68,11 +58,9 @@ import vaporwave from './palettes/vaporwave.ts';
 import monoSilver from './palettes/mono-silver.ts';
 import custom from './palettes/custom.ts';
 
-/** Every holo film, in the order the shader numbers them; the experimental studies come last. */
-export const FILMS = [refractor, prizm, crackedIce, spun, brilliant, shimmer, atomic, xfractor, mojo, geodesic, carpet, circuit, dollar, hgh, hghSequence, qrCode, doubleHelix, julia, fibonacci, mobius, oilPuddle, galaxy, jackpot, paisley, penrose, pinwheel, poincareDisk, apollonian, gosper, matrix, spiralMoire, wallpaper, smoke, chasingRosette,
-	rollingSnowflake, channelFlip, floatingConstellation, turningBaseball, mintedCrest, secretInning, quarterTurn, silverInversion, quietIsland, lensLettering, colorLock, wireframeJewel, morphingGeometry] as const satisfies readonly Film[];
-export const HOLO_PATTERNS = FILMS.map(film => film.name) as unknown as readonly ['refractor', 'prizm', 'cracked-ice', 'spun', 'brilliant', 'shimmer', 'atomic', 'xfractor', 'mojo', 'geodesic', 'carpet', 'circuit', 'dollar', 'hgh', 'hgh-sequence', 'qr-code', 'double-helix', 'julia', 'fibonacci', 'mobius', 'oil-puddle', 'galaxy', 'jackpot', 'paisley', 'penrose', 'pinwheel', 'poincare-disk', 'apollonian', 'gosper', 'matrix', 'spiral-moire', 'wallpaper', 'smoke', 'chasing-rosette',
-	'rolling-snowflake', 'channel-flip', 'floating-constellation', 'turning-baseball', 'minted-crest', 'secret-inning', 'quarter-turn', 'silver-inversion', 'quiet-island', 'lens-lettering', 'color-lock', 'wireframe-jewel', 'morphing-geometry'];
+/** Every holo film, in the order the shader numbers them. */
+export const FILMS = [refractor, prizm, crackedIce, spun, brilliant, shimmer, atomic, xfractor, mojo, geodesic, carpet, circuit, dollar, hgh, hghSequence, qrCode, doubleHelix, julia, fibonacci, mobius, oilPuddle, galaxy, jackpot, paisley, penrose, pinwheel, poincareDisk, apollonian, gosper, matrix, spiralMoire, wallpaper, smoke, chasingRosette, gravityLens, caustics, cathedral] as const satisfies readonly Film[];
+export const HOLO_PATTERNS = FILMS.map(film => film.name) as unknown as readonly ['refractor', 'prizm', 'cracked-ice', 'spun', 'brilliant', 'shimmer', 'atomic', 'xfractor', 'mojo', 'geodesic', 'carpet', 'circuit', 'dollar', 'hgh', 'hgh-sequence', 'qr-code', 'double-helix', 'julia', 'fibonacci', 'mobius', 'oil-puddle', 'galaxy', 'jackpot', 'paisley', 'penrose', 'pinwheel', 'poincare-disk', 'apollonian', 'gosper', 'matrix', 'spiral-moire', 'wallpaper', 'smoke', 'chasing-rosette', 'gravity-lens', 'caustics', 'cathedral'];
 export type HoloPattern = (typeof HOLO_PATTERNS)[number];
 
 /** Films that move with time; the light engine keeps redrawing cards that show one. */

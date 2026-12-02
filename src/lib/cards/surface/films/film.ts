@@ -75,8 +75,6 @@ export interface Film {
 	blend?: readonly string[];
 	/** Moves with time as well as with the light, so a card showing it keeps redrawing while it is on screen. */
 	animated?: boolean;
-	/** A visual study for the workshop: drawn in the lab and Storybook but never offered in the shop. */
-	experimental?: boolean;
 	params: Record<string, Dial>;
 	/** GLSL helper functions the body calls, emitted once before it. */
 	helpers?: string;

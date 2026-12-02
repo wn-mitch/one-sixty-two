@@ -27,3 +27,5 @@
 <Story exportName="Leaf" name="leaf" args={{ kind: 'plate', name: 'leaf' }} />
 <Story exportName="Paisley" name="paisley" args={{ kind: 'plate', name: 'paisley' }} />
 <Story exportName="Wallpaper" name="wallpaper" args={{ kind: 'plate', name: 'wallpaper' }} />
+<Story exportName="Chladni" name="chladni" args={{ kind: 'plate', name: 'chladni' }} />
+<Story exportName="Ripples" name="ripples" args={{ kind: 'plate', name: 'ripples' }} />
