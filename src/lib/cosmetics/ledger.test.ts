@@ -142,17 +142,19 @@ describe('cosmetic token ledger', () => {
 
  it('buys a share style at its price and applies it, or neither when the balance falls short', async () => {
   const { db } = await memoryDb();
-  for (let index = 0; index < 34; index++) await db.run(completionReward(`classic:${index}`, String(index)));
-  const style = { theme: 'theme:ATL', plate: 'share-plate:scorebook', nameplate: 'gold' as const };
-  // 10 + 20 + 5 = 35 tokens; 34 refuses the whole style.
+  for (let index = 0; index < 14; index++) await db.run(completionReward(`classic:${index}`, String(index)));
+  const style = { theme: 'theme:ATL', nameplate: 'gold' as const };
+  // 10 + 5 = 15 tokens; 14 refuses the whole style.
   await expect(setShareStyle(db, style)).rejects.toThrow('Not enough tokens');
-  expect(await readShop(db)).toMatchObject({ balance: 34, owned: [], shareStyle: { theme: null, plate: null, nameplate: null } });
+  expect(await readShop(db)).toMatchObject({ balance: 14, owned: [], shareStyle: { theme: null, nameplate: null } });
   await db.run(completionReward('classic:last', 'last'));
   await setShareStyle(db, style);
   expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: style });
   // Owned pieces switch finish or come off for free.
-  await setShareStyle(db, { ...style, plate: null, nameplate: 'holo' });
-  expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: 'theme:ATL', plate: null, nameplate: 'holo' } });
+  await setShareStyle(db, { ...style, nameplate: 'holo' });
+  expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: 'theme:ATL', nameplate: 'holo' } });
+  await setShareStyle(db, { theme: null, nameplate: null });
+  expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: null, nameplate: null } });
   await expect(setShareStyle(db, { ...style, theme: 'plate:brushed' })).rejects.toThrow('Unknown team theme');
  });
 });

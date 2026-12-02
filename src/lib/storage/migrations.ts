@@ -411,18 +411,16 @@ export const MIGRATIONS: readonly Migration[] = [
  {
   version: 17,
   up(db) {
-   // The style this device's share images are drawn in: a team theme and a share plate (both unlock ids), and
-   // the nameplate tag's finish, which needs the nameplate unlock. Null keeps the stock look.
+   // The style this device's share images are drawn in: the team theme's unlock id and the
+   // nameplate tag's finish, which needs the nameplate unlock. Null keeps the stock look.
    exec(db, `CREATE TABLE share_style (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     theme TEXT REFERENCES shop_owned (item_id),
-    plate TEXT REFERENCES shop_owned (item_id),
     nameplate TEXT
    )`);
    for (const operation of ['INSERT', 'UPDATE']) {
     exec(db, `CREATE TRIGGER share_style_owned_${operation.toLowerCase()} BEFORE ${operation} ON share_style
      WHEN (NEW.theme IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.theme))
-      OR (NEW.plate IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.plate))
       OR (NEW.nameplate IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'nameplate'))
      BEGIN SELECT RAISE(ABORT, 'Unlock this share style before using it.'); END`);
    }

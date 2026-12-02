@@ -4,12 +4,12 @@
 	import type { MediaManifest } from '#lib/media/types.ts';
 	import ShareArtwork from '#lib/share/ShareArtwork.svelte';
 	import { createShareRenderModel } from '#lib/share/model.ts';
-	import { NAMEPLATE_FINISHES, resolveShareStyle, SHARE_PLATE_PREFIX, SHARE_PLATES, THEME_FRANCHISES, THEME_PREFIX, type NameplateFinish } from '#lib/share/style.ts';
+	import { NAMEPLATE_FINISHES, resolveShareStyle, THEME_FRANCHISES, THEME_PREFIX, type NameplateFinish } from '#lib/share/style.ts';
 	import type { ShareFormat } from '#lib/share/types.ts';
 	import { SHARE_ERAS, type ShareEra, type ShareTier } from '#lib/share/era.ts';
 	import { getExampleSeason, type ExampleSeason } from './season-fixtures.ts';
 
-	/** Every share plate in one team theme and nameplate finish, at the published layout's proportions. */
+	/** The era looks at each tier, or the standard image, in one team theme and nameplate finish at the published proportions. */
 	let { format = 'fan', theme = 'ATL', finish = 'gold', era }: { format?: ShareFormat; theme?: string; finish?: NameplateFinish; era?: ShareEra } = $props();
 	let season = $state.raw<ExampleSeason | null>(null);
 	let media = $state.raw<MediaManifest | null>(null);
@@ -33,10 +33,10 @@
 	});
 
 	const TIERS = $derived([{ id: 'foil', name: `${selectedEra} · Silver foil` }, { id: 'emboss', name: `${selectedEra} · Gold emboss` }, { id: 'gem', name: `${selectedEra} · Gem holo` }]);
-	const variants = $derived<{ id: string | null; name: string }[]>(era ? [...TIERS] : [{ id: null, name: 'Theme only' }, ...SHARE_PLATES.map(plate => ({ id: `${SHARE_PLATE_PREFIX}${plate.id}`, name: plate.name }))]);
+	const variants = $derived<{ id: string | null; name: string }[]>(era ? [...TIERS] : [{ id: null, name: 'Standard' }]);
 	function model(variant: string | null) {
-		const choice = { theme: selectedTheme ? `${THEME_PREFIX}${selectedTheme}` : null, plate: era ? null : variant, nameplate: selectedFinish || null };
-		const resolved = resolveShareStyle(choice, 'thealpacalypse', media) ?? { theme: null, plate: null, nameplate: null };
+		const choice = { theme: selectedTheme ? `${THEME_PREFIX}${selectedTheme}` : null, nameplate: selectedFinish || null };
+		const resolved = resolveShareStyle(choice, 'thealpacalypse', media) ?? { theme: null, nameplate: null };
 		const style = era ? { ...resolved, era: selectedEra, tier: variant as ShareTier, brags: BRAGS.slice(0, selectedBrags) } : resolved;
 		return createShareRenderModel({ ...season!, media, style });
 	}

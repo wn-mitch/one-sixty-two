@@ -3,18 +3,17 @@
 	import { costOf, SHARE_STYLE_COSTS } from '../cosmetics/catalogue.ts';
 	import { readShop, setShareStyle, shareStyleUnlocks, type ShopSnapshot } from '../cosmetics/ledger.ts';
 	import { shopState } from '../cosmetics/store.svelte.ts';
-	import { NAMEPLATE_FINISHES, SHARE_PLATE_PREFIX, SHARE_PLATES, THEME_FRANCHISES, THEME_PREFIX, type NameplateFinish, type ShareStyleChoice } from '../share/style.ts';
+	import { NAMEPLATE_FINISHES, THEME_FRANCHISES, THEME_PREFIX, type NameplateFinish, type ShareStyleChoice } from '../share/style.ts';
 	import { deviceDb } from '../storage/db.ts';
 	import { toasts } from '../toast.svelte.ts';
 
 	/**
-	 * Share image styles: a team theme, a share plate and the nameplate tag. Choosing buys whatever the
+	 * Share image styles: a team theme and the nameplate tag. Choosing buys whatever the
 	 * choice still needs and applies it in one step; the next season's share images are drawn in it.
 	 */
 	let { snapshot }: { snapshot: ShopSnapshot | null } = $props();
 	const uid = $props.id();
 	let theme = $state('');
-	let plate = $state('');
 	let nameplate = $state<NameplateFinish | ''>('');
 	let busy = $state(false);
 	let synced = $state<string | null>(null);
@@ -26,11 +25,10 @@
 		if (!saved || key === synced) return;
 		synced = key;
 		theme = saved.theme ?? '';
-		plate = saved.plate ?? '';
 		nameplate = saved.nameplate ?? '';
 	});
 
-	const choice = $derived<ShareStyleChoice>({ theme: theme || null, plate: plate || null, nameplate: nameplate || null });
+	const choice = $derived<ShareStyleChoice>({ theme: theme || null, nameplate: nameplate || null });
 	const owned = $derived(new Set(snapshot?.owned ?? []));
 	const needed = $derived(shareStyleUnlocks(choice).filter(id => !owned.has(id)));
 	const cost = $derived(needed.reduce((sum, id) => sum + costOf(id), 0));
@@ -55,19 +53,13 @@
 <section class="share-style" aria-labelledby={`${uid}-heading`}>
 	<div class="intro">
 		<h2 id={`${uid}-heading`}>Share images</h2>
-		<p>Dress the images your seasons share as. Themes and plates combine; each is bought once.</p>
+		<p>Dress the images your seasons share as. A theme and a nameplate combine; each is bought once.</p>
 	</div>
 	<div class="controls">
 		<label>Team theme
 			<select bind:value={theme} disabled={!snapshot}>
 				<option value="">Stock</option>
 				{#each THEME_FRANCHISES as [id, name]}<option value={`${THEME_PREFIX}${id}`}>{name} · {label(`${THEME_PREFIX}${id}`, SHARE_STYLE_COSTS.theme)}</option>{/each}
-			</select>
-		</label>
-		<label>Share plate
-			<select bind:value={plate} disabled={!snapshot}>
-				<option value="">None</option>
-				{#each SHARE_PLATES as entry}<option value={`${SHARE_PLATE_PREFIX}${entry.id}`}>{entry.name} · {label(`${SHARE_PLATE_PREFIX}${entry.id}`, SHARE_STYLE_COSTS['share-plate'])}</option>{/each}
 			</select>
 		</label>
 		<label>Nameplate

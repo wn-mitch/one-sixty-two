@@ -20,15 +20,6 @@ export const THEME_FRANCHISES = [
 	['TEX', 'Rangers', '#003278', '#C0111F'], ['TOR', 'Blue Jays', '#134A8E', '#E8291C'], ['WSN', 'Nationals', '#14225A', '#AB0003']
 ] as const satisfies readonly (readonly [string, string, string, string])[];
 
-/** Frames and textures for the whole share image; each works with any team theme. */
-export const SHARE_PLATES = [
-	{ id: 'scorebook', name: 'Scorebook' },
-	{ id: 'jumbotron', name: 'Jumbotron' },
-	{ id: 'wax', name: 'Wax Wrapper' },
-	{ id: 'ticket', name: 'Ticket Stub' }
-] as const;
-export type SharePlate = (typeof SHARE_PLATES)[number]['id'];
-
 /** The metal a nameplate tag is stamped in; every finish comes with the nameplate unlock. */
 export const NAMEPLATE_FINISHES = [
 	{ id: 'gold', name: 'Gold' },
@@ -39,17 +30,15 @@ export const NAMEPLATE_FINISHES = [
 export type NameplateFinish = (typeof NAMEPLATE_FINISHES)[number]['id'];
 
 export const THEME_PREFIX = 'theme:';
-export const SHARE_PLATE_PREFIX = 'share-plate:';
 export const NAMEPLATE_ITEM = 'nameplate';
 
-/** What the device chose, as stored: theme and plate unlock ids, and the nameplate finish (null hides the tag). */
-export type ShareStyleChoice = { theme: string | null; plate: string | null; nameplate: NameplateFinish | null };
-export const NO_SHARE_STYLE: ShareStyleChoice = { theme: null, plate: null, nameplate: null };
+/** What the device chose, as stored: the theme unlock id and the nameplate finish (null hides the tag). */
+export type ShareStyleChoice = { theme: string | null; nameplate: NameplateFinish | null };
+export const NO_SHARE_STYLE: ShareStyleChoice = { theme: null, nameplate: null };
 
 /** The style one share image is drawn in, resolved against media; part of the render model. */
 export interface ShareStyle {
 	theme: { franchiseId: string; ground: string; accent: string; logo: string | null } | null;
-	plate: SharePlate | null;
 	/** The board name the server last accepted from this device, and the theme's club. */
 	nameplate: { name: string; team: string | null; finish: NameplateFinish } | null;
 	/** An era look prints the whole season as one oversized card of that decade, in a card finish tier. */
@@ -71,15 +60,14 @@ export function resolveShareStyle(choice: ShareStyleChoice | null | undefined, t
 	if (!choice) return null;
 	const club = THEME_FRANCHISES.find(([id]) => `${THEME_PREFIX}${id}` === choice.theme);
 	const theme = club ? { franchiseId: club[0], ground: club[2], accent: club[3], logo: media?.teams[club[0]]?.logo?.url ?? null } : null;
-	const plate = SHARE_PLATES.find(entry => `${SHARE_PLATE_PREFIX}${entry.id}` === choice.plate)?.id ?? null;
 	const nameplate = choice.nameplate && tagName ? { name: tagName, team: theme?.franchiseId ?? null, finish: choice.nameplate } : null;
-	return theme || plate || nameplate ? { theme, plate, nameplate } : null;
+	return theme || nameplate ? { theme, nameplate } : null;
 }
 
 /**
  * The share image's colours as CSS custom properties. Without a theme the artwork keeps its stock values.
  * A theme prints on a deepened club ground and lifts the club accent until it reads against it;
- * `--share-team-paper` is the accent as ink on the Scorebook's cream page.
+ * the club colour itself is `--share-team`.
  */
 export function shareStyleVars(style: ShareStyle | null | undefined): string | undefined {
 	const theme = style?.theme;
@@ -96,8 +84,7 @@ export function shareStyleVars(style: ShareStyle | null | undefined): string | u
 		'--share-line': mix(accent, bg, 0.65),
 		'--share-accent': accent,
 		'--share-on-accent': contrast(accent, INK) >= contrast(accent, PAPER) ? INK : PAPER,
-		'--share-team': color,
-		'--share-team-paper': toward(color, INK, '#f3ecd9', 4.5)
+		'--share-team': color
 	};
 	return Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(';');
 }

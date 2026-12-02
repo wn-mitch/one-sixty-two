@@ -37,7 +37,6 @@
 	const style = $derived(model.style ?? null);
 	const Era = $derived(style?.era ? ERAS[style.era] : null);
 	const theme = $derived(style?.theme ?? null);
-	const plate = $derived(style?.plate ?? null);
 	const nameplate = $derived(style?.nameplate ?? null);
 	const expectedImages = $derived.by(() => {
 		const urls = new Set<string>();
@@ -51,9 +50,8 @@
 </script>
 
 <section
-	class={['share-art', plate && `plate-${plate}`, theme && 'themed']}
+	class={['share-art', theme && 'themed']}
 	style={shareStyleVars(style)}
-	data-share-plate={plate ?? 'stock'}
 	data-share-artwork
 	data-share-format={format}
 	data-share-hydrated={hydrated}
@@ -70,14 +68,10 @@
 	{#if Era && format === 'fan'}
 		<Era {model} />
 	{:else}
-	<!-- Decoration sits in one clipped layer, so a watermark or frame never counts as capture overflow. -->
-	{#if theme || plate}
+	<!-- Decoration sits in one clipped layer, so the watermark never counts as capture overflow. -->
+	{#if theme?.logo}
 		<div class="decor" aria-hidden="true">
-			{#if theme?.logo && plate !== 'scorebook'}<img class="watermark" src={theme.logo} alt="" />{/if}
-			{#if plate === 'scorebook'}<i class="margin"></i>{/if}
-			{#if plate === 'jumbotron'}<i class="ivy"></i>{/if}
-			{#if plate === 'wax'}<i class="burst"></i><i class="sheen"></i>{/if}
-			{#if plate === 'ticket'}<i class="perforation"></i><i class="punch left"></i><i class="punch right"></i>{/if}
+			<img class="watermark" src={theme.logo} alt="" />
 		</div>
 	{/if}
 
@@ -156,7 +150,6 @@
 	/* Team theme: the club colour grounds the image, its logo watermarks the cards, and faint pinstripes run behind. */
 	.themed { background:repeating-linear-gradient(90deg, transparent 0 11cqw, color-mix(in srgb, var(--share-team) 10%, transparent) 11cqw 12.4cqw), var(--bg); }
 	.decor { position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
-	.decor i { position:absolute; display:block; }
 	.watermark { position:absolute; right:-18cqw; bottom:8cqw; width:96cqw; height:96cqw; object-fit:contain; opacity:.08; }
 
 	/* Nameplate tag: the board name and the theme's club, stamped in metal between the facts and the cards. */
@@ -169,42 +162,4 @@
 	.finish-diamond { color:oklch(22% .02 255); background:repeating-linear-gradient(45deg, rgb(255 255 255 / .55) 0 .5cqw, transparent .5cqw 2.4cqw), repeating-linear-gradient(-45deg, rgb(0 0 0 / .18) 0 .5cqw, transparent .5cqw 2.4cqw), linear-gradient(105deg, #7d8590, #e7ebef 35%, #9aa2ab 60%, #f4f6f8); }
 	.finish-holo { color:oklch(18% .03 300); background:repeating-linear-gradient(115deg, transparent 0 1.4cqw, rgb(255 255 255 / .4) 1.4cqw 1.8cqw), conic-gradient(from 210deg at 30% 60%, #ff9bd2, #ffe48a, #9effc4, #8fd8ff, #c9a2ff, #ff9bd2); }
 
-	/* Scorebook: ruled cream scorecard paper, the record inked in the club colour and the cards taped in. */
-	.plate-scorebook { --bg:#f3ecd9; --ink:#13274f; --muted:#56647f; --soft:#56647f; --dim:#9aa3b5; --line:rgb(19 39 79 / .55); --accent:var(--share-team-paper, #c8102e);
-		background:repeating-linear-gradient(0deg, transparent 0 5.4cqw, rgb(19 39 79 / .13) 5.4cqw 5.6cqw), #f3ecd9; }
-	/* The roster keeps light ink: field captions sit on the dark field card, not the page. */
-	.plate-scorebook .body { color:oklch(97% .006 255); }
-	.plate-scorebook .margin { top:0; bottom:0; left:7cqw; width:.3cqw; background:color-mix(in srgb, var(--accent) 45%, transparent); }
-	.plate-scorebook .record { font:italic 900 15cqw / .8 'Barlow Condensed', sans-serif; letter-spacing:0; color:var(--accent); transform:rotate(-4deg); }
-	.plate-scorebook .record span, .plate-scorebook .record .losses { color:var(--ink); }
-	.plate-scorebook .body :global(.cell) { transform:rotate(var(--tilt, -1.2deg)); }
-	.plate-scorebook .body :global(.cell:nth-child(3n)) { --tilt:1.4deg; }
-	.plate-scorebook .body :global(.cell:nth-child(4n+1)) { --tilt:.6deg; }
-	.plate-wax .body :global(.cell:nth-child(odd)) { transform:rotate(-1deg); }
-	.plate-wax .body :global(.cell:nth-child(even)) { transform:rotate(1.2deg); }
-
-	/* Jumbotron: an LED scoreboard in an ivy-covered frame, with the numbers lit in dots. */
-	.plate-jumbotron { --bg:#050607; --line:color-mix(in srgb, var(--share-accent, #e0303c) 55%, #050607); padding:7.4cqw 6.6cqw 6.2cqw;
-		background:radial-gradient(circle, rgb(255 255 255 / .06) 28%, transparent 31%) 0 0 / 1.1cqw 1.1cqw, #050607; }
-	.plate-jumbotron .ivy { inset:0; border:3.4cqw solid #1d5a2b; box-shadow:inset 0 0 0 1cqw #0e2f17;
-		background:radial-gradient(circle at 30% 40%, #3a9a4a 0 .8cqw, transparent .9cqw) 0 0 / 3.4cqw 3.4cqw;
-		-webkit-mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-	.plate-jumbotron .record b, .plate-jumbotron .facts dd { color:#ffd23a; text-shadow:0 0 1.6cqw rgb(255 190 40 / .65); }
-	.plate-jumbotron .record b { -webkit-mask:radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 1.1cqw 1.1cqw; mask:radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 1.1cqw 1.1cqw; }
-	.plate-jumbotron .park, .plate-jumbotron .final small, .plate-jumbotron .facts dt { color:var(--share-accent, #e0303c); }
-	.plate-jumbotron .share-footer span { color:#ffd23a; }
-
-	/* Wax wrapper: an '80s pack, striped in the club colour, with a colour burst and a foil sheen. */
-	.plate-wax { background:repeating-linear-gradient(-28deg, var(--bg) 0 6cqw, color-mix(in srgb, var(--share-team, #16b6a6) 28%, var(--bg)) 6cqw 12cqw); }
-	.plate-wax .burst { left:-10%; right:-10%; top:44cqw; height:14cqw; background:linear-gradient(90deg, var(--accent), #f5c518, #f05a28, var(--accent)); transform:rotate(-6deg); opacity:.85; }
-	.plate-wax .sheen { inset:0; z-index:2; border:1.4cqw solid #f5c518; background:linear-gradient(120deg, transparent 30%, rgb(255 255 255 / .14) 42%, transparent 50%); }
-	.plate-wax .facts { background:color-mix(in srgb, var(--bg) 85%, transparent); }
-	.plate-wax .record b { color:#f5c518; -webkit-text-stroke:.4cqw var(--bg); text-shadow:.9cqw .9cqw 0 #f05a28; }
-
-	/* Ticket stub: the footer tears off along a perforation, with a punched notch at each edge. */
-	.plate-ticket .share-footer { border-top:none; padding-top:4.6cqw; }
-	.plate-ticket .perforation { left:0; right:0; bottom:12.4cqw; border-top:.6cqw dashed var(--accent); }
-	.plate-ticket .punch { bottom:calc(12.7cqw - 4cqw); width:8cqw; height:8cqw; border-radius:50%; background:oklch(8% .005 255); }
-	.plate-ticket .punch.left { left:-4cqw; }
-	.plate-ticket .punch.right { right:-4cqw; }
 </style>

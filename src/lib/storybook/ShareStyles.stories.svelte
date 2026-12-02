@@ -13,6 +13,6 @@
 <Story name="2000s tiers" exportName="Era2000sTiers" args={{ format: 'fan', theme: 'ATL', finish: 'gold', era: '2000s' }} />
 <Story name="2010s tiers" exportName="Era2010sTiers" args={{ format: 'fan', theme: 'ATL', finish: 'gold', era: '2010s' }} />
 <Story name="2020s tiers" exportName="Era2020sTiers" args={{ format: 'fan', theme: 'ATL', finish: 'gold', era: '2020s' }} />
-<Story name="Braves cards" exportName="BravesCards" args={{ format: 'fan', theme: 'ATL', finish: 'gold' }} />
-<Story name="Braves field" exportName="BravesField" args={{ format: 'field', theme: 'ATL', finish: 'chrome' }} />
-<Story name="Stock with plates" exportName="StockPlates" args={{ format: 'fan', theme: '', finish: 'holo' }} />
+<Story name="Braves standard" exportName="BravesCards" args={{ format: 'fan', theme: 'ATL', finish: 'gold' }} />
+<Story name="Braves standard field" exportName="BravesField" args={{ format: 'field', theme: 'ATL', finish: 'chrome' }} />
+<Story name="Stock" exportName="Stock" args={{ format: 'fan', theme: '', finish: 'holo' }} />
