@@ -77,6 +77,11 @@ deploy:
     npm run build
     npx wrangler deploy
 
+# Exports a timestamped SQL snapshot of the production D1 database into ignored .cache/db-backups/.
+db-backup:
+    mkdir -p .cache/db-backups
+    npx wrangler d1 export 162-zero-daily --remote --output ".cache/db-backups/162-zero-daily-$(date -u +%Y%m%dT%H%M%SZ).sql"
+
 storybook *args:
     npm run storybook -- {{args}}
 
