@@ -3,6 +3,7 @@
  import { afterNavigate } from '$app/navigation';
  import Settings from './Settings.svelte';
  import BaseballGuide from './BaseballGuide.svelte';
+ import UpdatesDialog from './UpdatesDialog.svelte';
  import { draftModeEnabled } from '#lib/app/features.ts';
 
  let { onNew, navigation = [] }: { onNew?: () => void; navigation?: { href: string; label: string; current: boolean }[] } = $props();
@@ -10,6 +11,7 @@
  let developerDraft = $state(false);
  let settings = $state<ReturnType<typeof Settings>>();
  let guideDialog = $state<ReturnType<typeof BaseballGuide>>();
+ let updates = $state<ReturnType<typeof UpdatesDialog>>();
  let trigger = $state<HTMLButtonElement>();
  let panel = $state<HTMLElement>();
  const uid = $props.id();
@@ -45,6 +47,10 @@
 		open = false;
 		guideDialog?.open(trigger);
 	}
+	function openUpdates(): void {
+		open = false;
+		updates?.open(trigger);
+	}
 	function onWindowClick(event: MouseEvent): void {
 		if (!open) return;
 		const target = event.target as Node;
@@ -68,6 +74,7 @@
 		<button type="button" onclick={openSettings}>Settings</button>
 		<a href="/how-to-play">How to play</a>
 		<button type="button" onclick={openGuide}>Baseball guide</button>
+		<button type="button" onclick={openUpdates}>What's new</button>
 		<a href="/factory">Card factory</a>
 		<a href="/about#simulation">Rules &amp; model</a>
 		<a href="/credits">Data &amp; image credits</a>
@@ -75,6 +82,7 @@
 	</nav>
 	<Settings bind:this={settings} showTrigger={false} />
 	<BaseballGuide bind:this={guideDialog} showTrigger={false} showLineupStats />
+	<UpdatesDialog bind:this={updates} />
 </div>
 
 <style>
