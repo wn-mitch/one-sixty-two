@@ -55,7 +55,7 @@ test('shop marks effective holo equipment across deck and era precedence', async
 
 	await page.goto('/factory');
 	await page.getByRole('link', { name: /^1980s,/ }).click();
-	await page.getByRole('group', { name: 'Holo pattern', exact: true }).getByRole('button', { name: 'Atomic, Owned', exact: true }).click();
+	await page.locator('.tray').getByRole('button', { name: 'Atomic, Owned', exact: true }).click();
 	await page.getByRole('button', { name: 'Apply to 1980s cards', exact: true }).click();
 
 	await openHoloShop(page);
@@ -67,7 +67,7 @@ test('shop marks effective holo equipment across deck and era precedence', async
 
 	await page.goto('/factory');
 	await page.getByRole('link', { name: /^1980s,/ }).click();
-	await page.getByRole('button', { name: 'Era original, Free', exact: true }).click();
+	await page.getByRole('group', { name: 'Source', exact: true }).getByRole('button', { name: /^Era original/ }).click();
 	await page.getByRole('button', { name: 'Apply to 1980s cards', exact: true }).click();
 
 	await openHoloShop(page);

@@ -24,11 +24,12 @@ for (const width of [390, 1440]) {
 		await expect(page).toHaveURL(/\/factory\?era=1980s$/);
 		await expect(page.getByRole('heading', { name: '1980s Gem holo', exact: true })).toBeVisible();
 		await expect(rack(page)).toHaveCount(0);
-		// Now and the draft are the same 1980s card; choosing a pattern changes only the draft.
+		// One applied card until a pattern is chosen; then Now sits beside the draft, both the same 1980s card.
 		const faces = page.locator('.face .card');
+		await expect(faces).toHaveCount(1);
+		await page.locator('.tray').getByRole('button', { name: 'Refractor, 1 token', exact: true }).click();
 		await expect(faces).toHaveCount(2);
 		expect(await faces.evaluateAll(cards => cards.map(card => card.getAttribute('data-card')))).toEqual(['1980s', '1980s']);
-		await page.getByRole('group', { name: 'Holo pattern', exact: true }).getByRole('button', { name: 'Refractor, 1 token', exact: true }).click();
 		await expect(page.locator('.preview')).toHaveAttribute('data-film', 'refractor');
 		await expect(page.locator('.face').first()).toContainText('Era original');
 		// Pattern tiles draw on the era being edited, never a shared sample era.
@@ -48,9 +49,9 @@ for (const width of [390, 1440]) {
 
 test('colorway tiles show the chosen pattern on the edited era', async ({ page }) => {
 	await page.goto('/factory?era=1970s');
-	await page.getByRole('group', { name: 'Holo pattern', exact: true }).getByRole('button', { name: 'Mojo, 1 token', exact: true }).click();
+	await page.locator('.tray').getByRole('button', { name: 'Mojo, 1 token', exact: true }).click();
 	await colorwayTab(page);
-	const tiles = page.getByRole('group', { name: 'Colorway', exact: true }).locator('[data-finish-id] [data-finish-sample]');
+	const tiles = page.locator('.tray').locator('[data-finish-id] [data-finish-sample]');
 	await expect(tiles.first()).toBeAttached();
 	const looks = await tiles.evaluateAll(nodes => nodes.map(node => `${node.getAttribute('data-card')}:${node.getAttribute('data-film')}`));
 	expect(new Set(looks)).toEqual(new Set(['1970s:mojo']));
@@ -60,25 +61,25 @@ test('the card factory recolors one era’s own holo, reuses the colorway free, 
 	await page.goto('/factory');
 	await earnToken(page);
 	await page.getByRole('link', { name: /^1980s,/ }).click();
-	await page.getByRole('button', { name: 'Era original, Free', exact: true }).click();
+	await page.getByRole('group', { name: 'Source', exact: true }).getByRole('button', { name: /^Era original/ }).click();
 	await colorwayTab(page);
-	await page.getByRole('group', { name: 'Colorway', exact: true }).getByRole('button', { name: 'Synthwave, 1 token', exact: true }).click();
+	await page.locator('.tray').getByRole('button', { name: 'Synthwave, 1 token', exact: true }).click();
 	await expect(page.locator('.balance')).toHaveText('1 unlock token');
 	await page.getByRole('button', { name: /Unlock & apply/ }).click();
 	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
 	await allEras(page);
 	await expect(page.getByRole('link', { name: '1980s, Era original · Synthwave' })).toBeVisible();
 	await page.getByRole('link', { name: /^1990s,/ }).click();
-	await page.getByRole('button', { name: 'Era original, Free', exact: true }).click();
+	await page.getByRole('group', { name: 'Source', exact: true }).getByRole('button', { name: /^Era original/ }).click();
 	await colorwayTab(page);
-	await page.getByRole('group', { name: 'Colorway', exact: true }).getByRole('button', { name: 'Synthwave, Owned', exact: true }).click();
+	await page.locator('.tray').getByRole('button', { name: 'Synthwave, Owned', exact: true }).click();
 	await page.getByRole('button', { name: 'Apply to 1990s cards' }).click();
 	await allEras(page);
 	await expect(page.getByRole('link', { name: '1990s, Era original · Synthwave' })).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('link', { name: '1980s, Era original · Synthwave' })).toBeVisible();
 	await page.getByRole('link', { name: /^1980s,/ }).click();
-	await page.getByRole('button', { name: 'Deck default, Free', exact: true }).click();
+	await page.getByRole('group', { name: 'Source', exact: true }).getByRole('button', { name: /^Deck default/ }).click();
 	await page.getByRole('button', { name: 'Use deck default' }).click();
 	await allEras(page);
 	await expect(page.getByRole('link', { name: '1980s, Deck default' })).toBeVisible();
@@ -88,8 +89,8 @@ test('factory material choices preview without spending and apply only to the se
 	await page.setViewportSize({ width: 1512, height: 828 });
 	await page.goto('/factory');
 	await earnToken(page, 2);
-	const patterns = page.getByRole('group', { name: 'Holo pattern', exact: true });
-	const colors = page.getByRole('group', { name: 'Colorway', exact: true });
+	const patterns = page.locator('.tray');
+	const colors = page.locator('.tray');
 	const sample = page.locator('.preview');
 	await page.getByRole('link', { name: /^1980s,/ }).click();
 	await patterns.getByRole('button', { name: 'Refractor, 1 token', exact: true }).click();

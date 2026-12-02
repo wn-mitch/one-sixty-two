@@ -178,7 +178,7 @@ test('keeps a no-photo card draftable through the wide in-place flip when rankin
 	await openSavedDraft(page, scenario.draft);
 	const { card, era } = await selectWideCard(page, scenario);
 	await expect(card.getByText('No verified photo', { exact: true })).toBeVisible();
-	await expect(page.getByText('Composite WAR/162 is unavailable.')).toBeVisible();
+	await expect(card.getByText('WAR/162 is unavailable.')).toBeAttached();
 	await expect(card).toContainText(/WAR\/162.*Unavailable/i);
 	await expect(card.getByRole('button', { name: `Select ${scenario.profile.year} ${scenario.profile.displayName}`, exact: true })).toBeVisible();
 	await openWideBack(card, era);

@@ -63,7 +63,7 @@ test('shop unlocks a finish type once without equipping, then factory applies it
 	await expect.poll(() => finishState(page)).toEqual(purchased);
 	await sheet.getByRole('link', { name: 'Card factory', exact: true }).click();
 	await page.getByRole('link', { name: /^1980s,/ }).click();
-	await page.getByRole('group', { name: 'Holo pattern', exact: true }).getByRole('button', { name: 'Refractor, Owned', exact: true }).click();
+	await page.locator('.tray').getByRole('button', { name: 'Refractor, Owned', exact: true }).click();
 	await expect.poll(() => finishState(page)).toEqual(purchased);
 	await page.getByRole('button', { name: 'Apply to 1980s cards', exact: true }).click();
 	await expect(page.locator('.balance')).toHaveText('1 unlock token');
@@ -106,7 +106,7 @@ test('one shop foil unlock is reusable free in factory for independent era and t
 	await detail.getByRole('link', { name: 'Card factory', exact: true }).click();
 	await page.getByRole('button', { name: 'Silver foil', exact: true }).click();
 	await page.getByRole('link', { name: /^1980s,/ }).click();
-	await page.getByRole('group', { name: 'Foil finish', exact: true }).getByRole('button', { name: `${finishName(plate)}, Owned`, exact: true }).click();
+	await page.locator('.tray').getByRole('button', { name: `${finishName(plate)}, Owned`, exact: true }).click();
 	await page.getByRole('button', { name: 'Apply to 1980s cards', exact: true }).click();
 	const silver = { tier: 'foil', era: '1980s', item_id: plate.id, colorway: null };
 	await expect.poll(() => finishState(page)).toEqual({ ...purchased, eras: [silver] });
@@ -114,7 +114,7 @@ test('one shop foil unlock is reusable free in factory for independent era and t
 	await page.getByRole('button', { name: 'Gold emboss', exact: true }).click();
 	await expect(page.getByRole('link', { name: '1980s, Deck default', exact: true })).toBeVisible();
 	await page.getByRole('link', { name: /^1990s,/ }).click();
-	await page.getByRole('group', { name: 'Foil finish', exact: true }).getByRole('button', { name: `${finishName(plate)}, Owned`, exact: true }).click();
+	await page.locator('.tray').getByRole('button', { name: `${finishName(plate)}, Owned`, exact: true }).click();
 	await page.getByRole('button', { name: 'Apply to 1990s cards', exact: true }).click();
 	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
 	const applied = { ...purchased, eras: [{ tier: 'emboss', era: '1990s', item_id: plate.id, colorway: null }, silver] };

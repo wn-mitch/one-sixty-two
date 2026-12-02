@@ -45,9 +45,12 @@ test('factory pattern changes reuse every tile material and keep the exact live 
 	const tiles = page.locator('.tray [data-finish-id] [data-finish-sample]');
 	const eras = () => tiles.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('data-card')))]);
 	expect(await eras()).toEqual(['2010s']);
+	const patterns = page.locator('.tray');
+	// The first draft change mounts the Now card beside the draft; measure a pattern change once both stand.
+	await patterns.getByRole('button', { name: 'Prizm, 1 token', exact: true }).click();
+	await expect(page.locator('.face .card')).toHaveCount(2);
 	let before = await settledWork(page);
 
-	const patterns = page.getByRole('group', { name: 'Holo pattern', exact: true });
 	await patterns.getByRole('button', { name: 'Refractor, 1 token', exact: true }).click();
 	await expect(sample).toHaveAttribute('data-film', 'refractor');
 	let after = await settledWork(page);
@@ -56,7 +59,7 @@ test('factory pattern changes reuse every tile material and keep the exact live 
 	expect(after.links - before.links).toBeLessThanOrEqual(1);
 
 	await page.getByRole('tab', { name: /^Colorway/ }).click();
-	const colors = page.getByRole('group', { name: 'Colorway', exact: true });
+	const colors = page.locator('.tray');
 	await expect(colors).toBeVisible();
 	before = await settledWork(page);
 	await colors.getByRole('button', { name: 'Ice, 1 token', exact: true }).click();
