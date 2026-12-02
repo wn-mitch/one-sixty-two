@@ -411,17 +411,25 @@ export const MIGRATIONS: readonly Migration[] = [
  {
   version: 17,
   up(db) {
-   // The style this device's share images are drawn in: the team theme's unlock id and the
-   // nameplate tag's finish, which needs the nameplate unlock. Null keeps the stock look.
+   // The style this device's share images are drawn in: the team theme, era look and tier unlock ids,
+   // and the nameplate tag's finish, which needs the nameplate unlock. A look and its tier are set together, and a
+   // tier needs every rung below it. Null keeps the stock look.
    exec(db, `CREATE TABLE share_style (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     theme TEXT REFERENCES shop_owned (item_id),
-    nameplate TEXT
+    nameplate TEXT,
+    era TEXT REFERENCES shop_owned (item_id),
+    tier TEXT REFERENCES shop_owned (item_id),
+    CHECK ((era IS NULL) = (tier IS NULL))
    )`);
    for (const operation of ['INSERT', 'UPDATE']) {
     exec(db, `CREATE TRIGGER share_style_owned_${operation.toLowerCase()} BEFORE ${operation} ON share_style
      WHEN (NEW.theme IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.theme))
       OR (NEW.nameplate IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'nameplate'))
+      OR (NEW.era IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.era))
+      OR (NEW.tier IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.tier))
+      OR (NEW.tier IN ('share-tier:emboss', 'share-tier:gem') AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'share-tier:foil'))
+      OR (NEW.tier = 'share-tier:gem' AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'share-tier:emboss'))
      BEGIN SELECT RAISE(ABORT, 'Unlock this share style before using it.'); END`);
    }
   }

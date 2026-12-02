@@ -4,14 +4,10 @@ import { GEM_RING, GEMHOLO, materialFor } from '../cards/finish.ts';
 import { roles } from '../cards/tokens.ts';
 import { dailyLabel } from '../game/daily.ts';
 import { seasonGrade } from '../game/grade.ts';
-import { THEME_FRANCHISES } from './style.ts';
+import { THEME_FRANCHISES, type ShareTier } from './style.ts';
 import type { ShareRenderModel } from './types.ts';
 
-/** Each era look prints the whole season as one oversized card of that decade's card front. */
-export const SHARE_ERAS = ['1950s', '1960s', '1970s', '1980s', '1990s', '2000s', '2010s', '2020s'] as const;
-export type ShareEra = (typeof SHARE_ERAS)[number];
-/** The card finish ladder an era look climbs: Silver foil, Gold emboss, Gem holo. */
-export type ShareTier = 'foil' | 'emboss' | 'gem';
+export { SHARE_ERAS, type ShareEra, type ShareTier } from './style.ts';
 
 /** What every era prints, in the team colours and tier material; each era only arranges it. */
 export function eraParts(model: ShareRenderModel) {
@@ -27,7 +23,7 @@ export function eraParts(model: ShareRenderModel) {
 		'--accent': k.accent, '--on-accent': k.onAccent, '--accent-ink': k.accentOnStock, '--echo': k.echo, '--paper': k.paper,
 		'--on-paper': k.fieldOnPaper, '--dark': k.dark, '--raised': k.raised, '--muted-dark': k.mutedOnDark, '--tint-dark': k.tintOnDark,
 		'--stripe': k.stripe, '--stripe-field': k.stripeOnField,
-		'--pennant-w': model.daily ? '50cqw' : '64cqw',
+		'--pennant-w': '60cqw',
 		'--stamp': material.stamp, '--emb': material.emb, '--ring': GEM_RING, '--holo': GEMHOLO
 	};
 	return {
@@ -39,6 +35,8 @@ export function eraParts(model: ShareRenderModel) {
 		record,
 		grade: seasonGrade(record.wins, record.losses),
 		park: model.homeStadium.name,
+		/** The park with the daily date, for eras that show the date with the park. */
+		parkLine: [model.homeStadium.name, model.daily ? `Daily ${dailyLabel(model.daily)}` : null].filter(Boolean).join(' · '),
 		daily: model.daily ? `Daily ${dailyLabel(model.daily)}` : null,
 		subline: [model.homeStadium.name, model.daily ? `Daily ${dailyLabel(model.daily)}` : null, club].filter(Boolean).join(' · '),
 		stats: [

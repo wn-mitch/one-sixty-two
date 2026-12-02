@@ -1,7 +1,7 @@
 import { appearanceFor, colorwayItemId, COSMETICS, costOf, itemsForTier, type CustomTier } from './catalogue.ts';
 import { CARD_ERAS, type CardEra } from '../cards/era.ts';
 import type { Db, Row, Statement } from '../storage/sql.ts';
-import { isNameplateFinish, NAMEPLATE_ITEM, NO_SHARE_STYLE, type ShareStyleChoice } from '../share/style.ts';
+import { isNameplateFinish, NAMEPLATE_ITEM, NO_SHARE_STYLE, SHARE_TIERS, TIER_PREFIX, tierLadder, type ShareStyleChoice } from '../share/style.ts';
 
 export type EquippedFinish = { itemId: string | null; colorway: string | null };
 
@@ -32,7 +32,7 @@ export async function readShop(db: Db): Promise<ShopSnapshot> {
   (SELECT json_group_array(item_id) FROM (SELECT item_id FROM shop_owned ORDER BY item_id)) AS owned,
   (SELECT json_group_object(tier, json_object('itemId', item_id, 'colorway', colorway)) FROM shop_equipped) AS equipped,
   (SELECT json_group_array(json_object('tier', tier, 'era', era, 'itemId', item_id, 'colorway', colorway)) FROM shop_era_equipped) AS eras,
-  (SELECT json_object('theme', theme, 'nameplate', nameplate) FROM share_style WHERE id = 1) AS style,
+  (SELECT json_object('theme', theme, 'nameplate', nameplate, 'era', era, 'tier', tier) FROM share_style WHERE id = 1) AS style,
   (SELECT board_name FROM daily_runs WHERE board_name IS NOT NULL ORDER BY date DESC LIMIT 1) AS tag_name`);
  const row = rows[0];
  const eras: ShopSnapshot['eras'] = {};
@@ -142,9 +142,10 @@ export async function resetEra(db: Db, tier: CustomTier, era: CardEra): Promise<
  await db.run([{ sql: 'DELETE FROM shop_era_equipped WHERE tier = ? AND era = ?', bind: [tier, era] }]);
 }
 
-/** The unlocks a share style needs: its theme and the nameplate when the tag shows. */
+/** The unlocks a share style needs: its theme, the nameplate when the tag shows, its era, and its tier with every rung below. */
 export function shareStyleUnlocks(choice: ShareStyleChoice): string[] {
- return [choice.theme, choice.nameplate === null ? null : NAMEPLATE_ITEM].filter((id): id is string => id !== null);
+ const tier = SHARE_TIERS.find(entry => `${TIER_PREFIX}${entry.id}` === choice.tier);
+ return [choice.theme, choice.nameplate === null ? null : NAMEPLATE_ITEM, choice.era, ...(tier ? tierLadder(tier.id) : [])].filter((id): id is string => id !== null);
 }
 
 /** Unlocks what the style still needs and applies it in one transaction, like `unlockAndEquip`. */
@@ -152,9 +153,12 @@ export async function setShareStyle(db: Db, choice: ShareStyleChoice): Promise<v
  const kind = (id: string | null) => id === null ? null : COSMETICS.find(item => item.id === id)?.kind;
  if (choice.theme !== null && kind(choice.theme) !== 'theme') throw new Error('Unknown team theme.');
  if (choice.nameplate !== null && !isNameplateFinish(choice.nameplate)) throw new Error('Unknown nameplate finish.');
+ if (choice.era !== null && kind(choice.era) !== 'share-era') throw new Error('Unknown share look.');
+ if (choice.tier !== null && kind(choice.tier) !== 'share-tier') throw new Error('Unknown share tier.');
+ if ((choice.era === null) !== (choice.tier === null)) throw new Error('A share look needs a tier, and a tier needs a look.');
  await db.run([...shareStyleUnlocks(choice).map(ownStatement), {
-  sql: `INSERT INTO share_style (id, theme, nameplate) VALUES (1, ?, ?)
-   ON CONFLICT (id) DO UPDATE SET theme = excluded.theme, nameplate = excluded.nameplate`,
-  bind: [choice.theme, choice.nameplate]
+  sql: `INSERT INTO share_style (id, theme, nameplate, era, tier) VALUES (1, ?, ?, ?, ?)
+   ON CONFLICT (id) DO UPDATE SET theme = excluded.theme, nameplate = excluded.nameplate, era = excluded.era, tier = excluded.tier`,
+  bind: [choice.theme, choice.nameplate, choice.era, choice.tier]
  }]);
 }

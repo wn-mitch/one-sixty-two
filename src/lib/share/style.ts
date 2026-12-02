@@ -1,6 +1,5 @@
 import { contrast, DARK, INK, mix, PAPER, toward } from '../cards/tokens.ts';
 import type { MediaManifest } from '../media/types.ts';
-import type { ShareEra, ShareTier } from './era.ts';
 
 /**
  * The clubs a share theme can wear, each with the two colours its uniforms pair: a ground the image is printed
@@ -29,12 +28,33 @@ export const NAMEPLATE_FINISHES = [
 ] as const;
 export type NameplateFinish = (typeof NAMEPLATE_FINISHES)[number]['id'];
 
+/** Each era look prints the whole season as one oversized card of that decade's card front. */
+export const SHARE_ERAS = ['1950s', '1960s', '1970s', '1980s', '1990s', '2000s', '2010s', '2020s'] as const;
+export type ShareEra = (typeof SHARE_ERAS)[number];
+/** The ladder an era look climbs, in the cards' own finishes; each rung needs the one below it. */
+export const SHARE_TIERS = [
+	{ id: 'foil', name: 'Silver foil' },
+	{ id: 'emboss', name: 'Gold emboss' },
+	{ id: 'gem', name: 'Gem holo' }
+] as const;
+export type ShareTier = (typeof SHARE_TIERS)[number]['id'];
+
 export const THEME_PREFIX = 'theme:';
 export const NAMEPLATE_ITEM = 'nameplate';
+export const ERA_PREFIX = 'share-era:';
+export const TIER_PREFIX = 'share-tier:';
 
-/** What the device chose, as stored: the theme unlock id and the nameplate finish (null hides the tag). */
-export type ShareStyleChoice = { theme: string | null; nameplate: NameplateFinish | null };
-export const NO_SHARE_STYLE: ShareStyleChoice = { theme: null, nameplate: null };
+/** The tier unlocks a tier needs: itself and every rung below it. */
+export function tierLadder(tier: ShareTier): string[] {
+	return SHARE_TIERS.slice(0, SHARE_TIERS.findIndex(entry => entry.id === tier) + 1).map(entry => `${TIER_PREFIX}${entry.id}`);
+}
+
+/**
+ * What the device chose, as stored: the theme, era and tier unlock ids, and the nameplate finish (null hides the
+ * tag). An era look and its tier are set together; without an era the image keeps the standard layout.
+ */
+export type ShareStyleChoice = { theme: string | null; nameplate: NameplateFinish | null; era: string | null; tier: string | null };
+export const NO_SHARE_STYLE: ShareStyleChoice = { theme: null, nameplate: null, era: null, tier: null };
 
 /** The style one share image is drawn in, resolved against media; part of the render model. */
 export interface ShareStyle {
@@ -61,7 +81,10 @@ export function resolveShareStyle(choice: ShareStyleChoice | null | undefined, t
 	const club = THEME_FRANCHISES.find(([id]) => `${THEME_PREFIX}${id}` === choice.theme);
 	const theme = club ? { franchiseId: club[0], ground: club[2], accent: club[3], logo: media?.teams[club[0]]?.logo?.url ?? null } : null;
 	const nameplate = choice.nameplate && tagName ? { name: tagName, team: theme?.franchiseId ?? null, finish: choice.nameplate } : null;
-	return theme || nameplate ? { theme, nameplate } : null;
+	const era = SHARE_ERAS.find(id => `${ERA_PREFIX}${id}` === choice.era);
+	const tier = SHARE_TIERS.find(entry => `${TIER_PREFIX}${entry.id}` === choice.tier)?.id;
+	const look = era && tier ? { era, tier } : {};
+	return theme || nameplate || era ? { theme, nameplate, ...look } : null;
 }
 
 /**

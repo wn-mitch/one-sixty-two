@@ -1,20 +1,22 @@
 <script lang="ts">
 	import TokenAmount from './TokenAmount.svelte';
-	import { costOf, SHARE_STYLE_COSTS } from '../cosmetics/catalogue.ts';
+	import { costOf, SHARE_STYLE_COSTS, SHARE_TIER_COSTS } from '../cosmetics/catalogue.ts';
 	import { readShop, setShareStyle, shareStyleUnlocks, type ShopSnapshot } from '../cosmetics/ledger.ts';
 	import { shopState } from '../cosmetics/store.svelte.ts';
-	import { NAMEPLATE_FINISHES, THEME_FRANCHISES, THEME_PREFIX, type NameplateFinish, type ShareStyleChoice } from '../share/style.ts';
+	import { ERA_PREFIX, NAMEPLATE_FINISHES, SHARE_ERAS, SHARE_TIERS, THEME_FRANCHISES, THEME_PREFIX, TIER_PREFIX, type NameplateFinish, type ShareStyleChoice } from '../share/style.ts';
 	import { deviceDb } from '../storage/db.ts';
 	import { toasts } from '../toast.svelte.ts';
 
 	/**
-	 * Share image styles: a team theme and the nameplate tag. Choosing buys whatever the
-	 * choice still needs and applies it in one step; the next season's share images are drawn in it.
+	 * Share image styles: a team theme, the nameplate tag, and an era look on the Silver, Gold and
+	 * Gem ladder, where each tier needs the one below. Choosing buys whatever the choice still needs and applies it in one step; the next season's share images are drawn in it.
 	 */
 	let { snapshot }: { snapshot: ShopSnapshot | null } = $props();
 	const uid = $props.id();
 	let theme = $state('');
 	let nameplate = $state<NameplateFinish | ''>('');
+	let era = $state('');
+	let tier = $state(`${TIER_PREFIX}foil`);
 	let busy = $state(false);
 	let synced = $state<string | null>(null);
 
@@ -26,9 +28,11 @@
 		synced = key;
 		theme = saved.theme ?? '';
 		nameplate = saved.nameplate ?? '';
+		era = saved.era ?? '';
+		tier = saved.tier ?? `${TIER_PREFIX}foil`;
 	});
 
-	const choice = $derived<ShareStyleChoice>({ theme: theme || null, nameplate: nameplate || null });
+	const choice = $derived<ShareStyleChoice>({ theme: theme || null, nameplate: nameplate || null, era: era || null, tier: era ? tier : null });
 	const owned = $derived(new Set(snapshot?.owned ?? []));
 	const needed = $derived(shareStyleUnlocks(choice).filter(id => !owned.has(id)));
 	const cost = $derived(needed.reduce((sum, id) => sum + costOf(id), 0));
@@ -53,13 +57,24 @@
 <section class="share-style" aria-labelledby={`${uid}-heading`}>
 	<div class="intro">
 		<h2 id={`${uid}-heading`}>Share images</h2>
-		<p>Dress the images your seasons share as. A theme and a nameplate combine; each is bought once.</p>
+		<p>Dress the images your seasons share as. A theme, a nameplate and an era look combine; each is bought once. Era looks print the Cards image and the link preview.</p>
 	</div>
 	<div class="controls">
 		<label>Team theme
 			<select bind:value={theme} disabled={!snapshot}>
 				<option value="">Stock</option>
 				{#each THEME_FRANCHISES as [id, name]}<option value={`${THEME_PREFIX}${id}`}>{name} · {label(`${THEME_PREFIX}${id}`, SHARE_STYLE_COSTS.theme)}</option>{/each}
+			</select>
+		</label>
+		<label>Era look
+			<select bind:value={era} disabled={!snapshot}>
+				<option value="">Standard</option>
+				{#each SHARE_ERAS as id}<option value={`${ERA_PREFIX}${id}`}>{id} · {label(`${ERA_PREFIX}${id}`, SHARE_STYLE_COSTS.era)}</option>{/each}
+			</select>
+		</label>
+		<label>Finish
+			<select bind:value={tier} disabled={!snapshot || !era}>
+				{#each SHARE_TIERS as entry, index}<option value={`${TIER_PREFIX}${entry.id}`}>{entry.name} · {label(`${TIER_PREFIX}${entry.id}`, SHARE_TIER_COSTS[entry.id])}{index ? ` (needs ${SHARE_TIERS[index - 1].name})` : ''}</option>{/each}
 			</select>
 		</label>
 		<label>Nameplate

@@ -143,7 +143,7 @@ describe('cosmetic token ledger', () => {
  it('buys a share style at its price and applies it, or neither when the balance falls short', async () => {
   const { db } = await memoryDb();
   for (let index = 0; index < 14; index++) await db.run(completionReward(`classic:${index}`, String(index)));
-  const style = { theme: 'theme:ATL', nameplate: 'gold' as const };
+  const style = { theme: 'theme:ATL', nameplate: 'gold' as const, era: null, tier: null };
   // 10 + 5 = 15 tokens; 14 refuses the whole style.
   await expect(setShareStyle(db, style)).rejects.toThrow('Not enough tokens');
   expect(await readShop(db)).toMatchObject({ balance: 14, owned: [], shareStyle: { theme: null, nameplate: null } });
@@ -153,8 +153,27 @@ describe('cosmetic token ledger', () => {
   // Owned pieces switch finish or come off for free.
   await setShareStyle(db, { ...style, nameplate: 'holo' });
   expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: 'theme:ATL', nameplate: 'holo' } });
-  await setShareStyle(db, { theme: null, nameplate: null });
+  await setShareStyle(db, { theme: null, nameplate: null, era: null, tier: null });
   expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: null, nameplate: null } });
   await expect(setShareStyle(db, { ...style, theme: 'plate:brushed' })).rejects.toThrow('Unknown team theme');
+ });
+
+ it('climbs the era ladder: a tier buys every rung below it, and a look needs a tier', async () => {
+  const { db } = await memoryDb();
+  for (let index = 0; index < 79; index++) await db.run(completionReward(`classic:${index}`, String(index)));
+  const gold = { theme: null, nameplate: null, era: 'share-era:1970s', tier: 'share-tier:emboss' };
+  // 25 for the look + 15 Silver + 40 Gold = 80; 79 refuses all of it.
+  await expect(setShareStyle(db, gold)).rejects.toThrow('Not enough tokens');
+  expect(await readShop(db)).toMatchObject({ balance: 79, owned: [] });
+  await db.run(completionReward('classic:last', 'last'));
+  await setShareStyle(db, gold);
+  expect(await readShop(db)).toMatchObject({ balance: 0, owned: ['share-era:1970s', 'share-tier:emboss', 'share-tier:foil'], shareStyle: gold });
+  // Stepping down to an owned rung is free; Gem still costs its 80.
+  await setShareStyle(db, { ...gold, tier: 'share-tier:foil' });
+  await expect(setShareStyle(db, { ...gold, tier: 'share-tier:gem' })).rejects.toThrow('Not enough tokens');
+  await expect(setShareStyle(db, { ...gold, tier: null })).rejects.toThrow('needs a tier');
+  // The table refuses a rung whose ladder is not owned, even when the row is written directly.
+  await db.run([{ sql: "INSERT INTO shop_owned (item_id, cost) VALUES ('share-era:1950s', 0)", bind: [] }]);
+  await expect(db.run([{ sql: "UPDATE share_style SET era = 'share-era:1950s', tier = 'share-tier:gem' WHERE id = 1", bind: [] }])).rejects.toThrow();
  });
 });

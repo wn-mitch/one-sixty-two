@@ -35,7 +35,7 @@
 	const TIERS = $derived([{ id: 'foil', name: `${selectedEra} · Silver foil` }, { id: 'emboss', name: `${selectedEra} · Gold emboss` }, { id: 'gem', name: `${selectedEra} · Gem holo` }]);
 	const variants = $derived<{ id: string | null; name: string }[]>(era ? [...TIERS] : [{ id: null, name: 'Standard' }]);
 	function model(variant: string | null) {
-		const choice = { theme: selectedTheme ? `${THEME_PREFIX}${selectedTheme}` : null, nameplate: selectedFinish || null };
+		const choice = { theme: selectedTheme ? `${THEME_PREFIX}${selectedTheme}` : null, nameplate: selectedFinish || null, era: null, tier: null };
 		const resolved = resolveShareStyle(choice, 'thealpacalypse', media) ?? { theme: null, nameplate: null };
 		const style = era ? { ...resolved, era: selectedEra, tier: variant as ShareTier, brags: BRAGS.slice(0, selectedBrags) } : resolved;
 		return createShareRenderModel({ ...season!, media, style });
