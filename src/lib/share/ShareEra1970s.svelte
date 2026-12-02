@@ -1,9 +1,8 @@
 <script lang="ts">
-	import GradeBadge from '../components/GradeBadge.svelte';
 	import { GEM_RING, GEMHOLO, materialFor } from '../cards/finish.ts';
 	import { roles } from '../cards/tokens.ts';
 	import { dailyLabel } from '../game/daily.ts';
-	import { seasonGrade } from '../game/grade.ts';
+	import { gradeRange, seasonGrade } from '../game/grade.ts';
 	import EraPennant from './EraPennant.svelte';
 	import ShareFan from './ShareFan.svelte';
 	import { THEME_FRANCHISES } from './style.ts';
@@ -11,7 +10,7 @@
 
 	/**
 	 * The season printed as one oversized 1970s card: the board name arched over an arch-shaped window holding the
-	 * roster, the record in the name band, the grade in the roundel, the club pennant tacked to the band's end, and season facts in the
+	 * club pennant and the roster, the record in the name band, the grade in the roundel, and season facts in the
 	 * stat boxes. The tier dresses it in the cards' own Silver foil, Gold emboss or Gem holo.
 	 */
 	let { model }: { model: ShareRenderModel } = $props();
@@ -76,14 +75,15 @@
 	<div class="window">
 		{#if tier === 'gem'}<i class="sheen" aria-hidden="true"></i>{/if}
 		<div class="roster"><ShareFan {model} /></div>
+		{#if club}<div class="pennant-slot"><EraPennant {club} logo={theme?.logo ?? null} {tier} /></div>{/if}
 	</div>
 
 	<div class="band" aria-label={`${record.wins} wins and ${record.losses} losses`}>
 		<small>Final record</small>
 		<b>{record.wins}<span>–</span>{record.losses}</b>
 	</div>
-	<div class="roundel left">{#if grade}<span class="badge"><GradeBadge {grade} /></span>{/if}</div>
-	{#if club}<div class="pennant-slot"><EraPennant {club} logo={theme?.logo ?? null} {tier} /></div>{/if}
+	<!-- The roundel prints the grade as the card prints a position: a bare letter on the tier's material. -->
+	<div class="roundel left">{#if grade}<small>Grade</small><b class:long={grade.length > 2} title={`Grade ${grade}: ${gradeRange(grade)}`}>{grade}</b>{/if}</div>
 
 	<div class="subline">{subline}</div>
 	<!-- The brag row: earned honours, such as a monthly board finish; without one the stats move up. -->
@@ -113,10 +113,10 @@
 	.window-ring { position:absolute; left:4cqw; right:4cqw; top:18cqw; height:125cqw; border-radius:46cqw 46cqw 3.5cqw 3.5cqw / 26cqw 26cqw 3.5cqw 3.5cqw; background:var(--stamp); }
 	.tier-gem .window-ring { background:var(--ring); }
 	.window { position:absolute; left:5.6cqw; right:5.6cqw; top:19.6cqw; height:121.8cqw; overflow:hidden; border-radius:44.4cqw 44.4cqw 2.2cqw 2.2cqw / 24.4cqw 24.4cqw 2.2cqw 2.2cqw; background:var(--field); }
-	.roster { position:absolute; left:3cqw; right:3cqw; top:13cqw; bottom:13cqw; display:grid; place-items:center; container-type:size; }
+	.roster { position:absolute; left:3cqw; right:3cqw; top:24cqw; bottom:12.5cqw; display:grid; place-items:center; container-type:size; }
 
-	/* The record sits beside the grade roundel, leaving the band's right end to the club pennant. */
-	.band { position:absolute; left:0; right:0; top:131cqw; display:grid; justify-items:start; gap:.4cqw; padding:1.4cqw 34cqw 1.6cqw 27cqw; background:var(--field); color:var(--on-field); }
+	/* The record sits beside the grade roundel. */
+	.band { position:absolute; left:0; right:0; top:131cqw; display:grid; justify-items:start; gap:.4cqw; padding:1.4cqw 6cqw 1.6cqw 27cqw; background:var(--field); color:var(--on-field); }
 	.band small { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; font-size:3cqw; letter-spacing:.14em; text-transform:uppercase; opacity:.8; }
 	.band b { font-weight:900; font-size:18cqw; line-height:.82; letter-spacing:-.01em; }
 	.band b span { opacity:.55; font-weight:700; }
@@ -127,9 +127,12 @@
 	.roundel { position:absolute; top:130cqw; width:21cqw; height:21cqw; border-radius:50%; background:var(--stamp); box-shadow:0 0 0 .8cqw var(--ink); display:grid; place-items:center; }
 	.tier-gem .roundel { background:var(--ring); }
 	.roundel.left { left:3.5cqw; }
-	.badge { font-size:9.4cqw; }
-	/* The club pennant is tacked to the band's right end, where the card keeps its team roundel. */
-	.pennant-slot { position:absolute; right:1.5cqw; top:134.5cqw; z-index:4; --pennant-w:32cqw; --pennant-felt:var(--accent); --pennant-strip:var(--field); --pennant-ink:var(--on-accent); }
+	.roundel { align-content:center; gap:.2cqw; color:#1b1d21; text-align:center; }
+	.roundel small { font-weight:800; font-size:2.6cqw; line-height:1; letter-spacing:.16em; text-transform:uppercase; }
+	.roundel b { font-weight:900; font-style:italic; font-size:11cqw; line-height:.86; letter-spacing:-.02em; text-transform:uppercase; }
+	.roundel b.long { font-size:4.6cqw; line-height:1.2; }
+	/* The club pennant hangs centred just under the crown of the arch. */
+	.pennant-slot { position:absolute; left:50%; top:6.5cqw; z-index:3; transform:translateX(-50%); --pennant-w:52cqw; }
 
 	.subline { position:absolute; left:6cqw; right:6cqw; top:157cqw; text-align:center; font-weight:700; font-size:3.6cqw; letter-spacing:.14em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 	/* Brag plaques: earned honours in the slot under the record, gold-starred on the team colour. */

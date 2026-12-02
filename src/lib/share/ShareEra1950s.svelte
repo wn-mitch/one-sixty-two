@@ -8,7 +8,7 @@
 
 	/**
 	 * The season as one oversized 1950s card: a ruled stock border, the board name in italic serif on the
-	 * octagonal plaque at the top, the roster behind a hairlined window with the club pennant and season tab,
+	 * octagonal plaque at the top, the roster behind a hairlined window under the club pennant,
 	 * and serif stats between hairline rules.
 	 */
 	let { model }: { model: ShareRenderModel } = $props();
@@ -21,7 +21,7 @@
 		<header class="plate">
 			<i class="plate-edge" aria-hidden="true"></i><i class="plate-stamp" aria-hidden="true"></i><i class="plate-inner" aria-hidden="true"></i>
 			<div class="name" use:fitLine={p.headline}>{p.headline}</div>
-			<div class="team"><i aria-hidden="true"></i><span>{p.park}</span><i aria-hidden="true"></i></div>
+			<div class="team"><i aria-hidden="true"></i><span>{p.parkLine}</span><i aria-hidden="true"></i></div>
 		</header>
 
 		<div class="window">
@@ -31,14 +31,13 @@
 				{#if p.tier === 'gem'}<i class="sheen" aria-hidden="true"></i>{/if}
 				<div class="roster"><ShareFan {model} /></div>
 				{#if p.club}<div class="pennant-slot"><EraPennant club={p.club} logo={p.logo} tier={p.tier} /></div>{/if}
-				<div class="tab">{#if p.grade}<span class="badge"><GradeBadge grade={p.grade} /></span>{/if}{#if p.daily}<span>{p.daily}</span>{/if}</div>
 			</div>
 		</div>
 
 		<EraBrags brags={p.brags} tier={p.tier} />
 
 		<div class="stats">
-			<div class="lead" aria-label={`${p.record.wins} wins and ${p.record.losses} losses`}><small>Final record</small><b>{p.record.wins}–{p.record.losses}</b></div>
+			<div class="lead" aria-label={`${p.record.wins} wins and ${p.record.losses} losses`}><small class="record-label">Final record{#if p.grade}<span class="badge"><GradeBadge grade={p.grade} /></span>{/if}</small><b>{p.record.wins}–{p.record.losses}</b></div>
 			{#each p.stats as stat}<div><small>{stat.label}</small><b>{stat.value}</b></div>{/each}
 		</div>
 
@@ -74,9 +73,6 @@
 	.hairline { position:absolute; inset:1.4cqw; z-index:1; border:.3cqw solid rgb(255 255 255 / .9); border-radius:.4cqw; pointer-events:none; }
 	.sheen { position:absolute; inset:0; z-index:2; pointer-events:none; background:linear-gradient(118deg, transparent 32%, rgb(255 255 255 / .16) 44%, rgb(180 230 255 / .1) 50%, transparent 60%); mix-blend-mode:screen; }
 	.roster { position:absolute; left:3cqw; right:3cqw; top:calc(var(--pennant-w) * .33 + 5cqw); bottom:4cqw; display:grid; place-items:center; container-type:size; }
-	.tier-gem .tab { background:var(--holo); }
-	.tab { position:absolute; right:0; top:0; z-index:3; display:flex; align-items:center; gap:1.6cqw; padding:1.6cqw 3cqw 1.8cqw 3.4cqw; border-bottom-left-radius:2.2cqw; background:var(--stamp); color:#1b1d21; font-weight:800; font-size:4.6cqw; line-height:1; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
-	.badge { font-size:6.4cqw; }
 
 	.stats { flex:none; display:grid; grid-template-columns:repeat(4, max-content); justify-content:space-between; align-items:end; }
 	.stats div { display:flex; flex-direction:column; gap:.9cqw; min-width:0; padding-left:2.6cqw; border-left:.3cqw solid var(--ink); }
@@ -88,6 +84,9 @@
 	footer { flex:none; display:flex; justify-content:space-between; align-items:baseline; padding-top:2cqw; border-top:.3cqw solid var(--ink); font-weight:700; font-size:4.6cqw; line-height:1; letter-spacing:.06em; text-transform:uppercase; }
 	footer em { font-style:normal; color:var(--accent-ink); }
 	.brand { font-style:italic; font-weight:600; letter-spacing:.03em; }
-	/* The club pennant hangs where a card front keeps its team badge. */
-	.pennant-slot { position:absolute; z-index:3; left:3.6cqw; top:3cqw; }
+	/* The club pennant hangs centred across the top of the roster window. */
+	.pennant-slot { position:absolute; z-index:3; left:50%; top:3.4cqw; transform:translateX(-50%); }
+	/* The grade rides the record it grades. */
+	.record-label { display:flex; align-items:center; gap:1.6cqw; }
+	.badge { font-size:5.2cqw; letter-spacing:0; }
 </style>

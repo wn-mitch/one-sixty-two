@@ -19,7 +19,7 @@
 	<div class="card">
 		<aside class="rail">
 			<span class="rail-brand">162-0</span>
-			<div class="rail-foot"><span class="rail-season">{p.daily ?? 'Season'}</span>{#if p.grade}<b class="badge"><GradeBadge grade={p.grade} /></b>{/if}</div>
+			<span class="rail-season">{p.daily ?? 'Season'}</span>
 		</aside>
 		<div class="body">
 			<header>
@@ -42,7 +42,7 @@
 			<EraBrags brags={p.brags} tier={p.tier} />
 
 			<div class="stats">
-				<div class="lead" aria-label={`${p.record.wins} wins and ${p.record.losses} losses`}><small>Final record</small><b>{p.record.wins}–{p.record.losses}</b></div>
+				<div class="lead" aria-label={`${p.record.wins} wins and ${p.record.losses} losses`}><small class="record-label">Final record{#if p.grade}<span class="badge"><GradeBadge grade={p.grade} /></span>{/if}</small><b>{p.record.wins}–{p.record.losses}</b></div>
 				{#each p.stats as stat}<div><small>{stat.label}</small><b>{stat.value}</b></div>{/each}
 			</div>
 
@@ -63,9 +63,6 @@
 	.rail span { writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap; }
 	.rail-brand { font-weight:600; font-style:italic; font-size:6.4cqw; letter-spacing:.03em; }
 	.rail-season { display:flex; align-items:center; gap:1.8cqw; font-weight:800; font-size:5.6cqw; letter-spacing:.04em; text-transform:uppercase; }
-	/* The rail's text reads bottom to top; the grade badge sits upright beneath it. */
-	.rail-foot { display:flex; flex-direction:column; align-items:center; gap:2.4cqw; }
-	.badge { font-size:6cqw; }
 	.tier-foil .rail, .tier-emboss .rail { box-shadow:inset -1cqw 0 0 var(--accent); }
 	.tier-emboss .rail { background:linear-gradient(90deg, var(--field) 0 calc(100% - 1cqw), transparent 0), var(--stamp); box-shadow:none; }
 	.tier-gem .rail { background:linear-gradient(90deg, var(--field) 0 calc(100% - 1cqw), transparent 0), var(--holo); }
@@ -102,6 +99,9 @@
 	.body :global(.brag small) { font-size:2.6cqw; }
 	footer { flex:none; display:flex; justify-content:flex-end; align-items:baseline; gap:2cqw; font-weight:700; font-size:4.4cqw; line-height:1; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
 	footer em { font-style:normal; color:var(--accent-ink); }
-	/* The club pennant hangs where a card front keeps its team badge. */
-	.pennant-slot { position:absolute; z-index:3; left:2.6cqw; top:2.6cqw; }
+	/* The club pennant hangs centred across the top of the roster window. */
+	.pennant-slot { position:absolute; z-index:3; left:50%; top:3.4cqw; transform:translateX(-50%); }
+	/* The grade rides the record it grades. */
+	.record-label { display:flex; align-items:center; gap:1.6cqw; }
+	.badge { font-size:5.2cqw; letter-spacing:0; }
 </style>
