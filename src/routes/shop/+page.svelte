@@ -18,12 +18,14 @@
 	import { COSMETICS, finishName, type CustomTier } from '#lib/cosmetics/catalogue.ts';
 	import { readShop, unlockCosmetic } from '#lib/cosmetics/ledger.ts';
 	import { refreshShop, shopState } from '#lib/cosmetics/store.svelte.ts';
-	import { previewCards } from '#lib/cosmetics/previews.ts';
+	import { previewCards, previewShareModel } from '#lib/cosmetics/previews.ts';
+	import type { ShareRenderModel } from '#lib/share/types.ts';
 	import { toasts } from '#lib/toast.svelte.ts';
 
 	let tier = $state<CustomTier>('foil');
 	let data = $state.raw<{ manifest: Manifest; rankings: WarRankings; media: MediaManifest | null } | null>(null);
 	let cards = $state.raw<CardViewModel[]>([]);
+	let shareModel = $state.raw<Omit<ShareRenderModel, 'style'> | null>(null);
 	let loading = $state(true);
 	let initialLoading = $state(true);
 	let busy = $state(false);
@@ -48,6 +50,8 @@
 			if (!live) return;
 			mediaNotice = media ? '' : 'Player photos couldn’t load right now. You can still preview finishes, or reload to try again.';
 			data = { manifest, rankings, media };
+			// The share preview is a nicety: without it the category still sells and applies styles.
+			void previewShareModel(manifest, rankings, media).then(value => { if (live) shareModel = value; }).catch(() => {});
 		} catch (caught) {
 			if (!live) return;
 			error = caught instanceof Error ? caught.message : 'Preview cards could not be loaded.';
@@ -123,15 +127,16 @@
 	</header>
 	{#if shopState.notice}<div class="storage-notice"><p class="notice" role="status">{shopState.notice}</p><button type="button" onclick={() => void refreshShop()}>Retry storage</button></div>{/if}
 	{#if !initialLoading}
-		<FinishShop bind:tier snapshot={shopState.snapshot} {cards} {loading} {error} {busy} onRetry={retry} onUnlock={unlock} />
+		<FinishShop bind:tier snapshot={shopState.snapshot} {cards} {loading} {error} {busy} onRetry={retry} onUnlock={unlock}>
+			{#snippet share()}<ShareStyleShop snapshot={shopState.snapshot} model={shareModel} media={data?.media ?? null} />{/snippet}
+		</FinishShop>
 	{/if}
 	{#if mediaNotice}<p class="muted" role="status">{mediaNotice}</p>{/if}
-	{#if !initialLoading}<ShareStyleShop snapshot={shopState.snapshot} />{/if}
 	{#if support}<SupportOffers />{/if}
 	<details class="earning">
 		<summary>How tokens &amp; unlocks work</summary>
 		<p>Finish any season to earn 1 token (your first earns 2, and the daily earns 2). Replays and head-to-head series don’t earn tokens.</p>
-		<p>Share image styles cost more: a team theme is 10 tokens, the nameplate 5 and an era look 25; its finish climbs Silver 15, Gold 40 and Gem 80, each needing the one below with every finish. They change only the images your own seasons share.</p>
+		<p>Share image styles cost more: a team theme is 10 tokens, the nameplate 5 and an era look 15. Silver (10), Gold (40) and Gem (80) finishes each need the one before, and work on the standard image and every era look you own. They change only the images your own seasons share.</p>
 		<p>Each finish or colorway costs 1 token to unlock. Once unlocked, head to <strong>Card factory</strong> to apply it to any decade’s cards. Foil unlocks work on Silver and Gold cards; colorways work on any Gem holo.</p>
 		<p>Everything in the Shop is cosmetic only — finishes never affect stats or game results. Unlocks and earned tokens stay on this device{#if support}; purchased tokens sync with the App Store{/if}.</p>
 	</details>

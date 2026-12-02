@@ -148,6 +148,11 @@ function validateProfiles(
 function shareStadium(draft: Draft, manifest: Manifest, media: MediaManifest | null | undefined): ShareStadium {
 	const summary = manifest.stadiums.find(item => item.ref.id === draft.homeStadium?.id && item.ref.version === draft.homeStadium?.version);
 	if (!summary) throw new Error('Share stadium does not match the current dataset');
+	return stadiumForShare(summary, media);
+}
+
+/** A park as the share image draws it. */
+export function stadiumForShare(summary: Manifest['stadiums'][number], media: MediaManifest | null | undefined): ShareStadium {
 	const photo = venuePhoto(media, summary.franchiseId);
 	return {
 		id: summary.ref.id,

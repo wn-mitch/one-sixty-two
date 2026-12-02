@@ -433,6 +433,47 @@ export const MIGRATIONS: readonly Migration[] = [
      BEGIN SELECT RAISE(ABORT, 'Unlock this share style before using it.'); END`);
    }
   }
+ },
+ {
+  version: 18,
+  up(db) {
+   // A finish may now frame the standard image, so a tier no longer needs an era look; a look still needs a tier.
+   exec(db, `CREATE TABLE share_style_next (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    theme TEXT REFERENCES shop_owned (item_id),
+    nameplate TEXT,
+    era TEXT REFERENCES shop_owned (item_id),
+    tier TEXT REFERENCES shop_owned (item_id),
+    CHECK (era IS NULL OR tier IS NOT NULL)
+   )`);
+   exec(db, 'INSERT INTO share_style_next SELECT id, theme, nameplate, era, tier FROM share_style');
+   exec(db, 'DROP TABLE share_style');
+   exec(db, 'ALTER TABLE share_style_next RENAME TO share_style');
+   for (const operation of ['INSERT', 'UPDATE']) {
+    exec(db, `CREATE TRIGGER share_style_owned_${operation.toLowerCase()} BEFORE ${operation} ON share_style
+     WHEN (NEW.theme IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.theme))
+      OR (NEW.nameplate IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'nameplate'))
+      OR (NEW.era IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.era))
+      OR (NEW.tier IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.tier))
+      OR (NEW.tier IN ('share-tier:emboss', 'share-tier:gem') AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'share-tier:foil'))
+      OR (NEW.tier = 'share-tier:gem' AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'share-tier:emboss'))
+     BEGIN SELECT RAISE(ABORT, 'Unlock this share style before using it.'); END`);
+   }
+  }
+ },
+ {
+  version: 19,
+  up(db) {
+   // A card factory choice may draw a random finish per card: from every owned finish for its tier ('all'),
+   // or from a JSON array of ticked ones, every one owned. A pool names no single item.
+   exec(db, "ALTER TABLE shop_era_equipped ADD COLUMN pool TEXT CHECK (pool IS NULL OR pool = 'all' OR (json_valid(pool) AND json_type(pool) = 'array' AND json_array_length(pool) > 0))");
+   for (const operation of ['INSERT', 'UPDATE']) {
+    exec(db, `CREATE TRIGGER shop_era_pool_${operation.toLowerCase()} BEFORE ${operation} ON shop_era_equipped
+     WHEN NEW.pool IS NOT NULL AND (NEW.item_id IS NOT NULL OR (NEW.pool <> 'all'
+      AND EXISTS (SELECT 1 FROM json_each(NEW.pool) WHERE value NOT IN (SELECT item_id FROM shop_owned))))
+     BEGIN SELECT RAISE(ABORT, 'Unlock every finish in the selection before drawing from it.'); END`);
+   }
+  }
  }
 ];
 

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { poolItems } from '../cosmetics/factory.ts';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import Card from '../cards/Card.svelte';
 	import FinishChoice from './FinishChoice.svelte';
 	import TokenAmount from './TokenAmount.svelte';
@@ -11,7 +12,9 @@
 	import { appearanceFor, finishName, itemsForTier, type CustomTier, type CosmeticItem } from '../cosmetics/catalogue.ts';
 	import type { ShopSnapshot } from '../cosmetics/ledger.ts';
 	// Players browse two families of finishes; a foil plate unlock covers both foil tiers.
-	let { tier = $bindable<CustomTier>('gem'), snapshot, cards, loading, error, busy, onRetry, onUnlock }: {
+	let { tier = $bindable<CustomTier>('gem'), snapshot, cards, loading, error, busy, onRetry, onUnlock, share }: {
+		/** The share image category's content; it joins the finish families in the rail. */
+		share?: Snippet<[]>;
 		tier?: CustomTier;
 		snapshot: ShopSnapshot | null;
 		cards: readonly CardViewModel[];
@@ -23,12 +26,14 @@
 	} = $props();
 	const FAMILIES = [
 		{ value: 'foil', label: 'Foil finishes' },
-		{ value: 'gem', label: 'Holo patterns' }
+		{ value: 'gem', label: 'Holo patterns' },
+		{ value: 'share', label: 'Share images' }
 	] as const;
+	let shareOpen = $state(false);
 	const TIER_NAMES: Record<CustomTier, string> = { foil: 'Silver foil', emboss: 'Gold emboss', gem: 'Gem' };
 	const BATCH_SIZE = 12;
 	const uid = $props.id();
-	const family = $derived(tier === 'gem' ? 'gem' : 'foil');
+	const family = $derived(shareOpen ? 'share' : tier === 'gem' ? 'gem' : 'foil');
 	let choice = $state<{ tier: CustomTier; id: string } | null>(null);
 	let previewId = $state('');
 	let visibleCount = $state(BATCH_SIZE);
@@ -54,7 +59,9 @@
 	function equippedLabelFor(item: CosmeticItem): string | undefined {
 		if (!snapshot) return undefined;
 		const eras = CARD_ERAS.filter(currentEra => {
-			const itemId = (snapshot.eras[tier]?.[currentEra] ?? snapshot.equipped[tier])?.itemId;
+			const choice = snapshot.eras[tier]?.[currentEra] ?? snapshot.equipped[tier];
+			if (choice && 'pool' in choice && choice.pool) return poolItems(snapshot.owned, tier, choice.pool).includes(item.id);
+			const itemId = choice?.itemId;
 			if (itemId != null) return itemId === item.id;
 			const original = tier === 'gem' ? ERA_HOLO[currentEra] : ERA_FOIL[currentEra];
 			return original === (item.film ?? item.plate);
@@ -70,8 +77,10 @@
 		return () => query.removeEventListener('change', update);
 	});
 
-	function chooseFamily(next: 'foil' | 'gem'): void {
+	function chooseFamily(next: 'foil' | 'gem' | 'share'): void {
 		if (next === family) return;
+		shareOpen = next === 'share';
+		if (next === 'share') { closeSheet(false); return; }
 		tier = next === 'gem' ? 'gem' : 'foil';
 		choice = null;
 		visibleCount = BATCH_SIZE;
@@ -154,9 +163,10 @@
 {/snippet}
 
 <CardBrowser label="Shop finishes" {wide} {busy} searchable={false}
-	filters={FAMILIES} filter={family} filterLegend="Finishes"
-	onFilter={value => chooseFamily(value as 'foil' | 'gem')}>
+	filters={share ? FAMILIES : FAMILIES.slice(0, 2)} filter={family} filterLegend="Shop"
+	onFilter={value => chooseFamily(value as 'foil' | 'gem' | 'share')}>
 
+{#if shareOpen && share}{@render share()}{:else}
 <div class="shop-layout">
 	<section class="catalogue" aria-labelledby="catalogue-heading">
 		<h2 id="catalogue-heading" class="sr-only">{family === 'gem' ? 'Holo patterns' : 'Foil finishes'}</h2>
@@ -182,6 +192,7 @@
 		<section class="side" aria-labelledby="detail-heading">{@render detail()}</section>
 	{/if}
 </div>
+{/if}
 </CardBrowser>
 
 <dialog bind:this={sheet} class="detail-sheet" aria-labelledby="detail-heading" onclose={() => { if (sheetOpen) closeSheet(); }} onclick={event => { if (event.target === sheet) closeSheet(); }}>

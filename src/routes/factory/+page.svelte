@@ -10,7 +10,7 @@
 	import type { CardViewModel } from '#lib/cards/view-model.ts';
 	import type { CustomTier } from '#lib/cosmetics/catalogue.ts';
 	import { TIERS } from '#lib/cosmetics/factory.ts';
-	import { previewCards } from '#lib/cosmetics/previews.ts';
+	import { previewCards, previewEraSpread } from '#lib/cosmetics/previews.ts';
 	import { refreshShop, shopState } from '#lib/cosmetics/store.svelte.ts';
 	import { loadManifest } from '#lib/game/data.ts';
 	import type { Manifest } from '#lib/game/types.ts';
@@ -25,6 +25,7 @@
 	let data = $state.raw<{ manifest: Manifest; rankings: WarRankings; media: MediaManifest | null } | null>(null);
 	let cards = $state.raw<ReadonlyMap<CardEra, CardViewModel>>(new Map());
 	let cardNotice = $state('');
+	let spread = $state.raw<CardViewModel[]>([]);
 	const snapshot = $derived(shopState.snapshot);
 	const requested = $derived(page.url.searchParams.get('era'));
 	const era = $derived(CARD_ERAS.find(option => option === requested) ?? null);
@@ -53,6 +54,20 @@
 		previewCards(selected, current.manifest, current.rankings, current.media, current.media ? 'ready' : 'unavailable')
 			.then(value => { if (!cancelled) { cards = new Map(value.map(card => [card.era, card])); cardNotice = ''; } })
 			.catch(() => { if (!cancelled) { cards = new Map(); cardNotice = 'Sample cards could not be loaded, so finishes show on blank stock.'; } });
+		return () => { cancelled = true; };
+	});
+
+	// The open era's other cards, for showing how a random finish spreads across them.
+	$effect(() => {
+		const current = data;
+		const selected = tier;
+		const open = era;
+		spread = [];
+		if (!current || !open) return;
+		let cancelled = false;
+		previewEraSpread(selected, Number(open.slice(0, 4)), 6, current.manifest, current.rankings, current.media, current.media ? 'ready' : 'unavailable')
+			.then(value => { if (!cancelled) spread = value; })
+			.catch(() => { if (!cancelled) spread = []; });
 		return () => { cancelled = true; };
 	});
 
@@ -96,7 +111,7 @@
 			filters={TIERS} filter={tier} filterLegend="Card tier"
 			onFilter={value => tier = value as CustomTier}>
 			{#if era}
-				<FactoryEditor {tier} {era} {snapshot} card={cards.get(era)} bind:busy onBack={back} />
+				<FactoryEditor {tier} {era} {snapshot} card={cards.get(era)} {spread} bind:busy onBack={back} />
 			{:else}
 				<FactoryRack {tier} {snapshot} {cards} />
 			{/if}

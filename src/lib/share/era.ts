@@ -1,7 +1,7 @@
 import { tick } from 'svelte';
 import type { Action } from 'svelte/action';
 import { GEM_RING, GEMHOLO, materialFor } from '../cards/finish.ts';
-import { roles } from '../cards/tokens.ts';
+import { contrast, roles } from '../cards/tokens.ts';
 import { dailyLabel } from '../game/daily.ts';
 import { seasonGrade } from '../game/grade.ts';
 import { THEME_FRANCHISES, type ShareTier } from './style.ts';
@@ -12,7 +12,7 @@ export { SHARE_ERAS, type ShareEra, type ShareTier } from './style.ts';
 /** What every era prints, in the team colours and tier material; each era only arranges it. */
 export function eraParts(model: ShareRenderModel) {
 	const style = model.style!;
-	const tier: ShareTier = style.tier ?? 'foil';
+	const tier: ShareTier = style.tier ?? 'base';
 	const material = materialFor(tier);
 	const theme = style.theme;
 	const k = roles({ primary: theme?.ground ?? '#22303f', secondary: theme?.accent ?? '#b5d93a' });
@@ -20,18 +20,23 @@ export function eraParts(model: ShareRenderModel) {
 	const record = model.record;
 	const vars = {
 		'--stock': k.stock, '--field': k.field, '--on-field': k.onField, '--ink': k.fieldOnStock, '--display': k.display,
-		'--accent': k.accent, '--on-accent': k.onAccent, '--accent-ink': k.accentOnStock, '--echo': k.echo, '--paper': k.paper,
+		'--accent': k.accent, '--on-accent': k.onAccent, '--accent-ink': k.accentOnStock, '--echo': contrast(k.echo, k.field) >= 3 ? k.echo : k.accent, '--paper': k.paper,
 		'--on-paper': k.fieldOnPaper, '--dark': k.dark, '--raised': k.raised, '--muted-dark': k.mutedOnDark, '--tint-dark': k.tintOnDark,
 		'--stripe': k.stripe, '--stripe-field': k.stripeOnField,
-		'--pennant-w': '60cqw',
-		'--stamp': material.stamp, '--emb': material.emb, '--ring': GEM_RING, '--holo': GEMHOLO
+		// Without a club there is no pennant, so the roster takes its room.
+		'--pennant-w': club ? '60cqw' : '0cqw',
+		// Standard prints its trim flat in the club's second colour where the metals stamp foil.
+		'--stamp': tier === 'base' ? k.accent : material.stamp, '--emb': material.emb, '--ring': GEM_RING, '--holo': GEMHOLO
 	};
 	return {
 		tier,
 		k,
 		club,
 		logo: theme?.logo ?? null,
-		headline: style.nameplate?.name ?? club ?? '162-0',
+		// The top line is the player's board name when they wear a nameplate; otherwise the record leads the image and the
+		// stat row leads with the grade instead of repeating it.
+		headline: style.nameplate?.name ?? `${record.wins}–${record.losses}`,
+		lead: style.nameplate ? { label: 'Final record', value: `${record.wins}–${record.losses}`, graded: true } : { label: 'Season grade', value: seasonGrade(record.wins, record.losses) ?? '–', graded: false },
 		record,
 		grade: seasonGrade(record.wins, record.losses),
 		park: model.homeStadium.name,

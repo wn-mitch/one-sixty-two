@@ -31,8 +31,9 @@ export type NameplateFinish = (typeof NAMEPLATE_FINISHES)[number]['id'];
 /** Each era look prints the whole season as one oversized card of that decade's card front. */
 export const SHARE_ERAS = ['1950s', '1960s', '1970s', '1980s', '1990s', '2000s', '2010s', '2020s'] as const;
 export type ShareEra = (typeof SHARE_ERAS)[number];
-/** The ladder an era look climbs, in the cards' own finishes; each rung needs the one below it. */
+/** The ladder a share image climbs, in the cards' own finishes: Standard is plain print and free, and each metal needs the one below it. */
 export const SHARE_TIERS = [
+	{ id: 'base', name: 'Standard' },
 	{ id: 'foil', name: 'Silver foil' },
 	{ id: 'emboss', name: 'Gold emboss' },
 	{ id: 'gem', name: 'Gem holo' }
@@ -51,7 +52,7 @@ export function tierLadder(tier: ShareTier): string[] {
 
 /**
  * What the device chose, as stored: the theme, era and tier unlock ids, and the nameplate finish (null hides the
- * tag). An era look and its tier are set together; without an era the image keeps the standard layout.
+ * tag). An era look always has a tier; a tier without an era frames the standard layout.
  */
 export type ShareStyleChoice = { theme: string | null; nameplate: NameplateFinish | null; era: string | null; tier: string | null };
 export const NO_SHARE_STYLE: ShareStyleChoice = { theme: null, nameplate: null, era: null, tier: null };
@@ -83,8 +84,9 @@ export function resolveShareStyle(choice: ShareStyleChoice | null | undefined, t
 	const nameplate = choice.nameplate && tagName ? { name: tagName, team: theme?.franchiseId ?? null, finish: choice.nameplate } : null;
 	const era = SHARE_ERAS.find(id => `${ERA_PREFIX}${id}` === choice.era);
 	const tier = SHARE_TIERS.find(entry => `${TIER_PREFIX}${entry.id}` === choice.tier)?.id;
-	const look = era && tier ? { era, tier } : {};
-	return theme || nameplate || era ? { theme, nameplate, ...look } : null;
+	// A metal finish frames the standard image too; Standard leaves it unframed.
+	const look = era ? { era, tier: tier ?? 'base' as const } : tier && tier !== 'base' ? { tier } : {};
+	return theme || nameplate || era || tier ? { theme, nameplate, ...look } : null;
 }
 
 /**
@@ -100,6 +102,7 @@ export function shareStyleVars(style: ShareStyle | null | undefined): string | u
 	const color = theme.accent;
 	const vars: Record<string, string> = {
 		'--share-bg': bg,
+		'--share-deep': mix(theme.ground, DARK, 0.8),
 		'--share-raised': mix(color, DARK, 0.62),
 		'--share-ink': PAPER,
 		'--share-muted': mix(PAPER, theme.ground, 0.3),

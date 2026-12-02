@@ -1,24 +1,34 @@
 <script lang="ts">
 	import TokenAmount from './TokenAmount.svelte';
-	import { costOf, SHARE_STYLE_COSTS, SHARE_TIER_COSTS } from '../cosmetics/catalogue.ts';
+	import { COSMETICS, costOf, finishName, SHARE_STYLE_COSTS, SHARE_TIER_COSTS } from '../cosmetics/catalogue.ts';
 	import { readShop, setShareStyle, shareStyleUnlocks, type ShopSnapshot } from '../cosmetics/ledger.ts';
 	import { shopState } from '../cosmetics/store.svelte.ts';
-	import { ERA_PREFIX, NAMEPLATE_FINISHES, SHARE_ERAS, SHARE_TIERS, THEME_FRANCHISES, THEME_PREFIX, TIER_PREFIX, type NameplateFinish, type ShareStyleChoice } from '../share/style.ts';
+	import type { MediaManifest } from '../media/types.ts';
+	import ShareArtwork from '../share/ShareArtwork.svelte';
+	import { ERA_PREFIX, NAMEPLATE_FINISHES, NAMEPLATE_ITEM, resolveShareStyle, SHARE_ERAS, SHARE_TIERS, THEME_FRANCHISES, THEME_PREFIX, TIER_PREFIX, type NameplateFinish, type ShareStyleChoice } from '../share/style.ts';
+	import type { ShareRenderModel } from '../share/types.ts';
 	import { deviceDb } from '../storage/db.ts';
 	import { toasts } from '../toast.svelte.ts';
 
 	/**
-	 * Share image styles: a team theme, the nameplate tag, and an era look on the Silver, Gold and
-	 * Gem ladder, where each tier needs the one below. Choosing buys whatever the choice still needs and applies it in one step; the next season's share images are drawn in it.
+	 * The Shop's share image category: era looks, their finish, a team theme and the nameplate as tiles beside a
+	 * live preview of the image they make, with an itemised total. The finish frames the standard image or dresses
+	 * an era look: Standard print is free, and Silver, Gold and Gem are upgrades, each needing the one below. One button buys what the choice still needs and applies it.
 	 */
-	let { snapshot }: { snapshot: ShopSnapshot | null } = $props();
+	let { snapshot, model, media }: {
+		snapshot: ShopSnapshot | null;
+		/** A sample season to draw the preview from; null while it loads or when it could not be built. */
+		model: Omit<ShareRenderModel, 'style'> | null;
+		media: MediaManifest | null;
+	} = $props();
 	const uid = $props.id();
 	let theme = $state('');
 	let nameplate = $state<NameplateFinish | ''>('');
 	let era = $state('');
-	let tier = $state(`${TIER_PREFIX}foil`);
+	let tier = $state('');
 	let busy = $state(false);
 	let synced = $state<string | null>(null);
+	let previewWidth = $state(0);
 
 	// Follows the saved style until the player changes a control.
 	$effect.pre(() => {
@@ -29,16 +39,18 @@
 		theme = saved.theme ?? '';
 		nameplate = saved.nameplate ?? '';
 		era = saved.era ?? '';
-		tier = saved.tier ?? `${TIER_PREFIX}foil`;
+		tier = saved.tier ?? '';
 	});
 
-	const choice = $derived<ShareStyleChoice>({ theme: theme || null, nameplate: nameplate || null, era: era || null, tier: era ? tier : null });
+	const choice = $derived<ShareStyleChoice>({ theme: theme || null, nameplate: nameplate || null, era: era || null, tier: tier || (era ? `${TIER_PREFIX}base` : null) });
 	const owned = $derived(new Set(snapshot?.owned ?? []));
-	const needed = $derived(shareStyleUnlocks(choice).filter(id => !owned.has(id)));
+	const needed = $derived(shareStyleUnlocks(choice).filter(id => !owned.has(id) && costOf(id) > 0));
 	const cost = $derived(needed.reduce((sum, id) => sum + costOf(id), 0));
 	const unchanged = $derived(JSON.stringify(choice) === JSON.stringify(snapshot?.shareStyle ?? null));
 	const short = $derived(snapshot !== null && cost > snapshot.balance);
-	const label = (id: string, price: number) => owned.has(id) ? 'owned' : `${price} tokens`;
+	const itemName = (id: string) => { const item = COSMETICS.find(entry => entry.id === id); return item ? finishName(item) : id; };
+	/** The sample season in the chosen style; the nameplate shows the player's board name, or a stand-in before they have one. */
+	const preview = $derived(model ? { ...model, style: resolveShareStyle(choice, snapshot?.tagName ?? 'Your name', media) ?? undefined } : null);
 
 	async function apply(): Promise<void> {
 		if (busy || unchanged || short) return;
@@ -54,55 +66,117 @@
 	}
 </script>
 
-<section class="share-style" aria-labelledby={`${uid}-heading`}>
-	<div class="intro">
-		<h2 id={`${uid}-heading`}>Share images</h2>
-		<p>Dress the images your seasons share as. A theme, a nameplate and an era look combine; each is bought once. Era looks print the Cards image and the link preview.</p>
-	</div>
-	<div class="controls">
-		<label>Team theme
-			<select bind:value={theme} disabled={!snapshot}>
-				<option value="">Stock</option>
-				{#each THEME_FRANCHISES as [id, name]}<option value={`${THEME_PREFIX}${id}`}>{name} · {label(`${THEME_PREFIX}${id}`, SHARE_STYLE_COSTS.theme)}</option>{/each}
-			</select>
-		</label>
-		<label>Era look
-			<select bind:value={era} disabled={!snapshot}>
-				<option value="">Standard</option>
-				{#each SHARE_ERAS as id}<option value={`${ERA_PREFIX}${id}`}>{id} · {label(`${ERA_PREFIX}${id}`, SHARE_STYLE_COSTS.era)}</option>{/each}
-			</select>
-		</label>
-		<label>Finish
-			<select bind:value={tier} disabled={!snapshot || !era}>
-				{#each SHARE_TIERS as entry, index}<option value={`${TIER_PREFIX}${entry.id}`}>{entry.name} · {label(`${TIER_PREFIX}${entry.id}`, SHARE_TIER_COSTS[entry.id])}{index ? ` (needs ${SHARE_TIERS[index - 1].name})` : ''}</option>{/each}
-			</select>
-		</label>
-		<label>Nameplate
-			<select bind:value={nameplate} disabled={!snapshot} aria-describedby={`${uid}-tag-hint`}>
-				<option value="">Hidden</option>
-				{#each NAMEPLATE_FINISHES as entry}<option value={entry.id}>{entry.name} · {label('nameplate', SHARE_STYLE_COSTS.nameplate)}</option>{/each}
-			</select>
-		</label>
-	</div>
-	<p class="hint" id={`${uid}-tag-hint`}>
-		{#if snapshot?.tagName}The nameplate prints {snapshot.tagName}, your accepted daily board name.
-		{:else}The nameplate prints your daily board name once the board accepts one. Set it in Settings, then finish a daily.{/if}
-	</p>
-	<div class="commit">
-		<button class="primary" type="button" disabled={!snapshot || busy || unchanged || short} onclick={apply}>
-			{#if cost}Unlock and apply <TokenAmount amount={cost} />{:else}Apply{/if}
+{#snippet price(id: string, amount: number)}
+	{#if amount === 0}<span class="state">Free</span>{:else if owned.has(id)}<span class="state">Owned</span>{:else}<span class="price"><TokenAmount {amount} /></span>{/if}
+{/snippet}
+
+<div class="share-shop">
+	<section class="options" aria-labelledby={`${uid}-heading`}>
+		<h2 id={`${uid}-heading`} class="sr-only">Share images</h2>
+
+		<fieldset disabled={!snapshot}>
+			<legend>Era look</legend>
+			<p class="hint">Prints your season as one oversized card from that decade.</p>
+			<div class="tiles">
+				<button type="button" class="tile" aria-pressed={era === ''} onclick={() => era = ''}><b>Standard</b><span class="state">Free</span></button>
+				{#each SHARE_ERAS as id}
+					{@const item = `${ERA_PREFIX}${id}`}
+					<button type="button" class="tile" aria-pressed={era === item} onclick={() => era = item}><b>{id}</b>{@render price(item, SHARE_STYLE_COSTS.era)}</button>
+				{/each}
+			</div>
+		</fieldset>
+
+		<fieldset disabled={!snapshot}>
+			<legend>Finish</legend>
+			<p class="hint">Works on the standard image and every era look you own. Each metal needs the one before it.</p>
+			<div class="tiles">
+				{#each SHARE_TIERS as entry}
+					{@const item = `${TIER_PREFIX}${entry.id}`}
+					<button type="button" class={['tile', `finish-${entry.id}`]} aria-pressed={(choice.tier ?? `${TIER_PREFIX}base`) === item} onclick={() => tier = item}><b>{entry.name}</b>{@render price(item, SHARE_TIER_COSTS[entry.id])}</button>
+				{/each}
+			</div>
+		</fieldset>
+
+		<fieldset disabled={!snapshot}>
+			<legend>Team theme</legend>
+			<p class="hint">Your club's colours and pennant on the image. {SHARE_STYLE_COSTS.theme} tokens each.</p>
+			<div class="tiles clubs">
+				<button type="button" class="tile" aria-pressed={theme === ''} onclick={() => theme = ''}><b>Stock</b></button>
+				{#each THEME_FRANCHISES as [id, name, ground, accent]}
+					{@const item = `${THEME_PREFIX}${id}`}
+					<button type="button" class="tile club" aria-pressed={theme === item} aria-label={`${name}, ${owned.has(item) ? 'owned' : `${SHARE_STYLE_COSTS.theme} tokens`}`} onclick={() => theme = item}>
+						<i class="swatch" style:background={`linear-gradient(135deg, ${ground} 0 55%, ${accent} 55%)`} aria-hidden="true"></i><b>{name}</b>{#if owned.has(item)}<span class="state">Owned</span>{/if}
+					</button>
+				{/each}
+			</div>
+		</fieldset>
+
+		<fieldset disabled={!snapshot}>
+			<legend>Nameplate</legend>
+			<p class="hint">
+				{#if snapshot?.tagName}Prints {snapshot.tagName}, your daily board name. One unlock covers every metal.
+				{:else}Prints your daily board name once the board accepts one: set it in Settings, then finish a daily. One unlock covers every metal.{/if}
+			</p>
+			<div class="tiles">
+				<button type="button" class="tile" aria-pressed={nameplate === ''} onclick={() => nameplate = ''}><b>Hidden</b><span class="state">Free</span></button>
+				{#each NAMEPLATE_FINISHES as entry}
+					<button type="button" class="tile" aria-pressed={nameplate === entry.id} onclick={() => nameplate = entry.id}><b>{entry.name}</b>{@render price(NAMEPLATE_ITEM, SHARE_STYLE_COSTS.nameplate)}</button>
+				{/each}
+			</div>
+		</fieldset>
+	</section>
+
+	<section class="side" aria-label="Share image preview and total">
+		<div class="preview" bind:clientWidth={previewWidth} aria-hidden="true">
+			{#if preview && previewWidth}
+				<div class="frame" style:transform={`scale(${previewWidth / 1080})`} inert><ShareArtwork model={preview} format="fan" /></div>
+			{:else if !model}<div class="sk"></div>{/if}
+		</div>
+		<ul class="receipt" aria-label="What this style still needs">
+			{#each needed as id (id)}<li><span>{itemName(id)}</span><TokenAmount amount={costOf(id)} /></li>{/each}
+			<li class="total"><span>Total</span>{#if cost}<TokenAmount amount={cost} />{:else}<span>{unchanged ? 'Applied' : 'Owned'}</span>{/if}</li>
+		</ul>
+		<button class="primary commit" type="button" disabled={!snapshot || busy || unchanged || short} onclick={apply}>
+			{#if unchanged}Applied{:else if cost}<span>Unlock and apply</span><TokenAmount amount={cost} />{:else}Apply{/if}
 		</button>
-		{#if short}<p class="hint" role="status">Not enough tokens for this style yet.</p>{/if}
-	</div>
-</section>
+		{#if short}<p class="hint" role="status">You have {snapshot?.balance ?? 0} of the {cost} tokens this needs. Finish seasons to earn more.</p>{/if}
+	</section>
+</div>
 
 <style>
-	.share-style { display: grid; gap: var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--border); }
-	.intro h2 { margin: 0; font-size: var(--text-xl); }
-	.intro p, .hint { margin: 0; color: var(--muted); font-size: var(--text-sm); }
-	.controls { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
-	label { display: grid; gap: var(--space-1); font-weight: 750; }
-	select { width: 100%; min-width: 0; font-weight: 400; }
-	.commit { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
-	.commit button { display: inline-flex; align-items: center; gap: var(--space-2); }
+	.share-shop { display: grid; gap: var(--space-6); min-width: 0; }
+	.options { display: grid; gap: var(--space-5); min-width: 0; align-content: start; }
+	fieldset { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+	fieldset:disabled { opacity: .55; }
+	legend { padding: 0; font-size: var(--text-lg); font-weight: 750; }
+	.hint { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.4; }
+	.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-2); }
+	.tile { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 3rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: transparent; color: var(--text); text-align: left; font-size: var(--text-sm); }
+	.tile b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.tile[aria-pressed='true'] { border-color: var(--text); background: var(--text); color: var(--background); }
+	.state, .price { flex: none; font-size: var(--text-xs); opacity: .75; }
+	.price { opacity: 1; }
+	.club { justify-content: flex-start; }
+	.club .state { margin-left: auto; }
+	.swatch { flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%; box-shadow: 0 0 0 1px oklch(100% 0 0 / .35); }
+	.finish-foil b::before, .finish-emboss b::before, .finish-gem b::before { content: ''; display: inline-block; width: .8rem; height: .8rem; margin-right: .45rem; border-radius: .15rem; vertical-align: -.05rem; background: linear-gradient(115deg, #8f99a4, #f4f6f8 45%, #8a949f); }
+	.finish-emboss b::before { background: linear-gradient(115deg, #9a6c22, #f7df9a 45%, #8f6420); }
+	.finish-gem b::before { background: linear-gradient(115deg, #ff6fc1, #ffb347, #7be07b, #4fc8ff, #a77bff); }
+
+	.side { display: grid; gap: var(--space-3); min-width: 0; align-content: start; }
+	.preview { position: relative; width: min(100%, 17rem); justify-self: center; aspect-ratio: 1080 / 1920; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-raised, oklch(20% .01 255)); }
+	.frame { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; }
+	.sk { position: absolute; inset: 0; }
+	.receipt { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+	.receipt li { display: flex; justify-content: space-between; gap: var(--space-3); }
+	.receipt .total { padding-top: var(--space-2); border-top: 1px solid var(--border); font-weight: 750; font-size: var(--text-base, 1rem); }
+	.commit { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+	.commit:only-child, .commit:not(:has(span)) { justify-content: center; }
+	.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+	/* Phones lead with the preview so every tap shows its result. */
+	@media (max-width: 63.999rem) { .side { order: -1; } .preview { width: min(60%, 14rem); } }
+	@media (min-width: 64rem) {
+		.share-shop { grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; gap: var(--space-8); }
+		.side { position: sticky; top: var(--space-6); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+	}
 </style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECK, draftChoice, draftStatus, initialDraft, wornChoice } from './factory.ts';
+import { DECK, drawFinish, draftChoice, draftStatus, initialDraft, poolItems, wornChoice } from './factory.ts';
 import type { ShopSnapshot } from './ledger.ts';
 import { NO_SHARE_STYLE } from '../share/style.ts';
 
@@ -23,5 +23,17 @@ describe('factory choices', () => {
 		// Re-picking the deck's own pattern for one era is a real override, free because it is owned.
 		expect(draftStatus(snapshot, 'gem', '1990s', { itemId: 'film:mojo', colorway: null })).toEqual({ needed: [], unchanged: false, short: false });
 		expect(draftStatus(snapshot, 'gem', '1980s', { itemId: 'film:refractor', colorway: 'ice' })).toEqual({ needed: ['film:refractor', 'colorway:ice'], unchanged: false, short: true });
+	});
+
+	it('draws a random finish per card from owned finishes only, the same one every time for a card', () => {
+		const owned = ['plate:brushed', 'plate:hammered', 'film:mojo'];
+		expect(new Set(poolItems(owned, 'foil', 'all'))).toEqual(new Set(['plate:brushed', 'plate:hammered']));
+		// A ticked finish the player no longer owns drops out of the draw.
+		expect(poolItems(['plate:brushed'], 'foil', ['plate:brushed', 'plate:hammered'])).toEqual(['plate:brushed']);
+		const pool = poolItems(owned, 'foil', 'all');
+		const draws = Array.from({ length: 60 }, (_, index) => drawFinish(pool, `NYA:${2000 + index}:player${index}`));
+		expect(new Set(draws)).toEqual(new Set(pool));
+		expect(drawFinish(pool, 'NYA:2004:jeter')).toBe(drawFinish(pool, 'NYA:2004:jeter'));
+		expect(drawFinish([], 'anything')).toBeNull();
 	});
 });

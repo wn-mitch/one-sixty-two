@@ -18,15 +18,23 @@ export const UPDATES: readonly UpdateEntry[] = [
 		items: [
 			{
 				heading: 'Era looks for your share images',
-				body: 'Print your season as one oversized card from any decade, 1950s to 2020s. Each look costs 25 tokens in the Shop and dresses the Cards image and your link preview.'
+				body: 'Print your season as one oversized card from any decade, 1950s to 2020s. Each look costs 15 tokens in the Shop and dresses the Cards image and your link preview.'
 			},
 			{
 				heading: 'Climb the finish ladder',
-				body: 'Wear your era look in Silver foil (15), then Gold emboss (40), then Gem holo (80). Each finish needs the one below, and once bought it works on every era you own.'
+				body: 'Finish any share image in Silver foil (10), then Gold emboss (40), then Gem holo (80). Each needs the one before, and once bought it works on the standard image and every era look you own.'
 			},
 			{
 				heading: 'Your club and your name',
-				body: 'A team theme (10 tokens) hangs your club as a pennant on era looks. The nameplate (5 tokens) prints the board name your dailies are listed under.'
+				body: 'A team theme (10 tokens) puts your club’s colours and pennant on the image. The nameplate (5 tokens) prints the board name your dailies are listed under.'
+			},
+			{
+				heading: 'Share images in the Shop',
+				body: 'Share images have their own Shop category. Pick a look, finish, club and nameplate, watch the preview change, and see the total before you unlock.'
+			},
+			{
+				heading: 'Go back to your packs',
+				body: 'Opened an extra pack and liked the first one better? Tap Packs to go back and choose again, any time before you draft a player.'
 			},
 			{
 				heading: 'Back to results',

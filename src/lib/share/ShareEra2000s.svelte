@@ -42,14 +42,14 @@
 			<EraBrags brags={p.brags} tier={p.tier} />
 
 			<div class="stats">
-				<div class="lead" aria-label={`${p.record.wins} wins and ${p.record.losses} losses`}><small class="record-label">Final record{#if p.grade}<span class="badge"><GradeBadge grade={p.grade} /></span>{/if}</small><b>{p.record.wins}–{p.record.losses}</b></div>
+				<div class={['lead', p.lead.value.length > 5 && 'long']} aria-label={`${p.record.wins} wins and ${p.record.losses} losses`}><small class="record-label">{p.lead.label}{#if p.grade && p.lead.graded}<span class="badge"><GradeBadge grade={p.grade} /></span>{/if}</small><b>{p.lead.value}</b></div>
 				{#each p.stats as stat}<div><small>{stat.label}</small><b>{stat.value}</b></div>{/each}
 			</div>
 
 			<footer><span>Beat this at <em>162-0.dev</em></span></footer>
 		</div>
 	</div>
-	{#if p.tier !== 'foil'}<i class="edge" aria-hidden="true"></i>{/if}
+	{#if p.tier === 'emboss' || p.tier === 'gem'}<i class="edge" aria-hidden="true"></i>{/if}
 </div>
 
 <style>
@@ -71,8 +71,10 @@
 	header { flex:none; display:flex; align-items:center; gap:3cqw; }
 	.names { flex:1; min-width:0; }
 	.name { overflow:hidden; white-space:nowrap; font-weight:700; font-size:13cqw; line-height:1; letter-spacing:-.005em; text-transform:uppercase; color:var(--display); }
-	.tier-emboss .name { background:var(--stamp); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.3cqw .4cqw 0 var(--field)); }
-	.tier-gem .name { background:var(--holo); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.3cqw .4cqw 0 var(--field)); }
+	/* The metals sit on light stock here, not a dark ground, so they carry a solid outline in the club's dark colour as '00s chrome lettering did. */
+	.tier-emboss .name, .tier-gem .name { --o:.3cqw; -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(var(--o) 0 0 var(--field)) drop-shadow(calc(var(--o) * -1) 0 0 var(--field)) drop-shadow(0 var(--o) 0 var(--field)) drop-shadow(0 calc(var(--o) * -1) 0 var(--field)) drop-shadow(.3cqw .4cqw 0 var(--field)); }
+	.tier-emboss .name { background:var(--stamp); -webkit-background-clip:text; background-clip:text; }
+	.tier-gem .name { background:var(--holo); -webkit-background-clip:text; background-clip:text; }
 	.team { margin-top:1.2cqw; font-weight:600; font-size:5cqw; line-height:1; letter-spacing:.14em; text-transform:uppercase; white-space:nowrap; }
 
 	.window { flex:1; min-height:0; position:relative; }
@@ -89,7 +91,7 @@
 	.stats div { display:flex; flex-direction:column; justify-content:flex-end; gap:.8cqw; min-width:0; padding:1.8cqw 1.8cqw 2cqw; border-left:.35cqw solid var(--ink); }
 	.stats div.lead { border-left:none; background:var(--field); color:var(--on-field); }
 	.stats small { font-weight:600; font-size:3cqw; line-height:1; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-	.stats b { font-weight:600; font-size:8.4cqw; line-height:.84; }
+	.stats b { font-weight:600; font-size:6.6cqw; line-height:.84; }
 	.stats .lead b { font-size:11cqw; white-space:nowrap; }
 	.tier-emboss .stats .lead b { background:var(--stamp); -webkit-background-clip:text; background-clip:text; color:transparent; }
 	.tier-gem .stats .lead b { background:var(--holo); -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -104,4 +106,6 @@
 	/* The grade rides the record it grades. */
 	.record-label { display:flex; align-items:center; gap:1.6cqw; }
 	.badge { font-size:5.2cqw; letter-spacing:0; }
+	/* A three-digit win total is a character longer, so it sets a size smaller to keep the row on the card. */
+	.stats .lead.long b { font-size:8cqw; }
 </style>

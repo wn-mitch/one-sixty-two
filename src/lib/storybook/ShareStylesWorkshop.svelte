@@ -32,7 +32,7 @@
 			.catch(reason => { error = reason instanceof Error ? reason.message : 'The example season could not be prepared.'; });
 	});
 
-	const TIERS = $derived([{ id: 'foil', name: `${selectedEra} · Silver foil` }, { id: 'emboss', name: `${selectedEra} · Gold emboss` }, { id: 'gem', name: `${selectedEra} · Gem holo` }]);
+	const TIERS = $derived([{ id: 'base', name: `${selectedEra} · Standard` }, { id: 'foil', name: `${selectedEra} · Silver foil` }, { id: 'emboss', name: `${selectedEra} · Gold emboss` }, { id: 'gem', name: `${selectedEra} · Gem holo` }]);
 	const variants = $derived<{ id: string | null; name: string }[]>(era ? [...TIERS] : [{ id: null, name: 'Standard' }]);
 	function model(variant: string | null) {
 		const choice = { theme: selectedTheme ? `${THEME_PREFIX}${selectedTheme}` : null, nameplate: selectedFinish || null, era: null, tier: null };

@@ -37,13 +37,13 @@
 		<EraBrags brags={p.brags} tier={p.tier} />
 
 		<div class="stats">
-			<div class="lead" aria-label={`${p.record.wins} wins and ${p.record.losses} losses`}><small class="record-label">Final record{#if p.grade}<span class="badge"><GradeBadge grade={p.grade} /></span>{/if}</small><b>{p.record.wins}–{p.record.losses}</b></div>
+			<div class={['lead', p.lead.value.length > 5 && 'long']} aria-label={`${p.record.wins} wins and ${p.record.losses} losses`}><small class="record-label">{p.lead.label}{#if p.grade && p.lead.graded}<span class="badge"><GradeBadge grade={p.grade} /></span>{/if}</small><b>{p.lead.value}</b></div>
 			{#each p.stats as stat}<div><small>{stat.label}</small><b>{stat.value}</b></div>{/each}
 		</div>
 
 		<footer><span class="brand">162-0</span><span>Beat this at <em>162-0.dev</em></span></footer>
 	</div>
-	{#if p.tier !== 'foil'}<i class="edge" aria-hidden="true"></i>{/if}
+	{#if p.tier === 'emboss' || p.tier === 'gem'}<i class="edge" aria-hidden="true"></i>{/if}
 </div>
 
 <style>
@@ -89,4 +89,6 @@
 	/* The grade rides the record it grades. */
 	.record-label { display:flex; align-items:center; gap:1.6cqw; }
 	.badge { font-size:5.2cqw; letter-spacing:0; }
+	/* A three-digit win total is a character longer, so it sets a size smaller to keep the row on the card. */
+	.stats .lead.long b { font-size:9.8cqw; }
 </style>

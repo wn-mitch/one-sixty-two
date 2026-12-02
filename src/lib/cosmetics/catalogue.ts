@@ -22,10 +22,10 @@ const colorways: readonly CosmeticItem[] = COLORWAYS.map(colorway => ({ id: colo
 /**
  * Share image styles cost more than card finishes: a regular daily player earns about 60 coins a month,
  * so a theme and a nameplate are about a week of play, an era look half a month, and the Gem ladder a season of
- * dailies: Silver, then Gold, then Gem, each needing the rung below.
+ * dailies. An era look is 15 in Standard print; Silver (10), Gold and then Gem are upgrades, each needing the rung below.
  */
-export const SHARE_STYLE_COSTS = { theme: 10, nameplate: 5, era: 25 } as const;
-export const SHARE_TIER_COSTS: Record<ShareTier, number> = { foil: 15, emboss: 40, gem: 80 };
+export const SHARE_STYLE_COSTS = { theme: 10, nameplate: 5, era: 15 } as const;
+export const SHARE_TIER_COSTS: Record<ShareTier, number> = { base: 0, foil: 10, emboss: 40, gem: 80 };
 const themes: readonly CosmeticItem[] = THEME_FRANCHISES.map(([franchiseId, name]) => ({ id: `${THEME_PREFIX}${franchiseId}`, name, kind: 'theme', franchiseId, cost: SHARE_STYLE_COSTS.theme }));
 const nameplate: CosmeticItem = { id: NAMEPLATE_ITEM, name: 'Nameplate', kind: 'nameplate', cost: SHARE_STYLE_COSTS.nameplate };
 const eras: readonly CosmeticItem[] = SHARE_ERAS.map(era => ({ id: `${ERA_PREFIX}${era}`, name: era, kind: 'share-era', cost: SHARE_STYLE_COSTS.era }));

@@ -3,6 +3,9 @@
 	import GradeBadge from '../components/GradeBadge.svelte';
 	import { gradeRange, seasonGrade } from '../game/grade.ts';
 	import { dailyLabel } from '../game/daily.ts';
+	import EraPennant from './EraPennant.svelte';
+	import { eraParts } from './era.ts';
+	import { THEME_FRANCHISES } from './style.ts';
 	import ShareFan from './ShareFan.svelte';
 	import ShareField from './ShareField.svelte';
 	import ShareEra1950s from './ShareEra1950s.svelte';
@@ -14,7 +17,8 @@
 	import ShareEra2010s from './ShareEra2010s.svelte';
 	import ShareEra2020s from './ShareEra2020s.svelte';
 	import type { ShareEra } from './era.ts';
-	import { NAMEPLATE_FINISHES, shareStyleVars } from './style.ts';
+	import ShareNameplate from './ShareNameplate.svelte';
+	import { shareStyleVars } from './style.ts';
 	import type { ShareFormat, ShareRenderModel } from './types.ts';
 
 	/**
@@ -38,6 +42,10 @@
 	const Era = $derived(style?.era ? ERAS[style.era] : null);
 	const theme = $derived(style?.theme ?? null);
 	const nameplate = $derived(style?.nameplate ?? null);
+	/** The standard image borrows the era looks' materials for its frame and its club pennant. */
+	const parts = $derived(style && (theme || style.tier) ? eraParts(model) : null);
+	const frame = $derived(style?.tier && style.tier !== 'base' && !(Era && format === 'fan') ? style.tier : null);
+	const club = $derived(theme ? THEME_FRANCHISES.find(([id]) => id === theme.franchiseId)?.[1] ?? null : null);
 	const expectedImages = $derived.by(() => {
 		const urls = new Set<string>();
 		if (theme?.logo) urls.add(theme.logo);
@@ -50,7 +58,7 @@
 </script>
 
 <section
-	class={['share-art', theme && 'themed']}
+	class={['share-art', theme && 'themed', frame && 'framed']}
 	style={shareStyleVars(style)}
 	data-share-artwork
 	data-share-format={format}
@@ -68,13 +76,8 @@
 	{#if Era && format === 'fan'}
 		<Era {model} />
 	{:else}
-	<!-- Decoration sits in one clipped layer, so the watermark never counts as capture overflow. -->
-	{#if theme?.logo}
-		<div class="decor" aria-hidden="true">
-			<img class="watermark" src={theme.logo} alt="" />
-		</div>
-	{/if}
-
+	<!-- A team theme prints the record on a full-bleed club-colour band. -->
+	<div class="top">
 	<header class="share-header">
 		<div class="title">
 			<strong class="wordmark"><i aria-hidden="true"></i>162-0</strong>
@@ -89,14 +92,11 @@
 		</div>
 	</header>
 	<dl class="facts">{#each facts as fact}<div><dd>{fact.value}</dd><dt>{fact.label}</dt></div>{/each}</dl>
-	{#if nameplate}
-		<div class={['nameplate', `finish-${nameplate.finish}`]} data-nameplate={nameplate.finish}
-			aria-label={`${nameplate.name}${nameplate.team ? `, ${nameplate.team}` : ''}, ${NAMEPLATE_FINISHES.find(entry => entry.id === nameplate.finish)?.name} nameplate`}>
-			{#if theme?.logo}<img class="tag-logo" src={theme.logo} alt="" />{/if}
-			<span class="tag-name">{nameplate.name}</span>
-			{#if nameplate.team}<span class="tag-sep" aria-hidden="true">·</span><span>{nameplate.team}</span>{/if}
-		</div>
-	{/if}
+	</div>
+	{#if nameplate || (club && parts)}<div class="fan-row">
+	{#if club && parts}<div class="pennant-slot" style={`${parts.vars};--pennant-w:${nameplate ? 36 : 46}cqw`}><EraPennant {club} logo={theme?.logo ?? null} tier={parts.tier} /></div>{/if}
+	{#if nameplate}<ShareNameplate {nameplate} logo={theme?.logo ?? null} showTeam={!club} />{/if}
+	</div>{/if}
 
 	<div class="body">
 		{#if format === 'fan'}<ShareFan {model} />{:else}<ShareField {model} />{/if}
@@ -106,12 +106,13 @@
 		<strong>Beat this at</strong>
 		<span>162-0.dev</span>
 	</footer>
+	{#if frame && parts}<i class={['edge', `edge-${frame}`]} style={parts.vars} aria-hidden="true"></i>{/if}
 	{/if}
 </section>
 
 <style>
 	/* 1080×1920 frame; every length is a share of its width, so the preview scales exactly. */
-	[data-share-artwork] { position:relative; box-sizing:border-box; width:100%; aspect-ratio:9/16; container-type:inline-size; overflow:hidden; display:flex; flex-direction:column; gap:2.2cqw; padding:4.4cqw 3.7cqw 3cqw; --bg:var(--share-bg, oklch(16% .009 255)); --ink:var(--share-ink, var(--ink)); --muted:var(--share-muted, var(--muted)); --soft:var(--share-muted, var(--soft)); --dim:var(--share-dim, var(--dim)); --line:var(--share-line, var(--line)); --accent:var(--share-accent, var(--accent)); background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; font-variant-numeric:tabular-nums; line-height:1; isolation:isolate; }
+	[data-share-artwork] { position:relative; box-sizing:border-box; width:100%; aspect-ratio:9/16; container-type:inline-size; overflow:hidden; display:flex; flex-direction:column; gap:2.2cqw; padding:4.4cqw 3.7cqw 3cqw; --bg:var(--share-bg, oklch(16% .009 255)); --ink:var(--share-ink, oklch(97% .006 255)); --muted:var(--share-muted, oklch(76% .018 255)); --soft:var(--share-muted, oklch(82% .016 255)); --dim:var(--share-dim, oklch(52% .016 255)); --line:var(--share-line, oklch(37% .016 255)); --accent:var(--share-accent, oklch(83% .16 120)); background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; font-variant-numeric:tabular-nums; line-height:1; isolation:isolate; }
 	.expected-images { position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:0; }
 	.expected-images img { position:absolute; width:1px; height:1px; }
 
@@ -145,21 +146,29 @@
 	.share-footer { flex:none; display:flex; align-items:baseline; justify-content:center; gap:1.8cqw; padding-top:2.2cqw; border-top:.19cqw solid var(--line); }
 	.share-footer strong { font-size:5.2cqw; letter-spacing:-.04em; white-space:nowrap; }
 	.share-footer span { color:var(--accent); font-size:5.2cqw; font-weight:850; letter-spacing:-.03em; white-space:nowrap; }
-	.share-header, .facts, .nameplate, .body, .share-footer { position:relative; z-index:1; }
+	.share-header, .facts, .fan-row, .body, .share-footer { position:relative; z-index:1; }
 
 	/* Team theme: the club colour grounds the image, its logo watermarks the cards, and faint pinstripes run behind. */
-	.themed { background:repeating-linear-gradient(90deg, transparent 0 11cqw, color-mix(in srgb, var(--share-team) 10%, transparent) 11cqw 12.4cqw), var(--bg); }
-	.decor { position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
-	.watermark { position:absolute; right:-18cqw; bottom:8cqw; width:96cqw; height:96cqw; object-fit:contain; opacity:.08; }
+	/*
+	 * Team theme: the record and facts sit on a full-bleed band in the club's colour, closed by uniform piping in
+	 * its second colour; the cards keep a near-black ground so their own colours read, and the link closes the
+	 * image on the same colour under one stripe.
+	 */
+	.top { display:contents; }
+	.themed { --pad-t:4.4cqw; --pad-x:3.7cqw; --pad-b:3cqw; background:var(--share-deep); gap:2.6cqw; }
+	.themed .top { position:relative; z-index:1; flex:none; display:flex; flex-direction:column; gap:2.2cqw; margin:calc(-1 * var(--pad-t)) calc(-1 * var(--pad-x)) 1cqw; padding:var(--pad-t) var(--pad-x) 5cqw; background:linear-gradient(var(--accent) 0 0) left 0 bottom 0 / 100% .5cqw no-repeat, linear-gradient(var(--accent) 0 0) left 0 bottom 1.1cqw / 100% 1.5cqw no-repeat, linear-gradient(rgb(255 255 255 / .07), transparent 55%, rgb(0 0 0 / .22)), var(--bg); }
+	.themed .facts { border-bottom:none; padding-bottom:0; }
+	.themed .share-footer { margin:0 calc(-1 * var(--pad-x)) calc(-1 * var(--pad-b)); padding:3.4cqw 0 var(--pad-b); border-top:none; background:linear-gradient(var(--accent) 0 0) left 0 top 0 / 100% 1.2cqw no-repeat, var(--bg); }
+	.fan-row { flex:none; display:flex; align-items:center; justify-content:center; gap:4cqw; min-width:0; }
+	.pennant-slot { flex:none; }
+	/* A finish frames the standard image in the cards' own Silver foil, Gold emboss or Gem holo. */
+	.framed { padding:6cqw 5.3cqw 4.6cqw; }
+	.framed.themed { --pad-t:6cqw; --pad-x:5.3cqw; --pad-b:4.6cqw; }
+	.edge { position:absolute; inset:0; z-index:2; pointer-events:none; border:1.8cqw solid transparent; background:var(--stamp) border-box; -webkit-mask:linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0); mask:linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0); box-shadow:inset 0 0 0 .3cqw rgb(0 0 0 / .5); }
+	.edge-emboss { border-width:2.2cqw; }
+	.edge-gem { border-width:2.8cqw; background:var(--ring) border-box; }
 
 	/* Nameplate tag: the board name and the theme's club, stamped in metal between the facts and the cards. */
-	.nameplate { flex:none; align-self:center; display:flex; align-items:center; gap:1.8cqw; max-width:100%; padding:1.3cqw 3.4cqw 1.3cqw 2cqw; border-radius:1.2cqw; color:oklch(22% .02 60); font:italic 900 4.4cqw / 1 'Barlow Condensed', sans-serif; letter-spacing:.05em; text-transform:uppercase; white-space:nowrap; overflow:hidden; box-shadow:inset 0 .3cqw 0 rgb(255 255 255 / .55), inset 0 -.4cqw 0 rgb(0 0 0 / .25), 0 .8cqw 2cqw rgb(0 0 0 / .4); }
-	.tag-logo { width:5.4cqw; height:5.4cqw; object-fit:contain; }
-	.tag-name { overflow:hidden; text-overflow:ellipsis; }
-	.tag-sep { opacity:.55; }
-	.finish-gold { background:linear-gradient(105deg, #8a6a1c, #f6dc7a 22%, #b38a2a 40%, #fff1b0 55%, #a07a22 75%, #e9c766); }
-	.finish-chrome { color:oklch(22% .02 255); background:linear-gradient(105deg, #6b7480, #f3f6fa 20%, #9aa3ad 42%, #fff 56%, #7e8792 78%, #d9dee4); }
-	.finish-diamond { color:oklch(22% .02 255); background:repeating-linear-gradient(45deg, rgb(255 255 255 / .55) 0 .5cqw, transparent .5cqw 2.4cqw), repeating-linear-gradient(-45deg, rgb(0 0 0 / .18) 0 .5cqw, transparent .5cqw 2.4cqw), linear-gradient(105deg, #7d8590, #e7ebef 35%, #9aa2ab 60%, #f4f6f8); }
-	.finish-holo { color:oklch(18% .03 300); background:repeating-linear-gradient(115deg, transparent 0 1.4cqw, rgb(255 255 255 / .4) 1.4cqw 1.8cqw), conic-gradient(from 210deg at 30% 60%, #ff9bd2, #ffe48a, #9effc4, #8fd8ff, #c9a2ff, #ff9bd2); }
+	.fan-row :global(.nameplate) { font-size:4.4cqw; }
 
 </style>
