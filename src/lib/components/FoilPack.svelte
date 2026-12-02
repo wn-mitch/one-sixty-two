@@ -70,7 +70,7 @@
 	let width = $state(0);
 	let stageWidth = $state(0);
 	/** The cards on the table: held while one is taken so the others can leave after the session keeps only it, or while a returning table shows the taken card alone before the added pack opens. */
-	let held = $state<readonly DealtPack[] | null>(untrack(() => adding ? [packs[0]] : null));
+	let held = $state<readonly DealtPack[] | null>(untrack(() => adding ? packs.slice(0, -1) : null));
 	const shown = $derived(held ?? packs);
 	/**
 	 * How many cards the row is laid out for. A returning table already holds the added pack, so the taken card
@@ -369,7 +369,7 @@
 		await new Promise(requestAnimationFrame);
 		if (hand) Object.assign(hand.style, { opacity: '', transition: '' });
 		// The taken card sits lifted, as every dealt card does once it lands.
-		void play(cards[packKey(packs[0])], [{ scale: `${LIFT}` }, { scale: `${LIFT}` }], { duration: 1 });
+		for (const pack of packs.slice(0, -1)) void play(cards[packKey(pack)], [{ scale: `${LIFT}` }, { scale: `${LIFT}` }], { duration: 1 });
 		await play(hand, [{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.returnFade / (appSettings.snapshot.cardSpeed || 1), fill: 'backwards' });
 		await openGhost(() => held = null);
 	}

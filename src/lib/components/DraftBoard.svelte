@@ -1,6 +1,6 @@
 <script lang="ts">
  import { onMount, tick, untrack, type Snippet } from 'svelte';
- import { extraPackAllowance, extraPacksLeft, maxPacks, rollYears } from '../game/draft.ts';
+ import { canReopenPacks, extraPackAllowance, extraPacksLeft, maxPacks, rollYears } from '../game/draft.ts';
  import type { BoardSource } from '../game/board-source.ts';
  import { draftRules } from '../game/rules.ts';
  import { HITTER_SLOTS, compareId, isJackpot, type Draft, type FieldSlot, type HitterSlot, type Manifest, type Profile } from '../game/types.ts';
@@ -33,7 +33,7 @@
  /** A place a selected card can be drafted into: an open slot, or the bench. */
  type Place = FieldSlot | 'bench';
  /** Classic's roll: the franchise packs dealt, taken and added beside the board. */
- interface ClassicRolls { draft: Draft; onRoll: () => void; onAddPack: () => void; onChoosePack: (pack: number) => void }
+ interface ClassicRolls { draft: Draft; onRoll: () => void; onAddPack: () => void; onReopenPacks: () => void; onChoosePack: (pack: number) => void }
  /** Draft Mode's passed pile: the sealed packs before the first pick, a status line and a League view. */
  interface PileTable { opening: Snippet; status: Snippet; league: Snippet }
  let { source, classic, pile, manifest, profiles, homeStadiumId, phase, loading, busy, rankings, rankingLoading, rankingError, onRetryRankings, onDraft, onMove, onNew, caption }: {
@@ -362,6 +362,18 @@
   const fading = grid && host && appSettings.effectiveEnabled ? fadeCopy(grid, host) : null;
   classic.onAddPack();
   // A failed add leaves the pool in place.
+  if (draft === before) fading?.remove();
+ }
+ /** Returns from a chosen pack's pool to the packs it was chosen from; the pool fades out over the table. */
+ function backToPacks(): void {
+  if (busy || leaving || !classic) return;
+  cancelSelection();
+  const grid = draftBoard?.querySelector<HTMLElement>('.candidates');
+  const host = draftBoard?.querySelector<HTMLElement>('.draft-browser');
+  const before = draft;
+  returning = false;
+  const fading = grid && host && appSettings.effectiveEnabled ? fadeCopy(grid, host) : null;
+  classic.onReopenPacks();
   if (draft === before) fading?.remove();
  }
  /** A still copy of `grid` laid over it in `host` that fades out, then removes itself. */
@@ -783,12 +795,18 @@
 
 <div bind:this={draftBoard} class="draft-board" class:wide class:split={!!fold} style:--fold-start={fold ? `${fold.start}px` : undefined} style:--fold-end={fold ? `${fold.end}px` : undefined} style:--board-header={fold ? `${headerHeight}px` : undefined}>
 {#snippet rerollControl()}
+ {#if showingCandidates && draft && canReopenPacks(draft)}
+  <button type="button" class="secondary reroll back-to-packs" disabled={busy || leaving} aria-label="Back to packs: choose again between the packs you opened" onclick={backToPacks}>
+   <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 3.5 2.5 7.5l4 4M2.5 7.5h7a4 4 0 0 1 0 8"></path></svg>
+   <span aria-hidden="true">Packs</span>
+  </button>
+ {/if}
  {#if showingCandidates && draft}
   {@const total = extraPackAllowance(draft)}
-  <button type="button" class="secondary reroll" disabled={busy || leaving || extraLeft <= 0} aria-label={`Extra pack: add another franchise pack to choose from, ${extraLeft} of ${total} left this draft`} onclick={addPackFromPool}>
+  <button type="button" class={['secondary', 'reroll', canReopenPacks(draft) && 'paired']} disabled={busy || leaving || extraLeft <= 0} aria-label={`Extra pack: add another franchise pack to choose from, ${extraLeft} of ${total} left this draft`} onclick={addPackFromPool}>
    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.5v9M3.5 8h9"></path></svg>
-   <span class="reroll-word" aria-hidden="true">Extra pack</span>
-   <span class="reroll-count" aria-hidden="true">· {extraLeft} left</span>
+   <span class="reroll-word" aria-hidden="true">Extra<span class="trim"> pack</span></span>
+   <span class="reroll-count" aria-hidden="true">· {extraLeft}<span class="trim"> left</span></span>
   </button>
  {/if}
 {/snippet}
@@ -918,6 +936,9 @@
  /* Until a roll shows, the pick count is short enough to sit beside Field and the menu on one row. */
  .draft-toolbar > :global(.reveal.resting) { flex: 1 1 auto; }
  .draft-toolbar .reroll { min-height: 3rem; padding-inline: .6rem; gap: .3rem; margin-right: auto; }
+ /* Beside Packs on a phone, both buttons shorten so the row still holds Field and the menu. */
+ .draft-toolbar .back-to-packs { margin-right: 0; width: 3rem; padding: 0; justify-content: center; }
+ .draft-toolbar .back-to-packs span, .draft-toolbar .paired .trim { display: none; }
  .reroll svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
  .draft-menu { position: relative; flex: none; }
  .draft-menu-trigger { display: grid; place-items: center; width: 3rem; min-height: 3rem; padding: 0; }

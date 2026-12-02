@@ -1,6 +1,6 @@
 import { goto } from '$app/navigation';
 import { loadRollProfiles, loadDraftProfiles, loadManifest, loadSimulation } from './data.ts';
-import { addPack, choosePack, commitPick, createDailyDraft, createDraft, reassignPick, replayInput, rollDraft, rollLabel, selectHomeStadium, validateDraft, validateReplay } from './draft.ts';
+import { addPack, canReopenPacks, choosePack, commitPick, createDailyDraft, createDraft, reassignPick, reopenPacks, replayInput, rollDraft, rollLabel, selectHomeStadium, validateDraft, validateReplay } from './draft.ts';
 import { dailyRewardKey, libraryKey, saveSeason } from './library.ts';
 import { newCards, newStickers, type NewCard, type NewSticker } from '../collection/collection.ts';
 import { refreshStickers } from '../collection/store.svelte.ts';
@@ -580,6 +580,19 @@ export class Session {
    this.announce = `Added ${rollLabel(this.draft.packs.at(-1)!, this.manifest)}. Choose one of ${this.draft.packs.length} packs.`;
   } catch (error) {
    this.error = error instanceof Error ? error.message : 'Could not add a pack';
+  }
+ }
+ /** Puts the packs the pending roll was chosen from back on the table, to choose again. */
+ reopenPacks(): void {
+  if (this.busy || this.phase !== 'choosing' || !this.draft || !this.manifest || !canReopenPacks(this.draft)) return;
+  try {
+   this.draft = reopenPacks(this.draft, this.manifest);
+   this.save('draft');
+   this.pool = [];
+   this.error = '';
+   this.announce = `Back to your ${this.draft.packs.length} packs. Choose one.`;
+  } catch (error) {
+   this.error = error instanceof Error ? error.message : 'Could not go back to the packs';
   }
  }
  /** Keeps one open pack, by its place on the table, as the pending roll and reveals its pool. */

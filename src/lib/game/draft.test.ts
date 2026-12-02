@@ -13,7 +13,8 @@ import {
  rollDraft,
  selectHomeStadium,
  validateDraft,
- validateReplay
+ validateReplay,
+ reopenPacks
 } from './draft.ts';
 import { decodeReplay, encodeReplay } from './share.ts';
 import { clearCompletedDraft, persistDraft, restoreDraft } from './persistence.ts';
@@ -175,6 +176,16 @@ describe('extra packs', () => {
   expect(chosen.currentRoll).toEqual(three.packs[1]);
   expect(chosen.packs).toEqual([three.packs[1]]);
   expect(chosen.actions.at(-1)).toEqual({ type: 'choose-pack', pack: 1 });
+  // Going back puts all three packs on the table again, and a reload rebuilds the same table.
+  const back = reopenPacks(chosen, manifest);
+  expect(back.currentRoll).toBeNull();
+  expect(back.packs).toEqual(three.packs);
+  expect(back.passed).toEqual(three.passed);
+  expect(validateDraft(back, manifest).packs).toEqual(three.packs);
+  expect(() => reopenPacks(back, manifest)).toThrow('There are no packs to go back to');
+  const original = choosePack(back, 0);
+  expect(original.currentRoll).toEqual(first);
+  expect(original.passed.map(roll => roll.franchiseId)).toEqual([1, 2].map(index => team(three.packs[index]).franchiseId));
   expect(availableCandidates(chosen, manifest).every(candidate => candidate.franchiseId === team(three.packs[1]).franchiseId)).toBe(true);
   expect(() => addPack(startDraft(manifest, 5), manifest)).toThrow('Roll before adding a pack');
  });
