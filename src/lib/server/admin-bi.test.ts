@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adminCookieValue, isAdminCookieValid, verifyAdminToken } from './admin-auth.ts';
 import { loadAdminDashboard } from './admin-bi.ts';
+import { loadAdminWins } from './admin-wins.ts';
 import { recordShopUnlocks } from './shop-telemetry.ts';
 import { database, deviceHash } from './daily-standings.ts';
 import { setup, token } from './daily-test-fixtures.ts';
@@ -58,5 +59,32 @@ describe('shop telemetry & admin BI', () => {
 		expect(data.activity.totalClassicRuns).toBe(7);
 		expect(data.activity.topParks[0]).toEqual({ stadium: 'WRIG', runs: 6, devices: 1, avgWins: 110 });
 		expect(data.activity.dailySeries).toHaveLength(30);
+	});
+});
+
+describe('admin win distribution', () => {
+	it('spreads every season by park, ranks devices by best season then mean, and leaves out banned devices', async () => {
+		const { bindings } = setup();
+		const db = await database(bindings);
+		const [a, b, c, banned] = await Promise.all([1, 2, 3, 4].map(n => deviceHash(token(n))));
+		const run = (device: string, id: string, stadium: string, wins: number) => db.prepare(`INSERT INTO stadium_runs
+			(device, replay_id, stadium, stadium_version, data_version, model_version, rules_version, wins, submitted_at)
+			VALUES (?, ?, ?, 'v1', 'd', 'm', 'r', ?, '2026-12-01T12:00:00Z')`).bind(device, id, stadium, wins).run();
+		await run(a, 'a1', 'FEN', 150); await run(a, 'a2', 'WRIG', 90);
+		await run(b, 'b1', 'FEN', 150); await run(b, 'b2', 'FEN', 130);
+		await run(c, 'c1', 'WRIG', 162);
+		await run(banned, 'x1', 'FEN', 162);
+		await db.prepare("INSERT INTO devices (device, banned_at) VALUES (?, '2026-12-01')").bind(banned).run();
+		await db.prepare(`INSERT INTO daily_submissions (date, device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against, name, submitted_at, entry)
+			VALUES ('2026-12-01', ?, 'b1', 'd', 'm', 'v', 120, 42, 800, 600, 'Glass Arm', '', 'e1')`).bind(b).run();
+
+		const wins = await loadAdminWins(bindings);
+		expect(wins.overall).toMatchObject({ runs: 5, devices: 3, best: 162, over150: 3, perfect: 1, median: 150 });
+		expect(wins.parks.map(park => [park.stadium, park.runs, park.devices, park.best])).toEqual([['FEN', 3, 2, 150], ['WRIG', 2, 2, 162]]);
+		// b's 140 mean beats a's 120 at the same best season.
+		expect(wins.players.map(p => [p.rank, p.name, p.best, p.mean, p.dailyBest])).toEqual([
+			[1, null, 162, 162, null], [2, 'Glass Arm', 150, 140, 120], [3, null, 150, 120, null]
+		]);
+		expect(wins.records[0]).toMatchObject({ wins: 162, stadium: 'WRIG' });
 	});
 });

@@ -116,6 +116,7 @@
 				<h1>Shop and play</h1>
 			</div>
 			<div class="top-actions">
+				<a class="button secondary" href="/admin/wins">Win distribution</a>
 				<span class="stamp">Updated {shortStamp(dashboard.generatedAt)} UTC</span>
 				<button type="button" class="secondary" onclick={refresh} disabled={refreshing}>
 					{refreshing ? 'Refreshing…' : 'Refresh'}
@@ -663,7 +664,7 @@
 	}
 
 	.two-col {
-		grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 	}
 
 	.activity-grid {
@@ -705,12 +706,10 @@
 
 	.bi-table .label-col {
 		text-align: left;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-2);
 		white-space: normal;
 	}
+
+	.label-col .kind-tag { margin-left: var(--space-2); }
 
 	.item-name { font-weight: 650; color: var(--text); }
 
