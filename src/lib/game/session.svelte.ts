@@ -2,6 +2,7 @@ import { goto } from '$app/navigation';
 import { loadRollProfiles, loadDraftProfiles, loadManifest, loadSimulation } from './data.ts';
 import { addPack, canReopenPacks, choosePack, commitPick, createDailyDraft, createDraft, reassignPick, reopenPacks, replayInput, rollDraft, rollLabel, selectHomeStadium, validateDraft, validateReplay } from './draft.ts';
 import { dailyRewardKey, libraryKey, saveSeason } from './library.ts';
+import { askForReviewAfterSeason } from '../app/review.ts';
 import { newCards, newStickers, type NewCard, type NewSticker } from '../collection/collection.ts';
 import { refreshStickers } from '../collection/store.svelte.ts';
 import { refreshShop, shopState } from '../cosmetics/store.svelte.ts';
@@ -325,6 +326,7 @@ export class Session {
      const reward = await grantedReward(db, `classic:${await libraryKey(draft)}`, now.toISOString(), draft.daily === undefined ? null : dailyRewardKey(draft.daily));
      if (epoch === this.epoch) this.reward = reward;
     } catch { /* the reward is saved; only its announcement is lost */ }
+    void askForReviewAfterSeason(db).catch(() => {});
     if (this.draft === draft) this.archivedDraft = draft;
     void this.refreshStadiumStandings(draft, result.wins);
     if (draft.daily === undefined) {

@@ -1,7 +1,8 @@
 import StoreKit
 import WebKit
 
-/// StoreKit 2 behind the game's `store` script message handler (`src/lib/cosmetics/support.ts`).
+/// StoreKit 2 behind the game's `store` script message handler (`src/lib/cosmetics/support.ts`), which
+/// also carries the one App Store rating request (`src/lib/app/review.ts`).
 /// The web ledger decides coin quantities and credits each transaction once by its id; this bridge
 /// only reports StoreKit-verified transactions and finishes the ones the page says it has saved.
 /// `SKIncludeConsumableInAppPurchaseHistory` keeps finished consumables in `Transaction.all`, so a
@@ -54,6 +55,11 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                 return (await verifiedTransactions().map(Self.payload), nil)
             case "finish":
                 await finish(ids: Set(body["ids"] as? [String] ?? []))
+                return (true, nil)
+            case "review":
+                // The page asks once; the system decides whether the rating sheet shows.
+                guard let scene = webView?.window?.windowScene else { throw StoreBridgeError.noScene }
+                AppStore.requestReview(in: scene)
                 return (true, nil)
             default:
                 return (nil, "Unknown store request.")
