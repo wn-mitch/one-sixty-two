@@ -71,7 +71,8 @@
 {/if}
 
 <style>
-	.chart { margin: 0; display: grid; gap: var(--space-1); min-width: 0; }
+	/* Pressing to read a bin out must not select the chart's text or open the iOS callout. */
+	.chart { margin: 0; display: grid; gap: var(--space-1); min-width: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 	.plot { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: end; gap: 2px; height: 5rem; padding-top: var(--space-4); border-bottom: 1px solid var(--border); touch-action: pan-y; }
 	.column { position: relative; display: flex; justify-content: center; align-items: flex-end; height: 100%; }
 	.bar { width: 100%; max-width: 24px; height: calc(max(var(--h), .04) * 100%); border-radius: 4px 4px 0 0; background: color-mix(in oklch, var(--muted) 45%, transparent); transition: background 120ms; }

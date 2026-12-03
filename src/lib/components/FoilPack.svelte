@@ -82,8 +82,12 @@
 	 * A faded pack right of the dealt cards offers another while the draft has extras left and the roll has room.
 	 * It shows as soon as the pack opens so it never pops in late, and takes clicks only once the dealt card has landed.
 	 */
-	const ghostShown = $derived(!!extraPacks && !!onAddPack && stage !== 'sealed' &&
-		((adding && !spentOut) || (extraPacks.left > 0 && shown.length < extraPacks.max)));
+	const ghostSlot = $derived(!!extraPacks && !!onAddPack && stage !== 'sealed' && extraPacks.left > 0 && shown.length < extraPacks.max);
+	/**
+	 * A spent ghost with no pack to offer after it stays until its card is out, without a slot of its own: the row is
+	 * laid out for the cards alone from the start, so it does not re-center under the card as the ghost goes.
+	 */
+	const ghostShown = $derived(ghostSlot || (!!extraPacks && !!onAddPack && stage !== 'sealed' && adding && !spentOut));
 	const ghostReady = $derived(stage === 'dealt' && packGone && !adding && !addDisabled);
 	const GAP = 12;
 	/** The divider between a lone dealt card and the extra-pack ghost: its line, its equal margins and the flex gaps on both its sides. */
@@ -97,22 +101,24 @@
 	 * When the row misses fitting, the cards and ghost shrink together up to a fifth; past that the ghost narrows
 	 * to peek in, down to `MIN_GHOST`, and only then do the cards shrink further.
 	 */
-	const layout = $derived.by(() => {
+	function fit(withGhost: boolean): { size: number; ghost: number } {
 		const full = stageWidth * .86;
 		const count = planned;
 		// Half the row right of center is `perCard * size + fixed`, before the ghost and its lead-in. Lifted cards
 		// sit their overhang further apart, so every visible gap, card to card and card to ghost, is `GAP`.
-		const perCard = count * LIFT / 2 + (ghostShown && count > 1 ? (LIFT - 1) / 2 : 0);
+		const perCard = count * LIFT / 2 + (withGhost && count > 1 ? (LIFT - 1) / 2 : 0);
 		const fixed = count > 1 ? (count - 1) * GAP / 2 : 0;
-		const lead = ghostShown ? (count > 1 ? GAP : DIVIDER) : 0;
+		const lead = withGhost ? (count > 1 ? GAP : DIVIDER) : 0;
 		const room = width / 2 - 4 - fixed - lead;
 		if (!width) return { size: full, ghost: full };
-		if (!ghostShown) return { size: Math.min(full, room / perCard), ghost: full };
+		if (!withGhost) return { size: Math.min(full, room / perCard), ghost: full };
 		const even = room / (perCard + 1);
 		if (even >= full * .8) return { size: Math.min(full, even), ghost: Math.min(full, even) };
 		const size = Math.min(full, (room - MIN_GHOST) / perCard);
 		return { size, ghost: Math.max(MIN_GHOST, Math.min(size, room - perCard * size)) };
-	});
+	}
+	/** A ghost without a slot keeps the size it would have in one. */
+	const layout = $derived({ size: fit(ghostSlot).size, ghost: fit(true).ghost });
 	/** Half the dealt cards' laid-out width, so the row centers on them. */
 	const anchor = $derived((planned * layout.size * LIFT - (LIFT - 1) * layout.size + Math.max(0, planned - 1) * GAP) / 2);
 	/** Show the tap caption right away on pick 1 or during the guided first run; later picks wait so the pack stays quiet. */
@@ -182,6 +188,7 @@
 
 	async function open(): Promise<void> {
 		if (stage !== 'sealed' || disabled) return;
+		const keyboard = !!pack?.matches(':focus-visible');
 		stage = 'opening';
 		onOpen();
 		await tick();
@@ -214,7 +221,8 @@
 		packGone = true;
 		relight();
 		await tick();
-		card?.focus({ preventScroll: true });
+		// Focus follows the deal; a tap leaves no ring on the card (iOS draws one for any scripted focus).
+		card?.focus({ preventScroll: true, focusVisible: keyboard });
 	}
 
 	/**
@@ -229,6 +237,7 @@
 
 	/** Opens the ghost onto the pack `add` puts on the table, and hands focus to the new card. */
 	async function openGhost(add: () => void): Promise<void> {
+		const keyboard = document.activeElement instanceof HTMLElement && document.activeElement.matches(':focus-visible');
 		const motion = appSettings.effectiveEnabled;
 		const speed = appSettings.snapshot.cardSpeed || 1;
 		const before = new Map(shown.map(pack => [packKey(pack), cards[packKey(pack)]?.getBoundingClientRect()]));
@@ -239,11 +248,13 @@
 		if (added && motion) {
 			const key = packKey(added);
 			const card = cards[key];
-			// The spent pack stays over the new card's slot, and any card that moved slides from where it was.
+			// The spent pack centers over the new card's slot, and any card that moved slides from where it was.
 			const to = card?.getBoundingClientRect();
 			const ghostTo = ghost?.getBoundingClientRect();
-			const offset = ghostFrom && ghostTo ? ghostFrom.left - ghostTo.left : 0;
-			const spent = to && ghostTo ? to.left - ghostTo.left : 0;
+			const center = (rect: DOMRect) => rect.left + rect.width / 2;
+			const offset = ghostFrom && ghostTo ? center(ghostFrom) - center(ghostTo) : 0;
+			const spent = to && ghostTo ? center(to) - center(ghostTo) : 0;
+			const riseDelay = MOTION.ghostOpen * MOTION.addRiseAt / speed;
 			for (const [other, from] of before) {
 				const element = cards[other];
 				const now = element?.getBoundingClientRect();
@@ -253,11 +264,14 @@
 				const ratio = from.width / now.width;
 				if (Math.abs(dx) > .5 || Math.abs(ratio - 1) > .005) void play(element, [{ translate: `${dx}px 0`, scale: `${LIFT * ratio}` }, { translate: '0 0', scale: `${LIFT}` }], { duration: MOTION.addSettle / speed });
 			}
-			if (ghost) ghost.style.translate = `${spent || -offset}px 0`;
+			// The spent pack slides over to center on the new card's slot before the card starts to rise out of its top.
+			if (ghost) {
+				ghost.style.translate = `${spent}px 0`;
+				void play(ghost, [{ translate: `${offset}px 0` }, { translate: `${spent}px 0` }], { duration: riseDelay, fill: 'backwards' });
+			}
 			// The card waits face down inside the pack, smaller than it and behind it, until the seal is off, then pulls
 			// up out of its top. It comes forward only once the spent pack has dropped clear, growing to full size as it lands.
 			const insideScale = (ghostTo && to ? Math.min(1, ghostTo.width / to.width) : 1) * MOTION.addInside;
-			const riseDelay = MOTION.ghostOpen * MOTION.addRiseAt / speed;
 			const clear = MOTION.packDrop * MOTION.addClear / speed;
 			if (card) card.style.zIndex = '0';
 			const rise = play(card, [{ translate: '0 0', scale: `${insideScale}` }, { translate: '0 -45%', scale: `${insideScale}` }], { duration: MOTION.addRise / speed, delay: riseDelay, fill: 'both' });
@@ -291,7 +305,7 @@
 		adding = false;
 		if (added) {
 			await tick();
-			cards[packKey(added)]?.focus({ preventScroll: true });
+			cards[packKey(added)]?.focus({ preventScroll: true, focusVisible: keyboard });
 		}
 	}
 
@@ -445,7 +459,7 @@
 			{#if ghostShown}
 				{#if planned === 1}<span class="divider" aria-hidden="true"></span>{/if}
 				{#key ghostKey}
-					<button type="button" class="ghost-pack" bind:this={ghost} aria-label={`Add a franchise pack to choose from, ${extraPacks!.left} of ${extraPacks!.total} left`} disabled={!ghostReady} onclick={() => void addPack()} style:--foil={SILVER}>
+					<button type="button" class="ghost-pack" class:unslotted={!ghostSlot} bind:this={ghost} aria-label={`Add a franchise pack to choose from, ${extraPacks!.left} of ${extraPacks!.total} left`} disabled={!ghostReady} onclick={() => void addPack()} style:--foil={SILVER}>
 						<PackSeal bind:element={ghostSeal} />
 						<span class="ghost-face" aria-hidden="true">
 							<span class="ghost-plus">+</span>
@@ -534,6 +548,8 @@
 	/* Lifted cards overhang their boxes by 3% a side; these margins keep the visible gaps at the flex gap. */
 	.dealt-card + .dealt-card { margin-left: calc(var(--card-w) * (var(--lift) - 1)); }
 	.dealt-card + .ghost-pack { margin-left: calc(var(--card-w) * (var(--lift) - 1) / 2); }
+	/* A spent ghost with no slot takes no room in the row; it sits over the new card until that card is out. */
+	.dealt-card + .ghost-pack.unslotted { margin-right: calc(-12px - var(--ghost-w) - var(--card-w) * (var(--lift) - 1) / 2); }
 	/* No button transition: the tilt sets the transform every frame and would trail behind it. */
 	button.dealt-card { padding: 0; border: 0; border-radius: .3rem; color: inherit; background: none; font: inherit; transition: none; }
 	button.dealt-card:not(:disabled) { cursor: pointer; }

@@ -62,7 +62,7 @@ test.describe('Draft board browsing', () => {
 		await page.setViewportSize({ width: 1512, height: 828 });
 		await openStoryByName(page, 'Draft/Board', 'Partial roster');
 		const caption = page.locator('.foil-pack .caption');
-		await expect(caption).toHaveText('Tap the pack');
+		await expect(caption).toHaveText('Tap the pack to open');
 		await expect(caption).toHaveCSS('opacity', '0');
 		const pack = page.getByRole('button', { name: 'Roll next franchise', exact: true });
 		await pack.focus();
@@ -125,7 +125,7 @@ test.describe('Draft board browsing', () => {
 		await expect(page.locator('.foil-pack .divider')).toHaveCount(0);
 		expect(Math.abs((middle - left) - (right - middle))).toBeLessThan(1);
 		await expect.poll(visibleGaps).toEqual([12, 12]);
-		await expect(caption).toHaveText('Take one pack');
+		await expect(caption).toHaveText('Tap a pack to keep it');
 		await expect(caption).toHaveCSS('opacity', '1', { timeout: 8000 });
 		// Three cards share the column without spilling past it.
 		const column = await page.locator('.draft-browser').boundingBox();

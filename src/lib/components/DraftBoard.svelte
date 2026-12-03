@@ -354,7 +354,7 @@
   */
  function addPackFromPool(): void {
   if (busy || leaving || !classic) return;
-  cancelSelection();
+  leavePool();
   const grid = draftBoard?.querySelector<HTMLElement>('.candidates');
   const host = draftBoard?.querySelector<HTMLElement>('.draft-browser');
   const before = draft;
@@ -367,7 +367,8 @@
  /** Returns from a chosen pack's pool to the packs it was chosen from; the pool fades out over the table. */
  function backToPacks(): void {
   if (busy || leaving || !classic) return;
-  cancelSelection();
+  const keyboard = document.activeElement instanceof HTMLElement && document.activeElement.matches(':focus-visible');
+  leavePool();
   const grid = draftBoard?.querySelector<HTMLElement>('.candidates');
   const host = draftBoard?.querySelector<HTMLElement>('.draft-browser');
   const before = draft;
@@ -375,6 +376,14 @@
   const fading = grid && host && appSettings.effectiveEnabled ? fadeCopy(grid, host) : null;
   classic.onReopenPacks();
   if (draft === before) fading?.remove();
+  // A keyboard player lands on the packs; a tap leaves nothing focused.
+  else if (keyboard) void tick().then(() => draftBoard?.querySelector<HTMLElement>('.foil-pack .dealt-card')?.focus({ preventScroll: true }));
+ }
+ /** The pool gives way to the packs: drop any selection without handing focus back to the pool or the field. */
+ function leavePool(): void {
+  clearTransient();
+  sheetOpen = false;
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
  }
  /** A still copy of `grid` laid over it in `host` that fades out, then removes itself. */
  function fadeCopy(grid: HTMLElement, host: HTMLElement): HTMLElement {
@@ -805,8 +814,8 @@
   {@const total = extraPackAllowance(draft)}
   <button type="button" class={['secondary', 'reroll', canReopenPacks(draft) && 'paired']} disabled={busy || leaving || extraLeft <= 0} aria-label={`Extra pack: add another franchise pack to choose from, ${extraLeft} of ${total} left this draft`} onclick={addPackFromPool}>
    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.5v9M3.5 8h9"></path></svg>
-   <span class="reroll-word" aria-hidden="true">Extra<span class="trim"> pack</span></span>
-   <span class="reroll-count" aria-hidden="true">· {extraLeft}<span class="trim"> left</span></span>
+   <span class="reroll-word" aria-hidden="true">Extra<span class="trim">{' '}pack</span></span>
+   <span class="reroll-count" aria-hidden="true">· {extraLeft}<span class="trim">{' '}left</span></span>
   </button>
  {/if}
 {/snippet}
