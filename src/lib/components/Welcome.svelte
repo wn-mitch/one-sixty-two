@@ -9,6 +9,7 @@
  import CardReview from '#lib/cards/CardReview.svelte';
  import { onMount, tick } from 'svelte';
  import HomeWall from './HomeWall.svelte';
+ import ShopMilestone from './ShopMilestone.svelte';
 
  interface ShowcaseCardView {
   seasonId: string;
@@ -161,6 +162,7 @@
   {/key}
  {/if}
  <HomeWall {cards} franchises={manifest?.franchises ?? []} />
+ <ShopMilestone />
 </section>
 
 <style>
