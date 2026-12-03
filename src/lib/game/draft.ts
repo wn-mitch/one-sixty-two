@@ -451,7 +451,7 @@ function replayActions(input: Replay, manifest: Manifest, onPick?: PickObserver)
   else if (action.type === 'roll' || action.type === 'add-pack') {
    draft = action.type === 'roll' ? applyRoll(draft, manifest, random, true, shown) : applyAddPack(draft, manifest, random, shown);
    for (const playerId of jackpotPlayers(draft.packs.at(-1), manifest)) shown.add(playerId);
-   table = draft.packs;
+   table = action.type === 'roll' ? draft.packs : [...table, draft.packs.at(-1)!];
    aside = null;
   }
   else if (action.type === 'choose-pack') {

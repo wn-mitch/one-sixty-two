@@ -42,7 +42,12 @@
 		tier = saved.tier ?? '';
 	});
 
-	const choice = $derived<ShareStyleChoice>({ theme: theme || null, nameplate: nameplate || null, era: era || null, tier: tier || (era ? `${TIER_PREFIX}base` : null) });
+	const choice = $derived<ShareStyleChoice>({
+		theme: theme || null,
+		nameplate: nameplate || null,
+		era: era || null,
+		tier: tier === `${TIER_PREFIX}base` && !era ? null : (tier || (era ? `${TIER_PREFIX}base` : null))
+	});
 	const owned = $derived(new Set(snapshot?.owned ?? []));
 	const needed = $derived(shareStyleUnlocks(choice).filter(id => !owned.has(id) && costOf(id) > 0));
 	const cost = $derived(needed.reduce((sum, id) => sum + costOf(id), 0));
@@ -55,11 +60,12 @@
 	async function apply(): Promise<void> {
 		if (busy || unchanged || short) return;
 		busy = true;
+		const spent = cost;
 		try {
 			const { db } = await deviceDb();
 			await setShareStyle(db, choice);
 			shopState.snapshot = await readShop(db);
-			toasts.show(cost ? `Share style unlocked and applied to your next share images.` : 'Share style applied to your next share images.', { id: 'shop' });
+			toasts.show(spent ? `Share style unlocked and applied to your next share images.` : 'Share style applied to your next share images.', { id: 'shop' });
 		} catch (caught) {
 			toasts.show(caught instanceof Error ? caught.message : 'The share style was not saved. Please retry.', { id: 'shop', tone: 'error' });
 		} finally { busy = false; }

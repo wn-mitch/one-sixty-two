@@ -75,7 +75,7 @@
 	.tier-emboss .name, .tier-gem .name { --o:.3cqw; -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(var(--o) 0 0 var(--field)) drop-shadow(calc(var(--o) * -1) 0 0 var(--field)) drop-shadow(0 var(--o) 0 var(--field)) drop-shadow(0 calc(var(--o) * -1) 0 var(--field)) drop-shadow(.3cqw .4cqw 0 var(--field)); }
 	.tier-emboss .name { background:var(--stamp); -webkit-background-clip:text; background-clip:text; }
 	.tier-gem .name { background:var(--holo); -webkit-background-clip:text; background-clip:text; }
-	.team { margin-top:1.2cqw; font-weight:600; font-size:5cqw; line-height:1; letter-spacing:.14em; text-transform:uppercase; white-space:nowrap; }
+	.team { margin-top:1.2cqw; overflow:hidden; text-overflow:ellipsis; font-weight:600; font-size:5cqw; line-height:1; letter-spacing:.14em; text-transform:uppercase; white-space:nowrap; }
 
 	.window { flex:1; min-height:0; position:relative; }
 	.gem-ring { position:absolute; inset:-1.3cqw; background:var(--ring); }

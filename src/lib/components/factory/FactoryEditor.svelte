@@ -80,7 +80,7 @@
 		if (pool.length) chooseRandom(pool);
 	}
 	function chooseColorway(colorway: string | null): void {
-		draft = { itemId: next.itemId, colorway };
+		draft = next.pool ? { itemId: null, colorway, pool: next.pool } : { itemId: next.itemId, colorway };
 	}
 
 	async function commit(): Promise<void> {
@@ -89,8 +89,7 @@
 		try {
 			const { db } = await deviceDb();
 			if (usingDeck) await resetEra(db, tier, era);
-			else if (draft.pool && status.needed.length) { await unlockAndEquip(db, { tier, era }, null, draft.colorway); await equipRandom(db, { tier, era }, draft.pool, draft.colorway); }
-			else if (draft.pool) await equipRandom(db, { tier, era }, draft.pool, draft.colorway);
+			else if (draft.pool) await equipRandom(db, { tier, era }, draft.pool, draft.colorway, status.needed.length > 0);
 			else if (status.needed.length) await unlockAndEquip(db, { tier, era }, draft.itemId as string | null, draft.colorway);
 			else await equipCosmetic(db, { tier, era }, draft.itemId as string | null, draft.colorway);
 			shopState.snapshot = await readShop(db);

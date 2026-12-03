@@ -84,7 +84,7 @@ export interface ShareRenderModel {
 	daily?: string;
 	/** The draft's scouting label as Results grades it; absent when card values or rankings were unavailable. */
 	scouting?: ScoutingLabel;
-	/** The player's share theme, plate and nameplate; absent for the stock look. */
+	/** The player's share theme, era look, finish and nameplate; absent for the stock look. */
 	style?: ShareStyle;
 }
 

@@ -34,7 +34,8 @@
 	const ERA_GROUND = { '1950s': 'stock', '1960s': 'field', '1970s': 'stock', '1980s': 'stock', '1990s': 'field', '2000s': 'stock', '2010s': 'field', '2020s': 'dark' } as const;
 	const ground = $derived(model.style?.era ? ERA_GROUND[model.style.era] : null);
 	const eraVars = $derived.by(() => {
-		if (!ground || !parts) return '';
+		if (!parts) return '';
+		if (!ground) return parts.vars;
 		const [bg, ink, accent] = ground === 'stock' ? ['var(--stock)', 'var(--ink)', 'var(--accent-ink)'] : ground === 'field' ? ['var(--field)', 'var(--on-field)', 'var(--echo)'] : ['var(--dark)', 'var(--paper)', 'var(--accent)'];
 		return `${parts.vars};--share-bg:${bg};--share-raised:color-mix(in oklch, ${bg} 88%, ${ink});--share-ink:${ink};--share-muted:color-mix(in oklch, ${ink} 72%, ${bg});--share-dim:color-mix(in oklch, ${ink} 42%, ${bg});--share-accent:${accent}`;
 	});
@@ -49,7 +50,7 @@
 
 <section
 	class={['og', model.style?.era && `era-${model.style.era}`, ground && `ground-${ground}`, parts && `tier-${parts.tier}`]}
-	style={`${shareStyleVars(model.style)};${eraVars}`}
+	style={[shareStyleVars(model.style), eraVars].filter(Boolean).join(';') || undefined}
 	data-share-artwork
 	data-share-format="og"
 	data-share-hydrated={hydrated}

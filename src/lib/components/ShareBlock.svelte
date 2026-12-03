@@ -25,6 +25,10 @@
 	let { model, publication, sharing, status, onShare }: Props = $props();
 	const FORMAT_LABELS: Record<ShareFormat, string> = { field: 'Field', fan: 'Cards' };
 	let format = $state<ShareFormat>(SHARE_FORMATS[0]);
+	let choseFormat = false;
+	$effect(() => {
+		if (!choseFormat && model.style?.era) format = 'fan';
+	});
 	let publishedImage = $derived(publication?.images[format] ?? null);
 	// The live preview renders at the published pixel size and scales down, so compact card minimums
 	// lay out exactly as they do in the captured PNG.
@@ -104,7 +108,7 @@
 
 	<div class="formats" role="radiogroup" aria-label="Share image layout">
 		{#each SHARE_FORMATS as option (option)}
-			<button type="button" role="radio" aria-checked={format === option} onclick={() => (format = option)}>{FORMAT_LABELS[option]}</button>
+			<button type="button" role="radio" aria-checked={format === option} onclick={() => { choseFormat = true; format = option; }}>{FORMAT_LABELS[option]}</button>
 		{/each}
 	</div>
 

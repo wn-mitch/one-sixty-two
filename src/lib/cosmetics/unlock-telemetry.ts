@@ -1,7 +1,9 @@
+import { COSMETICS } from './catalogue.ts';
 import { deviceToken } from '../game/standings.ts';
 import { deviceDb } from '../storage/db.ts';
 
 const STORAGE_KEY = '162-0:shop-unlocks-synced';
+const KNOWN_ITEMS = new Set(COSMETICS.map(item => item.id));
 const inFlight = new Set<string>();
 
 function readSynced(): Set<string> {
@@ -31,7 +33,7 @@ function writeSynced(items: Set<string>): void {
 export async function syncShopUnlocks(owned: readonly string[], fetchImpl: typeof fetch = fetch): Promise<void> {
 	if (owned.length === 0 || typeof window === 'undefined') return;
 	const synced = readSynced();
-	const pending = owned.filter(id => !synced.has(id) && !inFlight.has(id));
+	const pending = owned.filter(id => KNOWN_ITEMS.has(id) && !synced.has(id) && !inFlight.has(id));
 	if (pending.length === 0) return;
 	for (const id of pending) inFlight.add(id);
 	try {

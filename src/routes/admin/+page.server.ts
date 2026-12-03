@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import type { Actions, PageServerLoad } from './$types';
 import { ADMIN_COOKIE, adminCookieValue, adminSecret, isAdminCookieValid, verifyAdminToken } from '#lib/server/admin-auth.ts';
 import { loadAdminDashboard, type AdminDashboardData } from '#lib/server/admin-bi.ts';
+import { uploadAllowed } from '#lib/server/rate-limit.ts';
 
 export type AdminPageData =
 	| { configured: false; authenticated: false; dashboard: null; error: null }
@@ -34,6 +35,9 @@ export const load: PageServerLoad = async ({ cookies, setHeaders }): Promise<Adm
 
 export const actions: Actions = {
 	login: async ({ request, cookies, url }) => {
+		if (!(await uploadAllowed(env.UPLOAD_LIMIT, request))) {
+			return fail(429, { error: 'Too many login attempts. Please wait a minute and retry.' });
+		}
 		const secret = adminSecret(env);
 		if (!secret) return fail(503, { error: 'ADMIN_TOKEN is not set on this Worker.' });
 		const form = await request.formData();

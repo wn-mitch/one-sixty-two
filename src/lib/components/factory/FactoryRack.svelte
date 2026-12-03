@@ -27,9 +27,9 @@
 				aria-label={`${era}, ${own ? choiceName(worn) : 'Deck default'}`}>
 				<span class="art" aria-hidden="true">
 					{#if card}
-						<Card s={card} appearance={appearanceOf(tier, worn)} onDetails={noDetails} />
+						<Card s={card} appearance={appearanceOf(tier, worn, snapshot?.owned, card.seasonId ?? card.full)} onDetails={noDetails} />
 					{:else}
-						<FinishSample {tier} {era} appearance={appearanceOf(tier, worn)} />
+						<FinishSample {tier} {era} appearance={appearanceOf(tier, worn, snapshot?.owned, era)} />
 					{/if}
 				</span>
 				<span class="caption">

@@ -169,6 +169,6 @@
 	.edge-gem { border-width:2.8cqw; background:var(--ring) border-box; }
 
 	/* Nameplate tag: the board name and the theme's club, stamped in metal between the facts and the cards. */
-	.fan-row :global(.nameplate) { font-size:4.4cqw; }
+	.fan-row :global(.nameplate) { flex:0 1 auto; min-width:0; font-size:4.4cqw; }
 
 </style>

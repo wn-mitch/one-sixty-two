@@ -53,8 +53,8 @@
 
 	header { flex:none; display:flex; align-items:center; gap:3cqw; }
 	.names { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; }
-	.chip-name { margin:0 0 -.4cqw .8cqw; padding:.6cqw 2.4cqw .5cqw 1.8cqw; background:var(--accent); color:var(--on-accent); transform:skewX(-10deg); }
-	.chip-name span { display:block; transform:skewX(10deg); font-weight:700; font-style:italic; font-size:6.4cqw; line-height:1; white-space:nowrap; text-transform:uppercase; letter-spacing:.04em; }
+	.chip-name { max-width:100%; box-sizing:border-box; margin:0 0 -.4cqw .8cqw; padding:.6cqw 2.4cqw .5cqw 1.8cqw; background:var(--accent); color:var(--on-accent); transform:skewX(-10deg); }
+	.chip-name span { display:block; overflow:hidden; text-overflow:ellipsis; transform:skewX(10deg); font-weight:700; font-style:italic; font-size:6.4cqw; line-height:1; white-space:nowrap; text-transform:uppercase; letter-spacing:.04em; }
 	.name { width:100%; box-sizing:border-box; overflow:hidden; white-space:nowrap; padding-right:1.6cqw; font-weight:900; font-style:italic; font-size:17cqw; line-height:1; letter-spacing:-.01em; text-transform:uppercase; }
 	.tier-emboss .name { background:var(--stamp); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.4cqw .5cqw 0 rgb(0 0 0 / .55)); }
 	.tier-gem .name { background:var(--holo); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.4cqw .5cqw 0 rgb(0 0 0 / .55)); }

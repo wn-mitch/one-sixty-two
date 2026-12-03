@@ -54,7 +54,7 @@
 	.tier-foil .name { background:var(--stamp); -webkit-background-clip:text; background-clip:text; color:transparent; }
 	.tier-emboss .name { background:var(--stamp); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.35cqw .45cqw 0 var(--field)); }
 	.tier-gem .name { background:var(--holo); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.35cqw .45cqw 0 var(--field)); }
-	.team { margin-top:1.6cqw; display:flex; align-items:center; gap:2cqw; font-weight:700; font-size:5cqw; line-height:1; letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; }
+	.team { margin-top:1.6cqw; display:flex; align-items:center; gap:2cqw; max-width:100%; overflow:hidden; text-overflow:ellipsis; font-weight:700; font-size:5cqw; line-height:1; letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; }
 	.team i { flex:none; width:6cqw; height:1.3cqw; background:var(--tint-dark); transform:skewX(-30deg); }
 
 	/* The '20s window: its bottom-right corner sliced off, the roster kept clear of the cut. */

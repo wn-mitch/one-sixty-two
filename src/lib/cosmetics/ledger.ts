@@ -143,14 +143,17 @@ export async function equipCosmetic(db: Db, target: FinishTarget, id: string | n
  * Gives one era's cards a random finish each, drawn from every owned finish for the tier or from a ticked
  * selection of owned ones. SQLite refuses a selection with anything not yet unlocked.
  */
-export async function equipRandom(db: Db, { tier, era }: { tier: CustomTier; era: CardEra }, pool: FinishPool, colorway: string | null = null): Promise<void> {
+export async function equipRandom(db: Db, { tier, era }: { tier: CustomTier; era: CardEra }, pool: FinishPool, colorway: string | null = null, unlockColorway = false): Promise<void> {
  checkChoice({ tier, era }, null, colorway);
  if (pool !== 'all' && (pool.length === 0 || pool.some(id => !itemsForTier(tier).some(item => item.id === id)))) throw new Error('Pick at least one finish for this card tier.');
- await db.run([{
-  sql: `INSERT INTO shop_era_equipped (tier, era, item_id, colorway, pool) VALUES (?, ?, NULL, ?, ?)
-   ON CONFLICT (tier, era) DO UPDATE SET item_id = NULL, colorway = excluded.colorway, pool = excluded.pool`,
-  bind: [tier, era, colorway, pool === 'all' ? 'all' : JSON.stringify([...pool].sort())]
- }]);
+ await db.run([
+  ...(unlockColorway && colorway ? [ownStatement(colorwayItemId(colorway))] : []),
+  {
+   sql: `INSERT INTO shop_era_equipped (tier, era, item_id, colorway, pool) VALUES (?, ?, NULL, ?, ?)
+    ON CONFLICT (tier, era) DO UPDATE SET item_id = NULL, colorway = excluded.colorway, pool = excluded.pool`,
+   bind: [tier, era, colorway, pool === 'all' ? 'all' : JSON.stringify([...pool].sort())]
+  }
+ ]);
 }
 
 /** Returns one era to the deck-wide choice for its tier. */

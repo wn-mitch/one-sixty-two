@@ -1,7 +1,7 @@
 import type { Finish } from '../cards/finish.ts';
 import type { CardEra } from '../cards/era.ts';
 import { deviceDb } from '../storage/db.ts';
-import { appearanceFor, type CardAppearance } from './catalogue.ts';
+import { appearanceFor, COSMETICS, type CardAppearance } from './catalogue.ts';
 import { drawFinish, poolItems } from './factory.ts';
 import { readShop, type ShopSnapshot } from './ledger.ts';
 
@@ -35,5 +35,6 @@ export function equippedAppearance(tier: Finish, era?: CardEra, cardKey = ''): C
 	if (!choice) return ORIGINAL;
 	// A random pool draws per card, from the finishes still owned; with none it keeps the era original.
 	const itemId = 'pool' in choice && choice.pool ? drawFinish(poolItems(snapshot!.owned, tier, choice.pool), cardKey) : choice.itemId;
-	return appearanceFor(itemId, choice.colorway);
+	const knownId = itemId && COSMETICS.some(entry => entry.id === itemId) ? itemId : null;
+	return appearanceFor(knownId, choice.colorway);
 }

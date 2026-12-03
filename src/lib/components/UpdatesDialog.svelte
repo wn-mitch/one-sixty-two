@@ -25,6 +25,7 @@
 	$effect(() => {
 		const snapshot = shopState.snapshot;
 		if (decided || !snapshot || !dialog) return;
+		if (!dialog.parentElement || dialog.parentElement.getClientRects().length === 0) return;
 		decided = true;
 		if (seenUpdate() === latest.id) return;
 		if (snapshot.firstSeasonBonus) markUpdatesSeen();

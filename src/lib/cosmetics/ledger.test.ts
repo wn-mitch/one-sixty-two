@@ -194,4 +194,14 @@ describe('cosmetic token ledger', () => {
   await db.run([{ sql: "INSERT INTO shop_owned (item_id, cost) VALUES ('share-era:1950s', 0)", bind: [] }]);
   await expect(db.run([{ sql: "UPDATE share_style SET era = 'share-era:1950s', tier = 'share-tier:gem' WHERE id = 1", bind: [] }])).rejects.toThrow();
  });
+
+ it('unlocks a colorway atomically when equipping a random pool', async () => {
+  const { db } = await memoryDb();
+  for (let i = 0; i < 4; i++) await db.run(completionReward(`classic:pool-${i}`, `t${i}`));
+  await unlockCosmetic(db, film);
+  await equipRandom(db, { tier: 'gem', era: '1980s' }, 'all', 'aurora', true);
+  const shop = await readShop(db);
+  expect(shop.owned).toContain('colorway:aurora');
+  expect(shop.eras.gem?.['1980s']).toEqual({ itemId: null, colorway: 'aurora', pool: 'all' });
+ });
 });

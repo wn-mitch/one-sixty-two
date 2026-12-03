@@ -53,7 +53,7 @@
 	.name { overflow:hidden; white-space:nowrap; font-weight:800; font-size:17cqw; line-height:.9; letter-spacing:-.005em; text-transform:uppercase; }
 	.tier-emboss .name { background:var(--stamp); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.35cqw .45cqw 0 rgb(0 0 0 / .5)); }
 	.tier-gem .name { background:var(--holo); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.35cqw .45cqw 0 rgb(0 0 0 / .5)); }
-	.team { margin-top:1.6cqw; font-weight:700; font-size:5.2cqw; line-height:1; letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; }
+	.team { margin-top:1.6cqw; overflow:hidden; text-overflow:ellipsis; font-weight:700; font-size:5.2cqw; line-height:1; letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; }
 
 	.window { flex:1; min-height:0; position:relative; }
 	.gem-ring { position:absolute; inset:-1.3cqw; border-radius:3.9cqw; background:var(--ring); }

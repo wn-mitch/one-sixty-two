@@ -63,7 +63,7 @@
 	.name { position:relative; overflow:hidden; white-space:nowrap; padding:0 1cqw .6cqw; font:italic 700 11.5cqw / 1.05 'Roboto Serif', serif; letter-spacing:-.01em; }
 	.tier-emboss .name, .tier-gem .name { background:var(--stamp); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.3cqw .4cqw 0 rgb(0 0 0 / .5)); }
 	.tier-gem .name { background:var(--holo); -webkit-background-clip:text; background-clip:text; }
-	.team { position:relative; margin-top:.8cqw; display:flex; align-items:center; justify-content:center; gap:2cqw; font-weight:700; font-size:4.2cqw; line-height:1; letter-spacing:.18em; text-transform:uppercase; white-space:nowrap; }
+	.team { position:relative; margin-top:.8cqw; display:flex; align-items:center; justify-content:center; gap:2cqw; max-width:100%; overflow:hidden; text-overflow:ellipsis; font-weight:700; font-size:4.2cqw; line-height:1; letter-spacing:.18em; text-transform:uppercase; white-space:nowrap; }
 	.team i { flex:none; width:5cqw; height:.35cqw; background:currentColor; }
 
 	.window { flex:1; min-height:0; position:relative; }

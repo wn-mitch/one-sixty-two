@@ -61,9 +61,12 @@ vec3 gravityLensCosmos(vec2 s, float grid, float aa) {
 	// Relativistic photon ring right around the Einstein radius and dark event horizon inside it.
 	float horizonR = einsteinR * horizon;
 	float outsideHorizon = smoothstep(horizonR - footprint * 2.0, horizonR + footprint * 2.5, r);
-	float photonRing = exp(-pow((r - einsteinR * 0.72) / max(einsteinR * 0.09, 0.02), 2.0)) * ringGlow;
-	float einsteinHalo = exp(-pow((r - einsteinR) / max(einsteinR * 0.24, 0.04), 2.0)) * 0.55;
-	float accretion = exp(-pow((r - horizonR * 1.08) / max(horizonR * 0.16, 0.02), 2.0)) * 0.9 * ringGlow;
+	float dPhoton = (r - einsteinR * 0.72) / max(einsteinR * 0.09, 0.02);
+	float dHalo = (r - einsteinR) / max(einsteinR * 0.24, 0.04);
+	float dAccretion = (r - horizonR * 1.08) / max(horizonR * 0.16, 0.02);
+	float photonRing = exp(-dPhoton * dPhoton) * ringGlow;
+	float einsteinHalo = exp(-dHalo * dHalo) * 0.55;
+	float accretion = exp(-dAccretion * dAccretion) * 0.9 * ringGlow;
 
 	// Subtle orbital shear ripples outside the horizon.
 	float angle = atan(u.y, u.x);

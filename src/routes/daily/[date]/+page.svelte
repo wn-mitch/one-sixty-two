@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import WinChart from '#lib/components/WinChart.svelte';
 	import { dailyDate, dailyLabel } from '#lib/game/daily.ts';
 	import { dailyEntry, loadDailyBoard, reportDailyName, type DailyBoardView } from '#lib/game/standings.ts';
@@ -24,19 +23,21 @@
 	const count = (value: number) => value.toLocaleString('en-US');
 	const signed = (value: number) => value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '±0';
 
-	async function load(): Promise<void> {
+	async function load(date: string): Promise<void> {
 		const current = ++request;
 		error = '';
-		try {
-			const [board, entry] = await Promise.all([
-				loadDailyBoard(data.date, location.origin),
-				deviceDb().then(({ db }) => dailyEntry(db, data.date)).catch(() => null)
-			]);
-			if (current !== request) return;
-			view = board;
-			mine = entry;
-		} catch (caught) {
-			if (current === request) error = caught instanceof Error ? caught.message : 'The board could not be loaded.';
+		const [boardResult, entryResult] = await Promise.allSettled([
+			loadDailyBoard(date, location.origin),
+			deviceDb().then(({ db }) => dailyEntry(db, date))
+		]);
+		if (current !== request) return;
+		mine = entryResult.status === 'fulfilled' ? entryResult.value : null;
+		if (boardResult.status === 'fulfilled') {
+			view = boardResult.value;
+		} else {
+			view = null;
+			const caught = boardResult.reason;
+			error = caught instanceof Error ? caught.message : 'The board could not be loaded.';
 		}
 	}
 
@@ -50,8 +51,9 @@
 		}
 	}
 
-	onMount(() => {
-		void load();
+	$effect(() => {
+		const date = data.date;
+		void load(date);
 		return () => { request++; };
 	});
 </script>
@@ -77,7 +79,7 @@
 
 	{#if error}
 		<p class="error" role="alert">{error}</p>
-		<button class="secondary" type="button" onclick={load}>Retry</button>
+		<button class="secondary" type="button" onclick={() => void load(data.date)}>Retry</button>
 	{:else if !view}
 		<p class="muted" role="status">Loading the board…</p>
 	{:else}

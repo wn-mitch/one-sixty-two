@@ -873,7 +873,7 @@
    {:else if classic && draft && showingCandidates && draft.picks.length >= 1}
     <GuideTip step="field" anchor={() => visible(wide ? '.field-panel .panel-header' : '.open-field')} text="Your field holds 16 players: 9 hitters (including a Designated Hitter, DH, who bats only), 3 starting pitchers (SP), a closer (CL), and 3 relief pitchers (RP)." />
     {#if extraLeft > 0}
-     <GuideTip step="extra" anchor={() => visible('.reroll')} text={draft.bonusPack && extraLeft === extraPackAllowance(draft)
+     <GuideTip step="extra" anchor={() => visible('.reroll:not(.back-to-packs)')} text={draft.bonusPack && extraLeft === extraPackAllowance(draft)
       ? `You have a free bonus pack! Tap Extra pack to open another team and choose between them before picking. Every draft gets ${extraLeft - 1}; your first gets ${extraLeft}.`
       : `Extra pack opens another team to choose from before you pick. You have ${extraLeft} left for this draft and they don’t refill, so save them for a tough pack.`} />
     {/if}

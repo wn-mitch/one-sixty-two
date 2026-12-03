@@ -57,7 +57,7 @@
 	.name { overflow:hidden; white-space:nowrap; padding-right:1.4cqw; font-weight:800; font-style:italic; font-size:14cqw; line-height:1; text-transform:uppercase; letter-spacing:.01em; }
 	.tier-emboss .name { background:var(--stamp); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.35cqw .45cqw 0 rgb(0 0 0 / .5)); }
 	.tier-gem .name { background:var(--holo); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(.35cqw .45cqw 0 rgb(0 0 0 / .5)); }
-	.team-band { padding:1.2cqw 6cqw 1.3cqw; background:var(--accent); color:var(--on-accent); font-weight:700; font-style:italic; font-size:5cqw; line-height:1; letter-spacing:.1em; text-transform:uppercase; white-space:nowrap; }
+	.team-band { padding:1.2cqw 6cqw 1.3cqw; overflow:hidden; text-overflow:ellipsis; background:var(--accent); color:var(--on-accent); font-weight:700; font-style:italic; font-size:5cqw; line-height:1; letter-spacing:.1em; text-transform:uppercase; white-space:nowrap; }
 	.tier-emboss .team-band, .tier-gem .team-band { border-top:.8cqw solid transparent; background:linear-gradient(var(--accent) 0 0) padding-box, var(--stamp) border-box; }
 
 	.window { flex:1; min-height:0; position:relative; }

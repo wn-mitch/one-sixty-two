@@ -6,7 +6,8 @@ import { unlocksFor, type EquippedFinish, type FinishPool, type ShopSnapshot } f
 export const DECK = 'deck';
 export type FactoryDraft = { itemId: string | null | typeof DECK; colorway: string | null; pool?: FinishPool };
 
-const samePool = (a: FinishPool | undefined, b: FinishPool | undefined): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const normalizePool = (pool: FinishPool | undefined): FinishPool | null => Array.isArray(pool) ? [...pool].sort() : (pool ?? null);
+const samePool = (a: FinishPool | undefined, b: FinishPool | undefined): boolean => JSON.stringify(normalizePool(a)) === JSON.stringify(normalizePool(b));
 
 /** The owned finishes a pool draws from for one tier; an empty list leaves the era original. */
 export function poolItems(owned: readonly string[], tier: CustomTier, pool: FinishPool): string[] {
@@ -55,7 +56,8 @@ export function choiceName(choice: EquippedFinish): string {
 /** A choice's appearance; a pool shows the finish it draws for `cardKey` from the `owned` finishes. */
 export function appearanceOf(tier: CustomTier, choice: EquippedFinish, owned: readonly string[] = [], cardKey = ''): CardAppearance {
 	const itemId = choice.pool ? drawFinish(poolItems(owned, tier, choice.pool), cardKey) : choice.itemId;
-	return appearanceFor(itemId, tier === 'gem' ? choice.colorway : null);
+	const knownId = itemId && COSMETICS.some(entry => entry.id === itemId) ? itemId : null;
+	return appearanceFor(knownId, tier === 'gem' ? choice.colorway : null);
 }
 
 /** The editor's starting draft: the era's saved choice, or the deck default when it has none. */

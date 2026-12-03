@@ -474,6 +474,22 @@ export const MIGRATIONS: readonly Migration[] = [
      BEGIN SELECT RAISE(ABORT, 'Unlock every finish in the selection before drawing from it.'); END`);
    }
   }
+ },
+ {
+  version: 20,
+  up(db) {
+   // Thirteen experimental holo films were retired from the catalogue. Clear them from saved
+   // choices and refund their spent tokens so existing saves keep rendering cleanly.
+   const retired = [
+    'film:rolling-snowflake', 'film:channel-flip', 'film:floating-constellation', 'film:turning-baseball',
+    'film:minted-crest', 'film:secret-inning', 'film:quarter-turn', 'film:silver-inversion',
+    'film:quiet-island', 'film:lens-lettering', 'film:color-lock', 'film:wireframe-jewel', 'film:morphing-geometry'
+   ];
+   const placeholders = retired.map(() => '?').join(', ');
+   db.exec({ sql: `DELETE FROM shop_equipped WHERE item_id IN (${placeholders})`, bind: retired });
+   db.exec({ sql: `UPDATE shop_era_equipped SET item_id = NULL WHERE item_id IN (${placeholders})`, bind: retired });
+   db.exec({ sql: `DELETE FROM shop_owned WHERE item_id IN (${placeholders})`, bind: retired });
+  }
  }
 ];
 

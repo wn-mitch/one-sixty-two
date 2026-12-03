@@ -190,7 +190,12 @@ export async function loadAdminDashboard(
 		db.prepare(`SELECT item_id, COUNT(*) AS unlocks, COALESCE(SUM(cost), 0) AS coins, MAX(unlocked_at) AS last_unlocked_at
 			FROM shop_unlocks GROUP BY item_id`)
 			.all<{ item_id: string; unlocks: number; coins: number; last_unlocked_at: string }>(),
-		db.prepare('SELECT device, item_id FROM shop_unlocks').all<{ device: string; item_id: string }>(),
+		db.prepare(`SELECT CASE
+				WHEN item_id = 'nameplate' THEN 'nameplate'
+				WHEN instr(item_id, ':') > 0 THEN substr(item_id, 1, instr(item_id, ':') - 1)
+				ELSE item_id
+			END AS kind, COUNT(DISTINCT device) AS buyers
+			FROM shop_unlocks GROUP BY kind`).all<{ kind: string; buyers: number }>(),
 		db.prepare('SELECT device, item_id, cost, unlocked_at FROM shop_unlocks ORDER BY unlocked_at DESC LIMIT 15')
 			.all<{ device: string; item_id: string; cost: number; unlocked_at: string }>(),
 		db.prepare('SELECT COUNT(*) AS runs, COUNT(DISTINCT device) AS devices FROM stadium_runs')
@@ -202,13 +207,13 @@ export async function loadAdminDashboard(
 		db.prepare('SELECT COUNT(*) AS runs, COUNT(DISTINCT device) AS devices FROM stadium_runs WHERE submitted_at >= ?')
 			.bind(cutoff30d).first<{ runs: number; devices: number }>(),
 		db.prepare(`SELECT substr(submitted_at, 1, 10) AS day, COUNT(*) AS runs, COUNT(DISTINCT device) AS devices
-			FROM stadium_runs WHERE substr(submitted_at, 1, 10) >= ? GROUP BY day`)
+			FROM stadium_runs WHERE submitted_at >= ? GROUP BY day`)
 			.bind(startDay30).all<{ day: string; runs: number; devices: number }>(),
 		db.prepare(`SELECT date AS day, COUNT(*) AS runs, COUNT(DISTINCT device) AS devices
 			FROM daily_submissions WHERE date >= ? GROUP BY date`)
 			.bind(startDay30).all<{ day: string; runs: number; devices: number }>(),
 		db.prepare(`SELECT substr(unlocked_at, 1, 10) AS day, COUNT(*) AS unlocks
-			FROM shop_unlocks WHERE substr(unlocked_at, 1, 10) >= ? GROUP BY day`)
+			FROM shop_unlocks WHERE unlocked_at >= ? GROUP BY day`)
 			.bind(startDay30).all<{ day: string; unlocks: number }>(),
 		db.prepare(`SELECT stadium, COUNT(*) AS runs, COUNT(DISTINCT device) AS devices, ROUND(AVG(wins), 1) AS avgWins
 			FROM stadium_runs GROUP BY stadium ORDER BY runs DESC, stadium ASC LIMIT 12`)
@@ -230,12 +235,7 @@ export async function loadAdminDashboard(
 	]);
 
 	const statsByItem = new Map(itemRows.results.map(row => [row.item_id, row]));
-	const buyersByKind = new Map<CosmeticKind, Set<string>>();
-	for (const kind of KIND_ORDER) buyersByKind.set(kind, new Set());
-	for (const row of categoryBuyerRows.results) {
-		const catalog = CATALOG_BY_ID.get(row.item_id);
-		if (catalog) buyersByKind.get(catalog.kind)?.add(row.device);
-	}
+	const buyersByKind = new Map<string, number>(categoryBuyerRows.results.map(row => [row.kind, row.buyers]));
 
 	const items: ItemBreakdown[] = COSMETICS.map(item => {
 		const stat = statsByItem.get(item.id);
@@ -258,7 +258,7 @@ export async function loadAdminDashboard(
 			catalogCount: inKind.length,
 			unlockedCatalogCount: inKind.filter(item => item.unlocks > 0).length,
 			totalUnlocks: inKind.reduce((sum, item) => sum + item.unlocks, 0),
-			uniqueBuyers: buyersByKind.get(kind)?.size ?? 0,
+			uniqueBuyers: buyersByKind.get(kind) ?? 0,
 			coinsSpent: inKind.reduce((sum, item) => sum + item.coinsSpent, 0)
 		};
 	});
