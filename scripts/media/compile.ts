@@ -5,7 +5,7 @@ import type { AtmospherePhoto, HistoricalLogo, MediaAsset, MediaManifest, Player
 import type { AcquiredTables } from '../data/acquire.ts';
 import { canonicalJSON } from '../data/compile.ts';
 import { digest } from './cache.ts';
-import { prepareImage } from './images.ts';
+import { prepareImage, type ShippedAssets } from './images.ts';
 import {
 	buildCandidateIdentities,
 	compareText,
@@ -123,7 +123,8 @@ async function prepareUniqueImages(
 	assetDirectory: string,
 	offline: boolean,
 	onProgress: (completed: number, total: number) => void,
-	maxDimension = 384
+	maxDimension = 384,
+	shipped?: ShippedAssets
 ): Promise<Map<number, PreparedAsset>> {
 	const unique = [...new Map(metadata.map((item) => [item.pageId, item])).values()].sort((a, b) => a.pageId - b.pageId);
 	const prepared = new Map<number, PreparedAsset>();
@@ -133,7 +134,7 @@ async function prepareUniqueImages(
 	const workers = await Promise.allSettled(Array.from({ length: workerCount }, async () => {
 		while (cursor < unique.length) {
 			const item = unique[cursor++];
-			const asset = await prepareImage(item, cacheDir, assetDirectory, offline, maxDimension, undefined, item.pinSourceChecksum);
+			const asset = await prepareImage(item, cacheDir, assetDirectory, offline, maxDimension, undefined, item.pinSourceChecksum, shipped);
 			prepared.set(item.pageId, asset);
 			completed++;
 			onProgress(completed, unique.length);
@@ -213,6 +214,8 @@ export async function generateMedia(input: {
 	cacheDir: string;
 	outputDir: string;
 	offline: boolean;
+	/** The last shipped build's derivatives, reused when their sources are not in the cache. */
+	shipped?: ShippedAssets;
 	log(message: string): void;
 }): Promise<GeneratedMedia> {
 	const framing = input.photoFraming ?? { schemaVersion: 1, entries: [] };
@@ -367,7 +370,9 @@ export async function generateMedia(input: {
 			input.offline,
 			(completed, total) => {
 				if (completed === total || completed % 100 === 0) input.log(`Local thumbnails ${completed}/${total}`);
-			}
+			},
+			384,
+			input.shipped
 		);
 		const preparedAtmosphere = await prepareUniqueImages(
 			acceptedAtmosphere.map((photo) => photo.metadata),
@@ -377,7 +382,8 @@ export async function generateMedia(input: {
 			(completed, total) => {
 				if (completed === total) input.log(`Local atmosphere images ${completed}/${total}`);
 			},
-			1280
+			1280,
+			input.shipped
 		);
 
 		const generatedPlayers: Record<string, GeneratedPlayerMedia> = {};
@@ -402,7 +408,7 @@ export async function generateMedia(input: {
 		}
 		for (const review of reviews) {
 			if (review.status !== 'approved') continue;
-			generatedPlayers[review.playerId].photos.push(await prepareReviewedPhoto(review, input.cacheDir, stagingDirectory, input.offline));
+			generatedPlayers[review.playerId].photos.push(await prepareReviewedPhoto(review, input.cacheDir, stagingDirectory, input.offline, 384, input.shipped));
 		}
 		for (const player of Object.values(generatedPlayers)) player.photos.sort((a, b) => compareText(a.sourceId ?? a.url, b.sourceId ?? b.url));
 
@@ -428,7 +434,7 @@ export async function generateMedia(input: {
 		}
 		for (const review of [...(input.teamPhotoReviews ?? [])].sort((a, b) => compareText(a.franchiseId, b.franchiseId) || compareText(a.sourceId, b.sourceId))) {
 			const team = generatedTeams[review.franchiseId];
-			(team.photos ??= []).push(await prepareTeamPhoto(review, input.cacheDir, stagingDirectory, input.offline));
+			(team.photos ??= []).push(await prepareTeamPhoto(review, input.cacheDir, stagingDirectory, input.offline, input.shipped));
 		}
 
 		for (const photo of [...Object.values(generatedPlayers).flatMap(player => player.photos), ...Object.values(generatedTeams).flatMap(team => team.photos ?? [])]) applyPhotoFraming(photo, framing);

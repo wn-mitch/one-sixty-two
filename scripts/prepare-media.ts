@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join, normalize, sep } from 'node:path';
 import type { MediaManifest, MediaPointer } from '../src/lib/media/types.ts';
 import { validateMedia } from '../src/lib/media/client.ts';
@@ -7,6 +7,7 @@ import { acquireTables, CHECKSUMS, SOURCE_COMMIT } from './data/acquire.ts';
 import { canonicalJSON } from './data/compile.ts';
 import { atomicWrite, digest } from './media/cache.ts';
 import { generateMedia } from './media/compile.ts';
+import { IMAGE_PIPELINE_VERSION, shippedKey, type ShippedAssets } from './media/images.ts';
 import type { AtmosphereSourceRegistry, DataManifest, DataPointer, PhotoReview, PlayerSourceRegistry, ReviewedPlayerPhotos, TeamSourceRegistry, TeamPhotoReview } from './media/types.ts';
 
 const args = new Set(process.argv.slice(2));
@@ -25,12 +26,18 @@ async function readJson<T>(path: string, label: string): Promise<T> {
 		throw new Error(`Unable to read ${label} at ${path}`, { cause: error });
 	}
 }
+/**
+ * What produced the shipped media version. It sits beside `current.json` in `static/media`, not in `.cache`, so
+ * clearing the download cache does not force a rebuild of unchanged media, nor the download of unchanged images.
+ */
 interface PreparedCache {
 	compilerHash: string;
 	dataVersion: string;
 	version: string;
 	manifestChecksum: string;
+	imagePipeline: string;
 }
+const preparedPath = join(outputDir, 'prepared.json');
 
 async function compilerFingerprint(dataManifestPath: string): Promise<string> {
 	const hash = createHash('sha256')
@@ -53,7 +60,7 @@ async function compilerFingerprint(dataManifestPath: string): Promise<string> {
 
 async function canReusePrepared(compilerHash: string, dataVersion: string): Promise<boolean> {
 	try {
-		const prepared = await readJson<PreparedCache>(join(cacheDir, 'prepared.json'), 'prepared media cache');
+		const prepared = await readJson<PreparedCache>(preparedPath, 'prepared media record');
 		if (prepared.compilerHash !== compilerHash || prepared.dataVersion !== dataVersion) return false;
 		const pointer = await readJson<MediaPointer>(join(outputDir, 'current.json'), 'generated media pointer');
 		if (pointer.schemaVersion !== 3 || pointer.version !== prepared.version || pointer.manifestUrl !== `/media/${prepared.version}/manifest.json`) return false;
@@ -96,6 +103,31 @@ if (!offline && await canReusePrepared(compilerHash, dataManifest.dataVersion)) 
 	console.log(`[media] Reusing verified generated media for statistical data ${dataManifest.dataVersion}`);
 	process.exit(0);
 }
+/** The current shipped version's derivatives, when the same image pipeline made them. */
+async function shippedAssets(): Promise<ShippedAssets> {
+	const shipped: ShippedAssets = new Map();
+	try {
+		const prepared = await readJson<PreparedCache>(preparedPath, 'prepared media record');
+		if (prepared.imagePipeline !== IMAGE_PIPELINE_VERSION) return shipped;
+		const manifest = await readJson<MediaManifest>(join(outputDir, prepared.version, 'manifest.json'), 'shipped media manifest');
+		type Shipped = { url: string; width: number; height: number; sourceUrl: string; sourceChecksum?: string; crop?: import('../src/lib/media/types.ts').PhotoCrop; evidence?: { sourceChecksum: string } };
+		const add = (asset: Shipped | null | undefined, maxDimension: number) => {
+			if (!asset) return;
+			shipped.set(shippedKey(asset.sourceUrl, maxDimension, asset.crop, asset.evidence?.sourceChecksum ?? asset.sourceChecksum),
+				{ path: join(outputDir, asset.url.replace(/^\/media\//, '')), width: asset.width, height: asset.height });
+		};
+		for (const team of Object.values(manifest.teams)) {
+			for (const logo of [team.logo, ...team.historical]) add(logo as Shipped | null, 384);
+			for (const photo of team.photos ?? []) add(photo as Shipped, 1280);
+		}
+		for (const player of Object.values(manifest.players)) for (const photo of player.photos) add(photo as Shipped, 384);
+		for (const photo of Object.values(manifest.atmosphere)) add(photo as Shipped, 1280);
+	} catch {
+		// No shipped record yet: every image comes from the cache or its source.
+	}
+	return shipped;
+}
+
 const teamSources = await readJson<TeamSourceRegistry>(join(root, 'scripts', 'media', 'team-sources.json'), 'team media source registry');
 const playerSources = await readJson<PlayerSourceRegistry>(join(root, 'scripts', 'media', 'player-sources.json'), 'curated player photo source registry');
 const reviewedPlayerPhotos = await readJson<ReviewedPlayerPhotos>(join(root, 'scripts', 'media', 'reviewed-player-photos.json'), 'reviewed portrait inventory');
@@ -117,6 +149,7 @@ const generated = await generateMedia({
 	cacheDir,
 	outputDir,
 	offline,
+	shipped: await shippedAssets(),
 	log: (message) => console.log(`[media] ${message}`)
 });
 const pointer: MediaPointer = {
@@ -139,16 +172,14 @@ try {
 	await rm(temporaryPointer, { force: true }).catch(() => undefined);
 	throw error;
 }
-await mkdir(cacheDir, { recursive: true });
-const temporaryCache = join(cacheDir, `.prepared-${randomUUID()}.json`);
 const preparedCache: PreparedCache = {
 	compilerHash,
 	dataVersion: generated.manifest.dataVersion,
 	version: generated.manifest.version,
-	manifestChecksum: digest(canonicalJSON(generated.manifest))
+	manifestChecksum: digest(canonicalJSON(generated.manifest)),
+	imagePipeline: IMAGE_PIPELINE_VERSION
 };
-await writeFile(temporaryCache, `${canonicalJSON(preparedCache)}\n`);
-await rename(temporaryCache, join(cacheDir, 'prepared.json'));
+await atomicWrite(preparedPath, `${canonicalJSON(preparedCache)}\n`);
 console.log(
 	`[media] Prepared ${generated.manifest.diagnostics.playersWithPhotos}/${generated.manifest.diagnostics.playersSearched} player portraits, ` +
 	`${generated.manifest.diagnostics.logos} current logos, ${generated.manifest.diagnostics.historicalLogos} historical logos, ` +

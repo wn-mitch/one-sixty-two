@@ -122,17 +122,28 @@ interface ByteMetadata {
 	length: number;
 }
 
+/** The cached download of `url`, or null when it is missing or does not verify. */
+export async function cachedBytes(cacheDir: string, url: string): Promise<Buffer | null> {
+	const key = digest(url);
+	try {
+		const [bytes, metadataBytes] = await Promise.all([
+			readFile(join(cacheDir, 'downloads', `${key}.bin`)),
+			readFile(join(cacheDir, 'downloads', `${key}.json`))
+		]);
+		const metadata = JSON.parse(metadataBytes.toString('utf8')) as ByteMetadata;
+		if (metadata.url === url && metadata.length === bytes.length && metadata.checksum === digest(bytes)) return bytes;
+	} catch {
+		// A malformed or stale pair counts as missing.
+	}
+	return null;
+}
+
 export async function fetchCachedBytes(cacheDir: string, url: string, offline: boolean): Promise<Buffer> {
 	const key = digest(url);
 	const bytesPath = join(cacheDir, 'downloads', `${key}.bin`);
 	const metadataPath = join(cacheDir, 'downloads', `${key}.json`);
-	try {
-		const [bytes, metadataBytes] = await Promise.all([readFile(bytesPath), readFile(metadataPath)]);
-		const metadata = JSON.parse(metadataBytes.toString('utf8')) as ByteMetadata;
-		if (metadata.url === url && metadata.length === bytes.length && metadata.checksum === digest(bytes)) return bytes;
-	} catch {
-		// A malformed or stale pair is replaced online and rejected offline below.
-	}
+	const cached = await cachedBytes(cacheDir, url);
+	if (cached) return cached;
 	if (offline) throw new Error(`Offline media acquisition requires cached image bytes ${key}`);
 	const bytes = await requestWithRetry(url, undefined, async response =>
 		Buffer.from(await response.arrayBuffer())

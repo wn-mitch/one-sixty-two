@@ -2,7 +2,7 @@ import { canonicalJSON } from '../data/compile.ts';
 import { isCaptureDate, isPhotoCrop } from '../../src/lib/media/photo-policy.ts';
 import type { PlayerPhoto, TeamPhoto } from '../../src/lib/media/types.ts';
 import { digest } from './cache.ts';
-import { prepareImage } from './images.ts';
+import { prepareImage, type ShippedAssets } from './images.ts';
 import { emptyExclusions, validateReusableAsset } from './logic.ts';
 import type { ApprovedPhotoReview, PhotoReview, TeamPhotoReview } from './types.ts';
 
@@ -39,8 +39,8 @@ export function validateReviews(reviews: PhotoReview[], playerIds: Set<string>, 
 }
 
 /** Only reviewed, byte-pinned assets enter the public manifest. The snapshot preserves offline provenance. */
-export async function prepareReviewedPhoto(review: ApprovedPhotoReview | TeamPhotoReview, cacheDir: string, stagingDirectory: string, offline: boolean, maxDimension = 384): Promise<PlayerPhoto> {
-	const asset = await prepareImage(review.metadata, cacheDir, stagingDirectory, offline, maxDimension, review.crop, review.evidence.sourceChecksum);
+export async function prepareReviewedPhoto(review: ApprovedPhotoReview | TeamPhotoReview, cacheDir: string, stagingDirectory: string, offline: boolean, maxDimension = 384, shipped?: ShippedAssets): Promise<PlayerPhoto> {
+	const asset = await prepareImage(review.metadata, cacheDir, stagingDirectory, offline, maxDimension, review.crop, review.evidence.sourceChecksum, shipped);
 	const rights = validateReusableAsset(review.metadata, emptyExclusions());
 	if (!rights) throw new Error(`Unsupported reviewed image rights: ${review.sourceId}`);
 	return {
@@ -63,7 +63,7 @@ export function validateTeamPhotoReviews(reviews: TeamPhotoReview[], franchises:
 	validateReviews(reviews.map(review => ({ ...review, playerId: review.franchiseId })), franchises, franchises);
 }
 
-export async function prepareTeamPhoto(review: TeamPhotoReview, cacheDir: string, stagingDirectory: string, offline: boolean): Promise<TeamPhoto> {
-	return { ...await prepareReviewedPhoto(review, cacheDir, stagingDirectory, offline, 1280),
+export async function prepareTeamPhoto(review: TeamPhotoReview, cacheDir: string, stagingDirectory: string, offline: boolean, shipped?: ShippedAssets): Promise<TeamPhoto> {
+	return { ...await prepareReviewedPhoto(review, cacheDir, stagingDirectory, offline, 1280, shipped),
 		subject: 'team', caption: review.caption, franchiseId: review.franchiseId, review: 'approved' };
 }

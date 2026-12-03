@@ -4,13 +4,24 @@ import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promis
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { canonicalJSON } from '../data/compile.ts';
-import { digest, fetchCachedBytes } from './cache.ts';
+import { cachedBytes, digest, fetchCachedBytes } from './cache.ts';
 import type { CommonsMetadata, PreparedAsset } from './types.ts';
 import type { PhotoCrop } from '../../src/lib/media/types.ts';
 import { isPhotoCrop } from '../../src/lib/media/photo-policy.ts';
 
 const execFileAsync = promisify(execFile);
-const IMAGE_PIPELINE_VERSION = 'commons-thumb-webp-v2';
+export const IMAGE_PIPELINE_VERSION = 'commons-thumb-webp-v2';
+
+/**
+ * The derivatives of the last shipped media build, by `shippedKey`, so a cleared `.cache/media` reuses them
+ * instead of downloading every source again. Only a build on the same `IMAGE_PIPELINE_VERSION` may supply them.
+ */
+export type ShippedAssets = Map<string, { path: string; width: number; height: number }>;
+
+/** One derivative: its source page, size limit and crop, and the source bytes it was pinned to, if any. */
+export function shippedKey(sourceUrl: string, maxDimension: number, crop: PhotoCrop | undefined, sourceChecksum: string | undefined): string {
+	return canonicalJSON([sourceUrl, maxDimension, crop ?? null, sourceChecksum ?? null]);
+}
 
 interface OptimizedMetadata {
 	checksum: string;
@@ -51,11 +62,16 @@ export async function prepareImage(
 	offline: boolean,
 	maxDimension = 384,
 	crop?: PhotoCrop,
-	expectedChecksum?: string
+	expectedChecksum?: string,
+	shipped?: ShippedAssets
 ): Promise<PreparedAsset> {
 	if (!Number.isInteger(maxDimension) || maxDimension < 1 || maxDimension > 4096) {
 		throw new Error(`Invalid image maximum dimension: ${maxDimension}`);
 	}
+	const reused = shipped && !await cachedBytes(cacheDir, metadata.downloadUrl)
+		? await reuseShipped(shipped.get(shippedKey(metadata.sourceUrl, maxDimension, crop, expectedChecksum)), metadata, assetDirectory, expectedChecksum)
+		: null;
+	if (reused) return reused;
 	const sourceBytes = await fetchCachedBytes(cacheDir, metadata.downloadUrl, offline);
 	const sourceChecksum = digest(sourceBytes);
 	if (expectedChecksum && sourceChecksum !== expectedChecksum) throw new Error(`Reviewed image bytes changed for ${metadata.sourceId ?? metadata.pageId}`);
@@ -120,11 +136,31 @@ export async function prepareImage(
 	const filename = `${digest(optimized.bytes)}.webp`;
 	await mkdir(assetDirectory, { recursive: true });
 	await copyFile(optimizedPath, join(assetDirectory, filename));
+	return preparedAsset(metadata, filename, optimized, sourceChecksum);
+}
+
+/** A shipped derivative whose content still matches its content-addressed name; null when there is none to reuse. */
+async function reuseShipped(
+	asset: { path: string; width: number; height: number } | undefined,
+	metadata: CommonsMetadata,
+	assetDirectory: string,
+	sourceChecksum: string | undefined
+): Promise<PreparedAsset | null> {
+	if (!asset) return null;
+	const bytes = await readFile(asset.path).catch(() => null);
+	const filename = `${bytes ? digest(bytes) : ''}.webp`;
+	if (!bytes || !asset.path.endsWith(`/${filename}`)) return null;
+	await mkdir(assetDirectory, { recursive: true });
+	await writeFile(join(assetDirectory, filename), bytes);
+	return preparedAsset(metadata, filename, asset, sourceChecksum ?? '');
+}
+
+function preparedAsset(metadata: CommonsMetadata, filename: string, size: { width: number; height: number }, sourceChecksum: string): PreparedAsset {
 	return {
 		filename,
 		url: filename,
-		width: optimized.width,
-		height: optimized.height,
+		width: size.width,
+		height: size.height,
 		sourceUrl: metadata.sourceUrl,
 		license: metadata.license ?? '',
 		licenseUrl: metadata.licenseUrl ?? '',
