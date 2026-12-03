@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDailyDraft } from '../game/draft.ts';
 import type { Draft, Replay } from '../game/types.ts';
-import { BOARD_SIZE, dailyBoard, reportName, verifyBoard } from './daily-board.ts';
+import { approveName, BOARD_SIZE, dailyBoard, reportName, verifyBoard } from './daily-board.ts';
 import { submitDaily, type DailyBindings, type DailyRecord } from './daily-standings.ts';
 import { complete, DATE, manifest, NOON, record, setup, stored, token } from './daily-test-fixtures.ts';
 
@@ -118,6 +118,19 @@ describe('daily board', () => {
 		expect(state()).toBe('held');
 		expect(sqlite.prepare('SELECT COUNT(*) AS n FROM name_reports').get()).toEqual({ n: 3 });
 		await expect(reportName(bindings, DATE, { entry: 'nothex', token: token(2) }, NOON)).rejects.toMatchObject({ status: 400 });
+
+		// Approval shows the name and clears its reports, so one new report cannot re-hold it.
+		await approveName(bindings, DATE, entry);
+		expect(state()).toBe('shown');
+		expect(sqlite.prepare('SELECT COUNT(*) AS n FROM name_reports').get()).toEqual({ n: 0 });
+		await report(2);
+		expect(state()).toBe('shown');
+
+		// Approval leaves an admin-hidden name hidden.
+		sqlite.prepare("UPDATE daily_submissions SET name_state = 'hidden' WHERE entry = ?").run(entry);
+		await approveName(bindings, DATE, entry);
+		expect(state()).toBe('hidden');
+		await expect(approveName(bindings, DATE, 'nothex')).rejects.toMatchObject({ status: 400 });
 	});
 
 	it('takes a refused name as Anonymous and lets the device try another that day, but keeps an accepted one', async () => {

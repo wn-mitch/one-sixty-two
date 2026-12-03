@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import type { CosmeticKind, DailyActivityPoint } from '#lib/server/admin-bi.ts';
 	import type { ActionData, PageData } from './$types';
@@ -442,6 +443,9 @@
 				</span>
 			</div>
 
+			{#if form?.error}
+				<p class="error" role="alert">{form.error}</p>
+			{/if}
 			<div class="mod-grid">
 				<div>
 					<h3>Held board names ({dashboard.moderation.heldNames.length})</h3>
@@ -455,14 +459,22 @@
 										<th>Date</th>
 										<th>Entry</th>
 										<th>Name</th>
+										<th>Action</th>
 									</tr>
 								</thead>
 								<tbody>
 									{#each dashboard.moderation.heldNames as row (`${row.date}-${row.entry}`)}
 										<tr>
 											<td class="label-col mono">{row.date}</td>
-											<td class="mono">{row.entry}</td>
+											<td class="mono" title={row.entry}>{row.entry.slice(0, 8)}</td>
 											<td>{row.name ?? 'Anonymous'}</td>
+											<td>
+												<form method="POST" action="?/approveName" use:enhance>
+													<input type="hidden" name="date" value={row.date} />
+													<input type="hidden" name="entry" value={row.entry} />
+													<button type="submit" class="secondary approve" title="Name is fine: clear its reports and show it">Approve</button>
+												</form>
+											</td>
 										</tr>
 									{/each}
 								</tbody>
@@ -485,16 +497,24 @@
 										<th>Name</th>
 										<th>State</th>
 										<th>Reports</th>
+										<th>Action</th>
 									</tr>
 								</thead>
 								<tbody>
 									{#each dashboard.moderation.reports as row (`${row.date}-${row.entry}`)}
 										<tr>
 											<td class="label-col mono">{row.date}</td>
-											<td class="mono">{row.entry}</td>
+											<td class="mono" title={row.entry}>{row.entry.slice(0, 8)}</td>
 											<td>{row.name ?? 'Unknown'}</td>
 											<td class="muted">{row.nameState ?? 'n/a'}</td>
 											<td>{row.reportCount}</td>
+											<td>
+												<form method="POST" action="?/approveName" use:enhance>
+													<input type="hidden" name="date" value={row.date} />
+													<input type="hidden" name="entry" value={row.entry} />
+													<button type="submit" class="secondary approve" title="Name is fine: clear its reports and show it">Approve</button>
+												</form>
+											</td>
 										</tr>
 									{/each}
 								</tbody>
@@ -850,8 +870,17 @@
 
 	.mod-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
 		gap: var(--space-5);
+	}
+
+	.mod-grid .label-col { white-space: nowrap; }
+
+	.approve {
+		min-height: 2rem;
+		padding: var(--space-1) var(--space-3);
+		font-size: var(--text-xs);
+		white-space: nowrap;
 	}
 
 	.mod-grid h3 {

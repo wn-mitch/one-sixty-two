@@ -125,3 +125,13 @@ export async function reportName(bindings: DailyBindings, date: string, body: un
 				AND reporter NOT IN (SELECT device FROM devices WHERE banned_at IS NOT NULL)) >= ${REPORTS_TO_HOLD}`).bind(date, input.entry)
 	]);
 }
+
+/** Clears a board name from moderation: deletes its reports and shows it again if reports held it. A hidden name stays hidden. */
+export async function approveName(bindings: Pick<DailyBindings, 'DAILY'>, date: string, entry: string): Promise<void> {
+	if (!isDailyDate(date) || !/^[0-9a-f]{16}$/.test(entry)) throw new DailyRequestError(400, 'The entry is invalid.');
+	const db = await database(bindings as DailyBindings);
+	await db.batch([
+		db.prepare('DELETE FROM name_reports WHERE date = ? AND entry = ?').bind(date, entry),
+		db.prepare("UPDATE daily_submissions SET name_state = 'shown' WHERE date = ? AND entry = ? AND name_state = 'held'").bind(date, entry)
+	]);
+}
