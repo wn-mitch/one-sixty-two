@@ -158,7 +158,7 @@ describe('cosmetic token ledger', () => {
  it('buys a share style at its price and applies it, or neither when the balance falls short', async () => {
   const { db } = await memoryDb();
   for (let index = 0; index < 14; index++) await db.run(completionReward(`classic:${index}`, String(index)));
-  const style = { theme: 'theme:ATL', nameplate: 'gold' as const, era: null, tier: null };
+  const style = { theme: 'theme:ATL', nameplate: 'gold' as const, era: null, tier: null, brag: null };
   // 10 + 5 = 15 tokens; 14 refuses the whole style.
   await expect(setShareStyle(db, style)).rejects.toThrow('Not enough tokens');
   expect(await readShop(db)).toMatchObject({ balance: 14, owned: [], shareStyle: { theme: null, nameplate: null } });
@@ -168,15 +168,19 @@ describe('cosmetic token ledger', () => {
   // Owned pieces switch finish or come off for free.
   await setShareStyle(db, { ...style, nameplate: 'holo' });
   expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: 'theme:ATL', nameplate: 'holo' } });
-  await setShareStyle(db, { theme: null, nameplate: null, era: null, tier: null });
+  await setShareStyle(db, { theme: null, nameplate: null, era: null, tier: null, brag: null });
   expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: null, nameplate: null } });
   await expect(setShareStyle(db, { ...style, theme: 'plate:brushed' })).rejects.toThrow('Unknown team theme');
+  // An earned honour prints for free; anything else is refused.
+  await setShareStyle(db, { ...style, brag: 'ball-knower:2026-11:3' });
+  expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { brag: 'ball-knower:2026-11:3' } });
+  await expect(setShareStyle(db, { ...style, brag: 'ball-knower:2026-13:1' })).rejects.toThrow('Unknown honour');
  });
 
  it('climbs the era ladder: a tier buys every rung below it, and a look needs a tier', async () => {
   const { db } = await memoryDb();
   for (let index = 0; index < 64; index++) await db.run(completionReward(`classic:${index}`, String(index)));
-  const gold = { theme: null, nameplate: null, era: 'share-era:1970s', tier: 'share-tier:emboss' };
+  const gold = { theme: null, nameplate: null, era: 'share-era:1970s', tier: 'share-tier:emboss', brag: null };
   // 15 for the look + 10 Silver + 40 Gold = 65; 64 refuses all of it.
   await expect(setShareStyle(db, gold)).rejects.toThrow('Not enough tokens');
   expect(await readShop(db)).toMatchObject({ balance: 64, owned: [] });

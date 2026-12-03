@@ -1,6 +1,8 @@
 <script lang="ts">
 	import TokenAmount from './TokenAmount.svelte';
 	import { COSMETICS, costOf, finishName, SHARE_STYLE_COSTS, SHARE_TIER_COSTS } from '../cosmetics/catalogue.ts';
+	import { dailyDate } from '../game/daily.ts';
+	import { honourBrag, honourKey, type MonthlyHonour } from '../game/monthly.ts';
 	import { readShop, setShareStyle, shareStyleUnlocks, type ShopSnapshot } from '../cosmetics/ledger.ts';
 	import { shopState } from '../cosmetics/store.svelte.ts';
 	import type { MediaManifest } from '../media/types.ts';
@@ -14,18 +16,22 @@
 	 * The Shop's share image category: era looks, their finish, a team theme and the nameplate as tiles beside a
 	 * live preview of the image they make, with an itemised total. The finish frames the standard image or dresses
 	 * an era look: Standard print is free, and Silver, Gold and Gem are upgrades, each needing the one below. One button buys what the choice still needs and applies it.
+	 * An honour earned on the monthly board is free to print.
 	 */
-	let { snapshot, model, media }: {
+	let { snapshot, model, media, honours = null }: {
 		snapshot: ShopSnapshot | null;
 		/** A sample season to draw the preview from; null while it loads or when it could not be built. */
 		model: Omit<ShareRenderModel, 'style'> | null;
 		media: MediaManifest | null;
+		/** Finished months this device placed on the Ball Knower board; null while they load or when they could not. */
+		honours?: MonthlyHonour[] | null;
 	} = $props();
 	const uid = $props.id();
 	let theme = $state('');
 	let nameplate = $state<NameplateFinish | ''>('');
 	let era = $state('');
 	let tier = $state('');
+	let brag = $state('');
 	let busy = $state(false);
 	let synced = $state<string | null>(null);
 	let previewWidth = $state(0);
@@ -40,14 +46,19 @@
 		nameplate = saved.nameplate ?? '';
 		era = saved.era ?? '';
 		tier = saved.tier ?? '';
+		brag = saved.brag ?? '';
 	});
 
 	const choice = $derived<ShareStyleChoice>({
 		theme: theme || null,
 		nameplate: nameplate || null,
 		era: era || null,
-		tier: tier === `${TIER_PREFIX}base` && !era ? null : (tier || (era ? `${TIER_PREFIX}base` : null))
+		tier: tier === `${TIER_PREFIX}base` && !era ? null : (tier || (era ? `${TIER_PREFIX}base` : null)),
+		brag: brag || null
 	});
+	/** Every earned honour, newest first, keeping the saved one when the board cannot be reached. */
+	const honourKeys = $derived([...new Set([...(honours ?? []).map(honourKey), snapshot?.shareStyle.brag].filter((key): key is string => !!honourBrag(key)))]
+		.sort((a, b) => b.localeCompare(a)));
 	const owned = $derived(new Set(snapshot?.owned ?? []));
 	const needed = $derived(shareStyleUnlocks(choice).filter(id => !owned.has(id) && costOf(id) > 0));
 	const cost = $derived(needed.reduce((sum, id) => sum + costOf(id), 0));
@@ -113,6 +124,22 @@
 					<button type="button" class="tile club" aria-pressed={theme === item} aria-label={`${name}, ${owned.has(item) ? 'owned' : `${SHARE_STYLE_COSTS.theme} tokens`}`} onclick={() => theme = item}>
 						<i class="swatch" style:background={`linear-gradient(135deg, ${ground} 0 55%, ${accent} 55%)`} aria-hidden="true"></i><b>{name}</b>{#if owned.has(item)}<span class="state">Owned</span>{/if}
 					</button>
+				{/each}
+			</div>
+		</fieldset>
+
+		<fieldset disabled={!snapshot}>
+			<legend>Honour</legend>
+			<p class="hint">
+				{#if honourKeys.length}Your places on the monthly Ball Knower board. Earned, so they're free to print.
+				{:else if honours === null}Checking the <a href={`/daily/${dailyDate()}?board=month`}>Ball Knower board</a> for your honours…
+				{:else}Finish a month in the top 25 of the <a href={`/daily/${dailyDate()}?board=month`}>Ball Knower board</a> to earn a plaque for your share images.{/if}
+			</p>
+			<div class="tiles">
+				<button type="button" class="tile" aria-pressed={brag === ''} onclick={() => brag = ''}><b>None</b></button>
+				{#each honourKeys as key (key)}
+					{@const plaque = honourBrag(key)!}
+					<button type="button" class="tile" aria-pressed={brag === key} onclick={() => brag = key}><b>{plaque.label}</b><span class="state">{plaque.detail}</span></button>
 				{/each}
 			</div>
 		</fieldset>

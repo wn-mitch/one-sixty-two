@@ -1,13 +1,19 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import MonthlyBoard from '#lib/components/MonthlyBoard.svelte';
 	import WinChart from '#lib/components/WinChart.svelte';
 	import { dailyDate, dailyLabel } from '#lib/game/daily.ts';
-	import { dailyEntry, loadDailyBoard, reportDailyName, type DailyBoardView } from '#lib/game/standings.ts';
+	import { loadMonthly, monthLabel, monthOf, type MonthlyView } from '#lib/game/monthly.ts';
+	import { dailyEntry, deviceToken, loadDailyBoard, reportDailyName, type DailyBoardView } from '#lib/game/standings.ts';
 	import { deviceDb } from '#lib/storage/db.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const label = $derived(dailyLabel(data.date));
-	const title = $derived(`Daily ${label} board | 162-0`);
+	/** `?board=month` shows the date's month on the Ball Knower board. */
+	const monthly = $derived(page.url.searchParams.get('board') === 'month');
+	const month = $derived(monthOf(data.date));
+	const title = $derived(monthly ? `${monthLabel(month)} Ball Knower board | 162-0` : `Daily ${label} board | 162-0`);
 	const description = $derived(`The best verified runs of the ${label} daily on 162-0, and how every run that day finished.`);
 	const canonical = $derived(`https://162-0.dev/daily/${data.date}`);
 
@@ -18,6 +24,9 @@
 	let reported = $state(new Set<string>());
 	let reportError = $state('');
 	let request = 0;
+	let monthView = $state<MonthlyView | null>(null);
+	let monthError = $state('');
+	let monthRequest = 0;
 	/** `/daily` reopens today's finished run, so only today's board links back to its results. */
 	const backToResults = $derived(mine !== null && data.date === dailyDate());
 	const count = (value: number) => value.toLocaleString('en-US');
@@ -51,10 +60,34 @@
 		}
 	}
 
+	async function loadMonth(value: string): Promise<void> {
+		const current = ++monthRequest;
+		monthError = '';
+		try {
+			// A device with no daily that month gets the board alone.
+			const token = await deviceDb().then(({ db }) => deviceToken(db)).catch(() => null);
+			const view = await loadMonthly(value, location.origin, token);
+			if (current === monthRequest) monthView = view;
+		} catch (caught) {
+			if (current !== monthRequest) return;
+			monthView = null;
+			monthError = caught instanceof Error ? caught.message : 'The board could not be loaded.';
+		}
+	}
+
 	$effect(() => {
 		const date = data.date;
+		if (monthly) return;
 		void load(date);
 		return () => { request++; };
+	});
+
+	$effect(() => {
+		const value = month;
+		if (!monthly) return;
+		if (monthView?.month !== value) monthView = null;
+		void loadMonth(value);
+		return () => { monthRequest++; };
 	});
 </script>
 
@@ -71,13 +104,29 @@
 <main class="board-page">
 	<header>
 		{#if backToResults}<a class="back" href="/daily"><span aria-hidden="true">‹</span> Back to results</a>{/if}
-		<h1>Daily <span>{label}</span> leaderboard</h1>
-		{#if view}
+		{#if monthly}<h1><span>{monthLabel(month)}</span> Ball Knower</h1>
+		{:else}<h1>Daily <span>{label}</span> leaderboard</h1>{/if}
+		<nav class="tabs" aria-label="Board">
+			<a href={`/daily/${data.date}`} aria-current={monthly ? undefined : 'page'}>{label}</a>
+			<a href={`/daily/${data.date}?board=month`} aria-current={monthly ? 'page' : undefined}>{monthLabel(month, true)} · Ball Knower</a>
+		</nav>
+		{#if monthly}
+			{#if monthView}<p class="lede">{monthView.total === 0 ? 'No one ranked yet.' : `${count(monthView.total)} ranked${monthView.final ? '' : ' so far'}.`} The month's best daily players.</p>{/if}
+		{:else if view}
 			<p class="lede">{view.total === 0 ? 'No runs yet.' : `${count(view.total)} daily ${view.total === 1 ? 'run' : 'runs'}${view.final ? '' : ' so far'}.`} Entries appear once verified automatically.</p>
 		{/if}
 	</header>
 
-	{#if error}
+	{#if monthly}
+		{#if monthError}
+			<p class="error" role="alert">{monthError}</p>
+			<button class="secondary" type="button" onclick={() => void loadMonth(month)}>Retry</button>
+		{:else if !monthView}
+			<p class="muted" role="status">Loading the board…</p>
+		{:else}
+			<MonthlyBoard view={monthView} today={dailyDate()} />
+		{/if}
+	{:else if error}
 		<p class="error" role="alert">{error}</p>
 		<button class="secondary" type="button" onclick={() => void load(data.date)}>Retry</button>
 	{:else if !view}
@@ -120,6 +169,9 @@
 	h1 { margin: 0; font-size: clamp(var(--text-2xl), 7vw, var(--text-3xl)); }
 	h1 span { color: var(--accent); }
 	.lede { margin: var(--space-2) 0 0; color: var(--muted); }
+	.tabs { display: flex; gap: var(--space-1); margin-top: var(--space-3); border-bottom: 1px solid var(--border); }
+	.tabs a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 var(--space-3); color: var(--muted); font-weight: 650; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+	.tabs a[aria-current='page'] { color: var(--text); border-bottom-color: var(--accent); }
 	.board { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--border); }
 	li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; grid-template-areas: 'place who record' 'place actions actions'; gap: var(--space-1) var(--space-3); align-items: center; padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--border); }
 	li.mine { background: color-mix(in oklch, var(--accent) 10%, transparent); }

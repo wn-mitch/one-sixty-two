@@ -1,5 +1,6 @@
 import { contrast, DARK, INK, mix, PAPER, toward } from '../cards/tokens.ts';
 import type { MediaManifest } from '../media/types.ts';
+import { honourBrag } from '../game/monthly.ts';
 
 /**
  * The clubs a share theme can wear, each with the two colours its uniforms pair: a ground the image is printed
@@ -51,11 +52,11 @@ export function tierLadder(tier: ShareTier): string[] {
 }
 
 /**
- * What the device chose, as stored: the theme, era and tier unlock ids, and the nameplate finish (null hides the
- * tag). An era look always has a tier; a tier without an era frames the standard layout.
+ * What the device chose, as stored: the theme, era and tier unlock ids, the nameplate finish (null hides the
+ * tag), and the earned honour to print (`honourKey`). An era look always has a tier; a tier without an era frames the standard layout.
  */
-export type ShareStyleChoice = { theme: string | null; nameplate: NameplateFinish | null; era: string | null; tier: string | null };
-export const NO_SHARE_STYLE: ShareStyleChoice = { theme: null, nameplate: null, era: null, tier: null };
+export type ShareStyleChoice = { theme: string | null; nameplate: NameplateFinish | null; era: string | null; tier: string | null; brag: string | null };
+export const NO_SHARE_STYLE: ShareStyleChoice = { theme: null, nameplate: null, era: null, tier: null, brag: null };
 
 /** The style one share image is drawn in, resolved against media; part of the render model. */
 export interface ShareStyle {
@@ -65,7 +66,7 @@ export interface ShareStyle {
 	/** An era look prints the whole season as one oversized card of that decade, in a card finish tier. */
 	era?: ShareEra;
 	tier?: ShareTier;
-	/** Earned honours, such as a monthly board finish; an era look prints up to two. */
+	/** Earned honours, such as a monthly board finish; the image prints up to two. */
 	brags?: readonly { label: string; detail?: string }[];
 }
 
@@ -86,7 +87,8 @@ export function resolveShareStyle(choice: ShareStyleChoice | null | undefined, t
 	const tier = SHARE_TIERS.find(entry => `${TIER_PREFIX}${entry.id}` === choice.tier)?.id;
 	// A metal finish frames the standard image too; Standard leaves it unframed.
 	const look = era ? { era, tier: tier ?? 'base' as const } : tier && tier !== 'base' ? { tier } : {};
-	return theme || nameplate || era || tier ? { theme, nameplate, ...look } : null;
+	const brag = honourBrag(choice.brag);
+	return theme || nameplate || era || tier || brag ? { theme, nameplate, ...look, ...(brag ? { brags: [brag] } : {}) } : null;
 }
 
 /**

@@ -8,7 +8,9 @@ This document specifies the daily run's shared standings and the scouting grade.
 - A short named board shows the day's best runs. Every run on it has been recomputed on the server.
 - Every season, Classic or daily, gets a scouting grade that separates taking the obvious card from finding value lower on the list.
 
-Non-goals: accounts, cross-day ladders, prizes, and protection against a determined cheater on the percentile. The percentile trusts the client; only the visible board is verified.
+Non-goals: accounts, prizes beyond cosmetic honours, and protection against a determined cheater on the percentile. The percentile trusts the client; the boards show verified runs only.
+
+The one cross-day ladder is the monthly Ball Knower board: each device's best 15 verified dailies of the calendar month, averaged as wins a day, ties broken on run differential, ranked once a device has 15 counted days. A finished month's top 25 earn a dated honour plaque for their share images. To keep it honest every run is checked while its day is live, not only the day's top N.
 
 ## Trust model
 
@@ -26,7 +28,7 @@ The named board shows **verified rows only**. Unverified rows that would rank in
 
 ### Verification
 
-Verification runs on demand, and the board holds N = 25 rows. After each standings `GET` for a live day, the Worker uses `waitUntil` to check up to two unverified rows whose claimed record would rank within the top N among non-rejected rows, best first. Each row is claimed first (`verifying_at`, retaken after two minutes if its check died), so concurrent requests never recompute the same run. Each check:
+Verification runs on demand, and the board holds N = 25 rows. After each standings `GET` for a live day, and each monthly board request while the month is live, the Worker uses `waitUntil` to check unverified rows of the live day, best claimed record first, so the top N fill first and every other run is checked while its day is live and can count toward the monthly board. Each row is claimed first (`verifying_at`, retaken after two minutes if its check died), so concurrent requests never recompute the same run. Each check:
 
 1. Load the replay from R2 (`loadReplay`).
 2. Load the manifest, `simulation.json` and the needed profile chunks from the `ASSETS` binding, as the browser does from `/data/{dataVersion}/`.
@@ -36,7 +38,7 @@ Verification runs on demand, and the board holds N = 25 rows. After each standin
 
 When data cannot be loaded, the claim is released and the next view retries. A mismatch is not an automatic ban. The engine is deterministic within one model and data version, so a mismatch means tampering or a bug, and an admin decides which.
 
-Chosen: **wasm in the Worker, on demand.** It runs the same TypeScript validation and the same engine build as every browser, reads data from the deployed assets, so it is always on the deployed data version, and adds no second deployment or credential. Workers cannot compile wasm at runtime, so the build bundles the engine as a compiled module (`scripts/worker-wasm-plugin.ts`). Measured cost is about 0.9 s of CPU per check (manifest parse 24 ms, replay validation 56 ms, season 740 ms), inside the Workers Paid request limit (`limits.cpu_ms` 30 s). Checks follow views, so a quiet day costs nothing; only the top N are ever recomputed. The SvelteKit Cloudflare adapter exports no scheduled handler, which ruled out a Cron Trigger.
+Chosen: **wasm in the Worker, on demand.** It runs the same TypeScript validation and the same engine build as every browser, reads data from the deployed assets, so it is always on the deployed data version, and adds no second deployment or credential. Workers cannot compile wasm at runtime, so the build bundles the engine as a compiled module (`scripts/worker-wasm-plugin.ts`). Measured cost is about 0.9 s of CPU per check (manifest parse 24 ms, replay validation 56 ms, season 740 ms), inside the Workers Paid request limit (`limits.cpu_ms` 30 s). Checks follow views, so a quiet day costs nothing; every submission is followed by its own standings view, so checks keep pace with submissions at about one CPU second per run. The SvelteKit Cloudflare adapter exports no scheduled handler, which ruled out a Cron Trigger.
 
 Rejected: **a native `engine-cli` job outside Cloudflare.** It has no CPU limit, and wasm and native results are identical (`libm`). But it needs a host with the 112 MB prepared dataset on the exact deployed `dataVersion`, D1 API credentials outside Cloudflare, a port of replay validation (`engine-cli/src/draft/` ports draft rules for calibration, not replay checking), and a second deployment that must track every data or model change.
 

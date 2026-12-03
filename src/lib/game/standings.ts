@@ -1,6 +1,7 @@
 import type { Db } from '../storage/sql.ts';
 import { decodeReplay, storeReplay } from './share.ts';
 import type { Manifest } from './types.ts';
+import type { MonthlyStanding } from './monthly.ts';
 
 /** Why the server's filter refused a board name. */
 export type NameRefusal = 'length' | 'characters' | 'link' | 'blocked';
@@ -25,6 +26,8 @@ export interface DailyStandingsView {
 	nameRefusal: NameRefusal | null;
 	/** The day's named board: verified runs only, best first. */
 	board: DailyBoardRow[];
+	/** This device's month on the Ball Knower board, once loaded. */
+	month?: MonthlyStanding | null;
 }
 
 /** One row of a day's named board. */

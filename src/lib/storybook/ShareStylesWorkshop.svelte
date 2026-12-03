@@ -35,9 +35,10 @@
 	const TIERS = $derived([{ id: 'base', name: `${selectedEra} · Standard` }, { id: 'foil', name: `${selectedEra} · Silver foil` }, { id: 'emboss', name: `${selectedEra} · Gold emboss` }, { id: 'gem', name: `${selectedEra} · Gem holo` }]);
 	const variants = $derived<{ id: string | null; name: string }[]>(era ? [...TIERS] : [{ id: null, name: 'Standard' }]);
 	function model(variant: string | null) {
-		const choice = { theme: selectedTheme ? `${THEME_PREFIX}${selectedTheme}` : null, nameplate: selectedFinish || null, era: null, tier: null };
+		const choice = { theme: selectedTheme ? `${THEME_PREFIX}${selectedTheme}` : null, nameplate: selectedFinish || null, era: null, tier: null, brag: null };
 		const resolved = resolveShareStyle(choice, 'thealpacalypse', media) ?? { theme: null, nameplate: null };
-		const style = era ? { ...resolved, era: selectedEra, tier: variant as ShareTier, brags: BRAGS.slice(0, selectedBrags) } : resolved;
+		const brags = BRAGS.slice(0, selectedBrags);
+		const style = era ? { ...resolved, era: selectedEra, tier: variant as ShareTier, brags } : { ...resolved, brags };
 		return createShareRenderModel({ ...season!, media, style });
 	}
 </script>
@@ -47,7 +48,7 @@
 		<label>Theme <select bind:value={selectedTheme}><option value="">Stock</option>{#each THEME_FRANCHISES as [id, name]}<option value={id}>{name}</option>{/each}</select></label>
 		<label>Nameplate <select bind:value={selectedFinish}><option value="">None</option>{#each NAMEPLATE_FINISHES as entry}<option value={entry.id}>{entry.name}</option>{/each}</select></label>
 		{#if era}<label>Era <select bind:value={selectedEra}>{#each SHARE_ERAS as id}<option value={id}>{id}</option>{/each}</select></label>{/if}
-		{#if era}<label>Brags <select bind:value={selectedBrags}><option value={0}>None</option><option value={1}>One</option><option value={2}>Two</option></select></label>{/if}
+		<label>Brags <select bind:value={selectedBrags}><option value={0}>None</option><option value={1}>One</option><option value={2}>Two</option></select></label>
 		{#if !era}<label>Layout <select bind:value={selectedFormat}><option value="fan">Cards</option><option value="field">Field</option></select></label>{/if}
 	</div>
 	{#if error}<p role="alert">{error}</p>

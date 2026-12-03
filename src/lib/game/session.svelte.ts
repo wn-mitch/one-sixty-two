@@ -6,7 +6,8 @@ import { newCards, newStickers, type NewCard, type NewSticker } from '../collect
 import { refreshStickers } from '../collection/store.svelte.ts';
 import { refreshShop, shopState } from '../cosmetics/store.svelte.ts';
 import { grantedReward, type SeasonReward } from '../cosmetics/ledger.ts';
-import { loadDailyStandings, saveBoardName, savedBoardName, type DailyStandingsView } from './standings.ts';
+import { deviceToken, loadDailyStandings, saveBoardName, savedBoardName, type DailyStandingsView } from './standings.ts';
+import { loadMonthly, monthOf } from './monthly.ts';
 import { submitStadiumRun, type StadiumStandingsView } from './stadium-standings.ts';
 import { clearCompletedDraft, DAILY_STORAGE_NOTICE, persistDraft, restoreDaily, restoreDraft, RESUME_NOTICE, type DailyRun, type Restore, type SavedPhase } from './persistence.ts';
 import { dailyDate, dailyLabel, dailyStadium } from './daily.ts';
@@ -401,8 +402,13 @@ export class Session {
   const manifest = this.manifest;
   if (!manifest || this.shared) return;
   try {
-   const view = await loadDailyStandings((await deviceDb()).db, manifest, date, location.origin);
+   const { db } = await deviceDb();
+   const view = await loadDailyStandings(db, manifest, date, location.origin);
    if (manifest === this.manifest) this.dailyStandings = view;
+   if (!view) return;
+   // The month follows the day: a failure leaves the day's standings without the monthly line.
+   const month = await loadMonthly(monthOf(date), location.origin, await deviceToken(db)).catch(() => null);
+   if (month && this.dailyStandings === view) this.dailyStandings = { ...view, month: month.me };
   } catch { /* offline or unavailable: shown once the next view succeeds */ }
  }
  /** Counts the own season at its home park and shows its place; offline or refused leaves none, and a later view retries. */
@@ -417,7 +423,7 @@ export class Session {
   const manifest = this.manifest;
   if (!manifest || this.shared) return;
   const view = await loadDailyStandings((await deviceDb()).db, manifest, date, location.origin, fetch, name);
-  if (manifest === this.manifest) this.dailyStandings = view;
+  if (manifest === this.manifest) this.dailyStandings = view && { ...view, month: this.dailyStandings?.month };
  }
  /** Saves a leaderboard nickname from the pre-daily prompt and starts today's daily. */
  async confirmDailyName(name: string): Promise<void> {

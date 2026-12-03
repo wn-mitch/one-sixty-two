@@ -63,7 +63,7 @@ describe('daily board', () => {
 		expect(await verifyBoard(bindings, DATE, 10, NOON)).toBe(0);
 	});
 
-	it('checks only runs that could reach the board, best claim first', async () => {
+	it('checks every run of a live day, best claim first', async () => {
 		const day = async () => {
 			const { sqlite, bindings } = setup();
 			const replay = await honest(bindings, 100);
@@ -74,9 +74,9 @@ describe('daily board', () => {
 		expect(await verifyBoard(few.bindings, DATE, 2, NOON)).toBe(2);
 		expect((few.unverified()).slice(0, 1)).toEqual([98]);
 		const all = await day();
-		expect(await verifyBoard(all.bindings, DATE, 100, NOON)).toBe(BOARD_SIZE);
-		// The lowest claim ranked 26th, below the board.
-		expect(all.unverified()).toEqual([75]);
+		// Below the board too: those runs count toward the monthly board.
+		expect(await verifyBoard(all.bindings, DATE, 100, NOON)).toBe(BOARD_SIZE + 1);
+		expect(all.unverified()).toEqual([]);
 	});
 
 	it('skips a run another request is checking, retakes an abandoned claim, and releases its claim when data fails', async () => {

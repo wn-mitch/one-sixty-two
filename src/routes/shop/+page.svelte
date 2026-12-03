@@ -8,6 +8,9 @@
 	import { supportAvailable } from '#lib/cosmetics/support.ts';
 	import type { CardViewModel } from '#lib/cards/view-model.ts';
 	import { loadManifest } from '#lib/game/data.ts';
+	import { dailyDate } from '#lib/game/daily.ts';
+	import { loadMonthly, monthOf, type MonthlyHonour } from '#lib/game/monthly.ts';
+	import { deviceToken } from '#lib/game/standings.ts';
 	import type { Manifest } from '#lib/game/types.ts';
 	import { loadMedia } from '#lib/media/client.ts';
 	import type { MediaManifest } from '#lib/media/types.ts';
@@ -34,6 +37,7 @@
 	let revision = $state(0);
 	let live = true;
 	let support = $state(false);
+	let honours = $state.raw<MonthlyHonour[] | null>(null);
 
 	async function load(): Promise<void> {
 		loading = true;
@@ -99,6 +103,9 @@
 	onMount(() => {
 		support = supportAvailable();
 		void load();
+		// Honours come from the monthly board; offline, the share images keep the saved one.
+		void deviceDb().then(({ db }) => deviceToken(db)).then(token => loadMonthly(monthOf(dailyDate()), location.origin, token))
+			.then(view => { if (live) honours = view.honours; }, () => { if (live) honours = []; });
 		return () => { live = false; };
 	});
 </script>
@@ -128,7 +135,7 @@
 	{#if shopState.notice}<div class="storage-notice"><p class="notice" role="status">{shopState.notice}</p><button type="button" onclick={() => void refreshShop()}>Retry storage</button></div>{/if}
 	{#if !initialLoading}
 		<FinishShop bind:tier snapshot={shopState.snapshot} {cards} {loading} {error} {busy} onRetry={retry} onUnlock={unlock}>
-			{#snippet share()}<ShareStyleShop snapshot={shopState.snapshot} model={shareModel} media={data?.media ?? null} />{/snippet}
+			{#snippet share()}<ShareStyleShop snapshot={shopState.snapshot} model={shareModel} media={data?.media ?? null} {honours} />{/snippet}
 		</FinishShop>
 	{/if}
 	{#if mediaNotice}<p class="muted" role="status">{mediaNotice}</p>{/if}

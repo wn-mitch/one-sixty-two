@@ -29,6 +29,16 @@ final class GameURLPolicyTests: XCTestCase {
         }
     }
 
+    func testUniversalLinksOpenTheirGamePathOnly() throws {
+        let opened = { (value: String) in GameURLPolicy.linkPath(try XCTUnwrap(URL(string: value))) }
+        XCTAssertEqual(try opened("https://162-0.dev/c/AbC123"), "/c/AbC123")
+        XCTAssertEqual(try opened("https://162-0.dev/daily?play=1#top"), "/daily?play=1#top")
+        XCTAssertEqual(try opened("https://162-0.dev"), "/")
+        for value in ["http://162-0.dev/c/x", "https://example.com/c/x", "https://162-0.dev.example.com/c/x", "https://user@162-0.dev/c/x"] {
+            XCTAssertNil(try opened(value), value)
+        }
+    }
+
     func testDownloadsCannotEscapeTheGameOrigin() throws {
         let policy = GameURLPolicy(appURL: GameURLPolicy.productionURL)
         for value in ["https://162-0.dev/export.png", "blob:https://162-0.dev/fixture"] {

@@ -3,6 +3,7 @@
 	import GradeBadge from '../components/GradeBadge.svelte';
 	import { gradeRange, seasonGrade } from '../game/grade.ts';
 	import { dailyLabel } from '../game/daily.ts';
+	import EraBrags from './EraBrags.svelte';
 	import EraPennant from './EraPennant.svelte';
 	import { eraParts } from './era.ts';
 	import { THEME_FRANCHISES } from './style.ts';
@@ -42,6 +43,7 @@
 	const Era = $derived(style?.era ? ERAS[style.era] : null);
 	const theme = $derived(style?.theme ?? null);
 	const nameplate = $derived(style?.nameplate ?? null);
+	const brags = $derived((style?.brags ?? []).slice(0, 2));
 	/** The standard image borrows the era looks' materials for its frame and its club pennant. */
 	const parts = $derived(style && (theme || style.tier) ? eraParts(model) : null);
 	const frame = $derived(style?.tier && style.tier !== 'base' && !(Era && format === 'fan') ? style.tier : null);
@@ -97,6 +99,7 @@
 	{#if club && parts}<div class="pennant-slot" style={`${parts.vars};--pennant-w:${nameplate ? 36 : 46}cqw`}><EraPennant {club} logo={theme?.logo ?? null} tier={parts.tier} /></div>{/if}
 	{#if nameplate}<ShareNameplate {nameplate} logo={theme?.logo ?? null} showTeam={!club} />{/if}
 	</div>{/if}
+	{#if brags.length}<div class="brag-row"><EraBrags {brags} tier={parts?.tier ?? 'base'} /></div>{/if}
 
 	<div class="body">
 		{#if format === 'fan'}<ShareFan {model} />{:else}<ShareField {model} />{/if}
@@ -168,6 +171,8 @@
 	.edge-emboss { border-width:2.2cqw; }
 	.edge-gem { border-width:2.8cqw; background:var(--ring) border-box; }
 
+	/* Earned honours, on the raised ground in the image's accent. */
+	.brag-row { flex:none; display:flex; justify-content:center; --brag-bg:var(--share-raised, oklch(24% .012 255)); --brag-fg:var(--ink); --brag-edge:var(--accent); }
 	/* Nameplate tag: the board name and the theme's club, stamped in metal between the facts and the cards. */
 	.fan-row :global(.nameplate) { flex:0 1 auto; min-width:0; font-size:4.4cqw; }
 

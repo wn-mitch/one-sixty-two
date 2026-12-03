@@ -24,7 +24,7 @@ export interface BoardRow {
 
 export interface DailyBoard { board: BoardRow[]; checkedAt: string | null }
 
-/** Ranks every counted run by the board's order; the top `BOARD_SIZE` by claimed record are the ones to verify. */
+/** Ranks every counted run by the board's order, the order runs are verified in. */
 const RANKED = `SELECT date, device, entry, replay_id, status, verifying_at, wins, losses, runs_for, runs_against, roster_key, name, name_state, submitted_at, verified_at,
 	RANK() OVER (ORDER BY wins DESC, runs_for - runs_against DESC) AS place
 	FROM daily_submissions WHERE ${COUNTED}`;
@@ -32,9 +32,9 @@ const RANKED = `SELECT date, device, entry, replay_id, status, verifying_at, win
 interface Candidate { device: string; replay_id: string; wins: number; losses: number; runs_for: number; runs_against: number }
 
 /**
- * Recomputes up to `limit` unverified runs whose claimed records would reach the board, best first.
- * Each row is claimed before its check, so concurrent requests never recompute the same run, and
- * only the visible board is ever recomputed. A mismatch rejects the run and flags its device.
+ * Recomputes up to `limit` unverified runs of a live day, best claim first, so the day's board fills first and
+ * every other run is checked while its day is live and counts toward the monthly board. Each row is claimed
+ * before its check, so concurrent requests never recompute the same run. A mismatch rejects the run and flags its device.
  */
 export async function verifyBoard(bindings: DailyBindings, date: string, limit: number, now = new Date()): Promise<number> {
 	const db = await database(bindings);
@@ -44,7 +44,7 @@ export async function verifyBoard(bindings: DailyBindings, date: string, limit: 
 	const stale = new Date(now.getTime() - CLAIM_MS).toISOString();
 	const { results } = await db.prepare(`WITH ranked AS (${RANKED})
 		SELECT device, replay_id, wins, losses, runs_for, runs_against FROM ranked
-		WHERE place <= ${BOARD_SIZE} AND status = 'unverified' AND (verifying_at IS NULL OR verifying_at < ?5)
+		WHERE status = 'unverified' AND (verifying_at IS NULL OR verifying_at < ?5)
 		ORDER BY place, submitted_at LIMIT ?6`).bind(...versions, stale, limit).all<Candidate>();
 	let checked = 0;
 	for (const row of results) {

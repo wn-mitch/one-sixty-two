@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { dailyDate } from '../game/daily.ts';
+	import { monthLabel, monthOf, standingLines } from '../game/monthly.ts';
 	import { BOARD_SIZE, type DailyStandingsView, type NameRefusal } from '../game/standings.ts';
 
 	/**
@@ -12,6 +14,8 @@
 	let error = $state('');
 	const place = $derived(standings.entry ? standings.board.findIndex(row => row.entry === standings.entry) + 1 : 0);
 	const waiting = $derived(!place && !standings.final && standings.standing.rank <= BOARD_SIZE);
+	const month = $derived(monthOf(standings.date));
+	const monthly = $derived(standings.month ? standingLines(standings.month, month, dailyDate()) : null);
 	const REFUSALS: Record<NameRefusal, string> = {
 		length: 'Names are 3 to 20 characters.',
 		characters: 'Use letters, numbers, spaces and . \' _ - only.',
@@ -37,6 +41,13 @@
 		{:else if waiting}<span>In today’s top {BOARD_SIZE} — verifying your run for the leaderboard.</span>{/if}
 		<a class="board-link" href={`/daily/${standings.date}`}>See the {standings.final ? '' : 'day’s '}leaderboard</a>
 	</p>
+	{#if monthly}
+		<div class="monthly">
+			<p><span class="kicker">{monthLabel(month, true)} Ball Knower</span> <strong>{monthly.status}</strong></p>
+			{#if monthly.gap}<p class="muted">{monthly.gap}</p>{/if}
+			<a class="board-link" href={`/daily/${standings.date}?board=month`}>See your month</a>
+		</div>
+	{/if}
 	{#if standings.name}
 		{#if !place}<p class="muted">Board name: {standings.name}</p>{/if}
 	{:else if !standings.final}
@@ -66,5 +77,8 @@
 	.name-row button { flex: none; }
 	.field-error { color: var(--error); }
 	.placement { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-4); }
+	.monthly { display: grid; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+	.monthly .board-link { justify-self: start; }
+	.kicker { display: block; color: var(--accent); font-size: var(--text-xs); font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
 	.board-link { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--text); font-weight: 650; }
 </style>

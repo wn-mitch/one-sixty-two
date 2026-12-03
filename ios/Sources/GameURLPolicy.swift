@@ -54,6 +54,17 @@ struct GameURLPolicy {
         return isAppURL(embeddedURL)
     }
 
+    /// The game path a universal link opens, with its query and fragment; nil for a link to any other site.
+    static func linkPath(_ url: URL) -> String? {
+        guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil,
+              url.host?.lowercased() == productionURL.host,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        var path = components.percentEncodedPath.isEmpty ? "/" : components.percentEncodedPath
+        if let query = components.percentEncodedQuery { path += "?\(query)" }
+        if let fragment = components.percentEncodedFragment { path += "#\(fragment)" }
+        return path
+    }
+
     static func isLoopbackHost(_ host: String?) -> Bool {
         guard let host = host?.lowercased() else { return false }
         let normalizedHost = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))

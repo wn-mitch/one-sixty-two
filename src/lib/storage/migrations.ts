@@ -490,6 +490,14 @@ export const MIGRATIONS: readonly Migration[] = [
    db.exec({ sql: `UPDATE shop_era_equipped SET item_id = NULL WHERE item_id IN (${placeholders})`, bind: retired });
    db.exec({ sql: `DELETE FROM shop_owned WHERE item_id IN (${placeholders})`, bind: retired });
   }
+ },
+ {
+  version: 21,
+  up(db) {
+   // The earned honour share images print, such as a finished month's Ball Knower place ('ball-knower:2026-11:3').
+   // Honours are earned on the monthly board, not bought, so nothing in shop_owned backs them.
+   exec(db, 'ALTER TABLE share_style ADD COLUMN brag TEXT');
+  }
  }
 ];
 
