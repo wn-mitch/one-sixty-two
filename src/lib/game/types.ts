@@ -138,6 +138,7 @@ export type DraftAction =
  | { type: 'roll' }
  | { type: 'add-pack' }
  | { type: 'choose-pack'; pack: number }
+ | { type: 'reopen-packs' }
  | { type: 'pick'; seasonId: string; slot: Slot }
  | { type: 'reassign'; seasonId: string; slot: HitterSlot };
 export interface Replay {

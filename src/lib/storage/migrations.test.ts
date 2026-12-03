@@ -321,4 +321,21 @@ describe('device database migrations', () => {
   raw.exec({ sql: `PRAGMA user_version = ${SCHEMA_VERSION + 1}` });
   expect(() => migrate(raw, NO_LEGACY)).toThrow('newer version');
  });
+
+ it('clears retired holo films from saved choices and refunds their tokens', async () => {
+  const { db, raw } = await memoryDb(NO_LEGACY, MIGRATIONS.filter(step => step.version <= 19));
+  await db.run([
+   ...completionReward('classic:retired-1', 't1'),
+   ...completionReward('classic:retired-2', 't2'),
+   { sql: "INSERT INTO shop_owned (item_id, cost) VALUES ('film:rolling-snowflake', 1), ('colorway:aurora', 1)" },
+   { sql: "INSERT INTO shop_equipped (tier, item_id, colorway) VALUES ('gem', 'film:rolling-snowflake', 'aurora')" },
+   { sql: "INSERT INTO shop_era_equipped (tier, era, item_id, colorway) VALUES ('gem', '1980s', 'film:rolling-snowflake', 'aurora')" }
+  ]);
+  expect(migrate(raw, NO_LEGACY)).toEqual({ from: 19, to: SCHEMA_VERSION });
+  const shop = await readShop(db);
+  expect(shop.balance).toBe(1);
+  expect(shop.owned).toEqual(['colorway:aurora']);
+  expect(shop.equipped.gem).toBeUndefined();
+  expect(shop.eras.gem?.['1980s']).toEqual({ itemId: null, colorway: 'aurora' });
+ });
 });

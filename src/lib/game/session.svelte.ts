@@ -1,10 +1,10 @@
 import { goto } from '$app/navigation';
 import { loadRollProfiles, loadDraftProfiles, loadManifest, loadSimulation } from './data.ts';
-import { addPack, choosePack, commitPick, createDailyDraft, createDraft, reassignPick, replayInput, rollDraft, rollLabel, selectHomeStadium, validateDraft, validateReplay } from './draft.ts';
+import { addPack, canReopenPacks, choosePack, commitPick, createDailyDraft, createDraft, reassignPick, reopenPacks, replayInput, rollDraft, rollLabel, selectHomeStadium, validateDraft, validateReplay } from './draft.ts';
 import { dailyRewardKey, libraryKey, saveSeason } from './library.ts';
 import { newCards, newStickers, type NewCard, type NewSticker } from '../collection/collection.ts';
 import { refreshStickers } from '../collection/store.svelte.ts';
-import { refreshShop } from '../cosmetics/store.svelte.ts';
+import { refreshShop, shopState } from '../cosmetics/store.svelte.ts';
 import { grantedReward, type SeasonReward } from '../cosmetics/ledger.ts';
 import { loadDailyStandings, saveBoardName, savedBoardName, type DailyStandingsView } from './standings.ts';
 import { submitStadiumRun, type StadiumStandingsView } from './stadium-standings.ts';
@@ -34,6 +34,7 @@ import type { SeasonInput, SeasonResult, WorkerResponse } from '../sim/types.ts'
 import { PUBLISHED_FORMATS, type ShareAction, type ShareFormat, type SharePublication, type ShareRenderModel } from '../share/types.ts';
 import { holdRasterization, renderSharePng, slowCaptureDevice, untilRasterAllowed, warmShareCapture } from '../share/render.ts';
 import { createShareRenderModel, shareImageUrls } from '../share/model.ts';
+import { resolveShareStyle } from '../share/style.ts';
 import { loadMedia } from '../media/client.ts';
 import type { MediaManifest } from '../media/types.ts';
 import { loadRankings } from '../rankings/client.ts';
@@ -201,7 +202,8 @@ export class Session {
    loadCardValues(manifest).catch(() => null)
   ]).then(([media, rankings, values]) => ({ media, rankings, scouting: rankings && values ? scoutingLabelOf(draft, manifest, values, rankings) : null }));
   this.shareAssets = { epoch: this.epoch, assets };
-  void assets.then(({ media, rankings }) => warmShareCapture(shareImageUrls({ draft, profiles, manifest, media, rankings }))).catch(() => undefined);
+  void assets.then(({ media, rankings }) => warmShareCapture(shareImageUrls({ draft, profiles, manifest, media, rankings,
+   style: resolveShareStyle(shopState.snapshot?.shareStyle, shopState.snapshot?.tagName, media) }))).catch(() => undefined);
  }
 
  /**
@@ -217,7 +219,8 @@ export class Session {
   const ready = slowCaptureDevice() ? Promise.all([this.shareAssets!.assets, untilRasterAllowed()]).then(([assets]) => assets) : this.shareAssets!.assets;
   void ready.then(({ media, rankings, scouting }) => {
    if (epoch !== this.epoch) return;
-   return this.publishImages(draft, createShareRenderModel({ draft, result, profiles, manifest, media, rankings, scouting }));
+   const style = resolveShareStyle(shopState.snapshot?.shareStyle, shopState.snapshot?.tagName, media);
+   return this.publishImages(draft, createShareRenderModel({ draft, result, profiles, manifest, media, rankings, scouting, style }));
   }).catch(() => undefined);
  }
 
@@ -577,6 +580,19 @@ export class Session {
    this.announce = `Added ${rollLabel(this.draft.packs.at(-1)!, this.manifest)}. Choose one of ${this.draft.packs.length} packs.`;
   } catch (error) {
    this.error = error instanceof Error ? error.message : 'Could not add a pack';
+  }
+ }
+ /** Puts the packs the pending roll was chosen from back on the table, to choose again. */
+ reopenPacks(): void {
+  if (this.busy || this.phase !== 'choosing' || !this.draft || !this.manifest || !canReopenPacks(this.draft)) return;
+  try {
+   this.draft = reopenPacks(this.draft, this.manifest);
+   this.save('draft');
+   this.pool = [];
+   this.error = '';
+   this.announce = `Back to your ${this.draft.packs.length} packs. Choose one.`;
+  } catch (error) {
+   this.error = error instanceof Error ? error.message : 'Could not go back to the packs';
   }
  }
  /** Keeps one open pack, by its place on the table, as the pending roll and reveals its pool. */

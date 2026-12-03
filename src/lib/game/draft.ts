@@ -260,6 +260,21 @@ function applyChoosePack(draft: Draft, pack: number): Draft {
  return { ...draft, currentRoll: chosen, packs: [chosen], passed: [...draft.passed, ...passed], actions: appendAction(draft, { type: 'choose-pack', pack }) } as Draft;
 }
 
+/** The open packs and passed packs as they stood before a `choose-pack`, which `reopen-packs` puts back. */
+type Table = { packs: Roll[]; passed: TeamRoll[] };
+
+function applyReopenPacks(draft: Draft, table: Table | null): Draft {
+ if (!table || !draft.currentRoll) throw new Error('There are no packs to go back to');
+ return { ...draft, currentRoll: null, packs: table.packs, passed: table.passed, actions: appendAction(draft, { type: 'reopen-packs' }) } as Draft;
+}
+
+/** Whether the pending roll was chosen from several packs, so the player may still go back to them. */
+export function canReopenPacks(draft: Draft): boolean {
+ if (!draft.currentRoll) return false;
+ const last = draft.actions.findLast(action => action.type !== 'reassign');
+ return last?.type === 'choose-pack';
+}
+
 function commitPickWithPolicy(
  draft: Draft,
  manifest: Manifest,
@@ -389,6 +404,10 @@ function validAction(value: unknown): DraftAction {
   if (Object.keys(action).length !== 2 || !Number.isInteger(action.pack)) throw new Error('Invalid draft action');
   return { type: 'choose-pack', pack: action.pack as number };
  }
+ if (action.type === 'reopen-packs') {
+  if (Object.keys(action).length !== 1) throw new Error('Invalid draft action');
+  return { type: 'reopen-packs' };
+ }
  if (action.type === 'pick') {
   if (Object.keys(action).length !== 3 || typeof action.seasonId !== 'string' ||
    typeof action.slot !== 'string' || !draftRules(CURRENT_REPLAY_SCHEMA_VERSION).slots.includes(action.slot as Slot)) {
@@ -424,6 +443,7 @@ function replayActions(input: Replay, manifest: Manifest, onPick?: PickObserver)
  const random = randomStream(input.seed, 'draft');
  const shown = new Set<string>();
  let table: readonly Roll[] = [];
+ let aside: Table | null = null;
  for (const value of input.actions) {
   const action = validAction(value);
   const previous = draft;
@@ -431,10 +451,19 @@ function replayActions(input: Replay, manifest: Manifest, onPick?: PickObserver)
   else if (action.type === 'roll' || action.type === 'add-pack') {
    draft = action.type === 'roll' ? applyRoll(draft, manifest, random, true, shown) : applyAddPack(draft, manifest, random, shown);
    for (const playerId of jackpotPlayers(draft.packs.at(-1), manifest)) shown.add(playerId);
-   table = draft.packs;
+   table = action.type === 'roll' ? draft.packs : [...table, draft.packs.at(-1)!];
+   aside = null;
   }
-  else if (action.type === 'choose-pack') draft = applyChoosePack(draft, action.pack);
+  else if (action.type === 'choose-pack') {
+   aside = { packs: draft.packs, passed: draft.passed };
+   draft = applyChoosePack(draft, action.pack);
+  }
+  else if (action.type === 'reopen-packs') {
+   draft = applyReopenPacks(draft, aside);
+   aside = null;
+  }
   else if (action.type === 'pick') {
+   aside = null;
    onPick?.(draft, action.slot, table);
    draft = commitPickWithPolicy(draft, manifest, action.seasonId, action.slot, draftRules(CURRENT_REPLAY_SCHEMA_VERSION), true);
   } else {
@@ -479,15 +508,30 @@ export function rollDraft(draft: Draft, manifest: Manifest): Draft {
 /** Deals another pack (a franchise, or on the jackpot chance an elite handful) beside the pending roll's from the draft's seeded stream; the player then chooses one. */
 export function addPack(draft: Draft, manifest: Manifest): Draft {
  requireCurrentRules(draft);
+ // From a chosen pack's pool, the packs it was chosen from come back first, so the added pack joins them all;
+ // a table already full keeps only the chosen pack beside the new one.
+ if (canReopenPacks(draft)) {
+  const table = reopenPacks(draft, manifest);
+  if (table.packs.length < maxPacks(table)) draft = table;
+ }
  const { draft: replayed, random, shown } = replayActions(draft, manifest);
  if (!samePicks(draft.picks, replayed.picks)) throw new Error('Invalid draft snapshot');
  return applyAddPack(replayed, manifest, random, shown);
 }
 
-/** Keeps one of the open packs as the pending roll; the others are discarded. */
+/** Keeps one of the open packs as the pending roll; the others are discarded once a player is picked, and `reopenPacks` brings them back until then. */
 export function choosePack(draft: Draft, pack: number): Draft {
  requireCurrentRules(draft);
  return applyChoosePack(draft, pack);
+}
+
+/** Undoes the last `choosePack` before a pick: every pack that was open is back on the table to choose from again. */
+export function reopenPacks(draft: Draft, manifest: Manifest): Draft {
+ requireCurrentRules(draft);
+ if (!canReopenPacks(draft)) throw new Error('There are no packs to go back to');
+ const { draft: replayed } = replayActions({ ...draft, actions: [...draft.actions, { type: 'reopen-packs' }] }, manifest);
+ if (!samePicks(draft.picks, replayed.picks)) throw new Error('Invalid draft snapshot');
+ return replayed;
 }
 
 export function commitPick(draft: Draft, manifest: Manifest, seasonId: string, slot: Slot): Draft {

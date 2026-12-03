@@ -37,7 +37,7 @@ test('a Draft Mode run goes from franchise to played nine-game stops and resumes
  await page.locator('label.franchise', { hasText: 'Detroit Tigers' }).click();
  await expect(page.locator('.package')).toContainText('The Assembly Line. Every training gains 5% more for each common on the active roster, up to 40%.');
  await page.locator('label.franchise', { hasText: 'Philadelphia Phillies' }).click();
- await expect(page.locator('.package')).toHaveText('An ordinary franchise: the table cap, standard training and its real park.');
+ await expect(page.locator('.package')).toHaveText('Standard franchise: regular salary cap, standard training, and its real home park.');
  await page.locator('label.franchise', { hasText: 'Texas Rangers' }).click();
  await expect(page.locator('.package')).toContainText('The Ryan Express.');
  await page.getByRole('button', { name: 'Start draft' }).click();
@@ -87,7 +87,7 @@ test('a Draft Mode run goes from franchise to played nine-game stops and resumes
  await page.getByRole('button', { name: 'Close waivers' }).click();
  await expect(page.getByRole('region', { name: 'Trades' })).toHaveCount(0);
  await page.getByRole('button', { name: 'Auto-fix' }).click();
- await expect(page.getByText('Roster is legal.')).toBeVisible();
+ await expect(page.getByText('Roster is legal and ready to submit.')).toBeVisible();
  // The window's batting order survives a reload and opens the season.
  const batting = page.locator('[data-order-kind="batting"] > li');
  const order = () => batting.evaluateAll(rows => rows.map(row => row.getAttribute('data-season-id')));
@@ -96,7 +96,7 @@ test('a Draft Mode run goes from franchise to played nine-game stops and resumes
  const moved = [drafted[1], drafted[0], ...drafted.slice(2)];
  await expect.poll(order).toEqual(moved);
  await page.reload();
- await expect(page.getByText('Roster is legal.')).toBeVisible({ timeout: 60_000 });
+ await expect(page.getByText('Roster is legal and ready to submit.')).toBeVisible({ timeout: 60_000 });
  expect(await order()).toEqual(moved);
  await page.getByRole('button', { name: 'Submit roster' }).click();
 
@@ -166,7 +166,7 @@ test('a Draft Mode run goes from franchise to played nine-game stops and resumes
    }
    await page.getByRole('button', { name: 'Close waivers' }).click();
    await page.getByRole('button', { name: 'Auto-fix' }).click();
-   await expect(page.getByText('Roster is legal.')).toBeVisible({ timeout: 60_000 });
+   await expect(page.getByText('Roster is legal and ready to submit.')).toBeVisible({ timeout: 60_000 });
    await page.getByRole('button', { name: 'Submit roster' }).click();
   }
   const title = segment % 3 === 0 ? `Chapter ${segment / 3} complete` : `After game ${segment * 9}`;

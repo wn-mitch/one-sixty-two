@@ -102,6 +102,7 @@ function action(value: unknown): DraftAction {
 	if (item.type === 'roll') return { type: 'roll' };
 	if (item.type === 'add-pack') return { type: 'add-pack' };
 	if (item.type === 'choose-pack' && Number.isInteger(item.pack)) return { type: 'choose-pack', pack: item.pack as number };
+	if (item.type === 'reopen-packs') return { type: 'reopen-packs' };
 	if (item.type === 'select-stadium' && isString(item.stadiumId) && isString(item.stadiumVersion)) return { type: 'select-stadium', stadiumId: item.stadiumId, stadiumVersion: item.stadiumVersion };
 	if (item.type === 'pick' && isString(item.seasonId) && isSlot(item.slot)) return { type: 'pick', seasonId: item.seasonId, slot: item.slot };
 	if (item.type === 'reassign' && isString(item.seasonId) && (HITTER_SLOTS as readonly unknown[]).includes(item.slot)) return { type: 'reassign', seasonId: item.seasonId, slot: item.slot as Extract<DraftAction, { type: 'reassign' }>['slot'] };

@@ -515,13 +515,13 @@ test.describe('iPhone Duo outer display status column', () => {
 		await page.evaluate(() => scrollTo(0, 600));
 		const toolbar = page.locator('.draft-toolbar');
 		await expect.poll(async () => (await toolbar.boundingBox())!.y).toBe(0);
-		const last = (await toolbar.locator(':scope > :last-child').boundingBox())!;
+		const last = (await toolbar.locator('.draft-menu').boundingBox())!;
 		expect(last.x + last.width).toBeLessThanOrEqual(block.x);
 
 		// Without the block, as on every other device, nothing is drawn and nothing is reserved.
 		await page.evaluate(() => { window.__hostRegions = { width: 466, height: 644, regions: [] }; dispatchEvent(new Event('162-host-regions')); });
 		await expect(backdrop).toHaveCount(0);
-		const unclear = (await toolbar.locator(':scope > :last-child').boundingBox())!;
+		const unclear = (await toolbar.locator('.draft-menu').boundingBox())!;
 		expect(unclear.x + unclear.width).toBeGreaterThan(block.x);
 	});
 });

@@ -141,6 +141,21 @@ const SCHEMA: readonly { version: number; statements: readonly string[] }[] = [
 			'CREATE INDEX stadium_board ON stadium_runs (data_version, model_version, rules_version, stadium, stadium_version, wins)',
 			'CREATE INDEX stadium_age ON stadium_runs (submitted_at)'
 		]
+	},
+	{
+		version: 4,
+		statements: [
+			// Aggregate shop unlock telemetry keyed by hashed device id; one row per device and cosmetic item.
+			`CREATE TABLE shop_unlocks (
+				device TEXT NOT NULL,
+				item_id TEXT NOT NULL,
+				cost INTEGER NOT NULL,
+				unlocked_at TEXT NOT NULL,
+				PRIMARY KEY (device, item_id)
+			)`,
+			'CREATE INDEX shop_unlocks_item ON shop_unlocks (item_id)',
+			'CREATE INDEX shop_unlocks_time ON shop_unlocks (unlocked_at)'
+		]
 	}
 ];
 

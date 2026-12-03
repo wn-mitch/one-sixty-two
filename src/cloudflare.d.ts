@@ -10,6 +10,7 @@ declare module 'cloudflare:workers' {
 		UPLOAD_LIMIT?: import('./lib/server/rate-limit.ts').RateLimiter;
 		BROWSER?: import('./lib/server/site-preview.ts').BrowserRun;
 		DAILY?: import('./lib/server/daily-standings.ts').DailyDatabase;
+		ADMIN_TOKEN?: string;
 	};
 	/** Keeps the invocation alive for background work after the response; a no-op in development. */
 	export function waitUntil(promise: Promise<unknown>): void;

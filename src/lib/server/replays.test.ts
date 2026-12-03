@@ -77,11 +77,11 @@ describe('replay R2 storage', () => {
 		expect(input.schemaVersion).toBe(8);
 		expect(input.homeStadium).toEqual(manifest.stadiums[0].ref);
 		expect(input.actions.at(-1)?.type).toBe('reassign');
-		// Added and chosen packs are part of the stored chronology.
-		const packs = [{ type: 'add-pack' as const }, { type: 'choose-pack' as const, pack: 1 }];
+		// Added, chosen and reopened packs are part of the stored chronology.
+		const packs = [{ type: 'add-pack' as const }, { type: 'choose-pack' as const, pack: 1 }, { type: 'reopen-packs' as const }, { type: 'choose-pack' as const, pack: 0 }];
 		const withPacks = { ...input, actions: [...input.actions.slice(0, 2), ...packs, ...input.actions.slice(2)] };
 		const stored = await storeReplay(bucket, withPacks, dataVersion);
-		expect((await loadReplay(bucket, stored.id, dataVersion)).actions.slice(2, 4)).toEqual(packs);
+		expect((await loadReplay(bucket, stored.id, dataVersion)).actions.slice(2, 6)).toEqual(packs);
 		await expect(storeReplay(bucket, { ...input, actions: [{ type: 'choose-pack', pack: '1' }] }, dataVersion)).rejects.toThrow();
 		// A pick's jackpot mark is stored when present and must be exactly true.
 		const marked = { ...input, picks: input.picks.with(0, { ...input.picks[0], jackpot: true as const }) };

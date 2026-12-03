@@ -2,6 +2,7 @@ import type { CardViewModel } from '../cards/view-model.ts';
 import type { ScoutingLabel } from '../game/scouting.ts';
 import type { DEFENSE_METHOD_VERSION, MODEL_VERSION, ReplaySchemaVersion, RULES_VERSION, Slot, VALUATION_VERSION } from '../game/types.ts';
 import type { ENVIRONMENT_VERSION, GEOMETRY_VERSION, Vec2 } from '../sim/park-types.ts';
+import type { ShareStyle } from './style.ts';
 
 /** The player picks between two share images: the roster on the home park's field, and a fan of large cards. */
 export const SHARE_FORMATS = ['field', 'fan'] as const;
@@ -83,6 +84,8 @@ export interface ShareRenderModel {
 	daily?: string;
 	/** The draft's scouting label as Results grades it; absent when card values or rankings were unavailable. */
 	scouting?: ScoutingLabel;
+	/** The player's share theme, era look, finish and nameplate; absent for the stock look. */
+	style?: ShareStyle;
 }
 
 export interface SharePublicationImage {

@@ -318,7 +318,7 @@
      {@const classicDraft = currentSession.draft}
      <DraftBoard
       source={classicBoardSource(classicDraft, currentSession.manifest, currentSession.pool)}
-      classic={{ draft: classicDraft, onRoll: () => void currentSession.roll(), onAddPack: () => currentSession.addPack(), onChoosePack: pack => void currentSession.choosePack(pack) }}
+      classic={{ draft: classicDraft, onRoll: () => void currentSession.roll(), onAddPack: () => currentSession.addPack(), onReopenPacks: () => currentSession.reopenPacks(), onChoosePack: pack => void currentSession.choosePack(pack) }}
       manifest={currentSession.manifest} profiles={currentSession.profiles} homeStadiumId={classicDraft.homeStadium?.id ?? null}
       phase={currentSession.phase} loading={currentSession.loading} busy={currentSession.busy} {rankings} {rankingLoading} {rankingError} onRetryRankings={retryRankings}
       onDraft={(id, slot) => { if (slot) currentSession.commit(id, slot as Slot); }}

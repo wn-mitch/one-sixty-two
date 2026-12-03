@@ -54,7 +54,7 @@
 				<div class="pack small extra"><span class="plus">+</span><span class="pack-years">2 left</span></div>
 			</div>
 			<h2><span class="number">3</span>Use extra packs when stuck</h2>
-			<p>Twice per draft (three times on your first draft), you can tap <strong>Extra pack</strong> to open another team and pick between them. Extra packs don’t refill, so save them for a pack that doesn’t fit your open spots.</p>
+			<p>Twice per draft (three times on your first draft), you can tap <strong>Extra pack</strong> to open another team and pick between them. If the new team turns out worse, <strong>Packs</strong> takes you back to choose again. Extra packs don’t refill, so save them for a pack that doesn’t fit your open spots.</p>
 		</li>
 
 		<li class="step">

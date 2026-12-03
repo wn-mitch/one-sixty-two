@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import WinChart from '#lib/components/WinChart.svelte';
-	import { dailyLabel } from '#lib/game/daily.ts';
+	import { dailyDate, dailyLabel } from '#lib/game/daily.ts';
 	import { dailyEntry, loadDailyBoard, reportDailyName, type DailyBoardView } from '#lib/game/standings.ts';
 	import { deviceDb } from '#lib/storage/db.ts';
 	import type { PageProps } from './$types';
@@ -19,22 +18,26 @@
 	let reported = $state(new Set<string>());
 	let reportError = $state('');
 	let request = 0;
+	/** `/daily` reopens today's finished run, so only today's board links back to its results. */
+	const backToResults = $derived(mine !== null && data.date === dailyDate());
 	const count = (value: number) => value.toLocaleString('en-US');
 	const signed = (value: number) => value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '±0';
 
-	async function load(): Promise<void> {
+	async function load(date: string): Promise<void> {
 		const current = ++request;
 		error = '';
-		try {
-			const [board, entry] = await Promise.all([
-				loadDailyBoard(data.date, location.origin),
-				deviceDb().then(({ db }) => dailyEntry(db, data.date)).catch(() => null)
-			]);
-			if (current !== request) return;
-			view = board;
-			mine = entry;
-		} catch (caught) {
-			if (current === request) error = caught instanceof Error ? caught.message : 'The board could not be loaded.';
+		const [boardResult, entryResult] = await Promise.allSettled([
+			loadDailyBoard(date, location.origin),
+			deviceDb().then(({ db }) => dailyEntry(db, date))
+		]);
+		if (current !== request) return;
+		mine = entryResult.status === 'fulfilled' ? entryResult.value : null;
+		if (boardResult.status === 'fulfilled') {
+			view = boardResult.value;
+		} else {
+			view = null;
+			const caught = boardResult.reason;
+			error = caught instanceof Error ? caught.message : 'The board could not be loaded.';
 		}
 	}
 
@@ -48,8 +51,9 @@
 		}
 	}
 
-	onMount(() => {
-		void load();
+	$effect(() => {
+		const date = data.date;
+		void load(date);
 		return () => { request++; };
 	});
 </script>
@@ -66,6 +70,7 @@
 
 <main class="board-page">
 	<header>
+		{#if backToResults}<a class="back" href="/daily"><span aria-hidden="true">‹</span> Back to results</a>{/if}
 		<h1>Daily <span>{label}</span> leaderboard</h1>
 		{#if view}
 			<p class="lede">{view.total === 0 ? 'No runs yet.' : `${count(view.total)} daily ${view.total === 1 ? 'run' : 'runs'}${view.final ? '' : ' so far'}.`} Entries appear once verified automatically.</p>
@@ -74,7 +79,7 @@
 
 	{#if error}
 		<p class="error" role="alert">{error}</p>
-		<button class="secondary" type="button" onclick={load}>Retry</button>
+		<button class="secondary" type="button" onclick={() => void load(data.date)}>Retry</button>
 	{:else if !view}
 		<p class="muted" role="status">Loading the board…</p>
 	{:else}
@@ -111,6 +116,7 @@
 
 <style>
 	.board-page { width: min(100%, 44rem); margin-inline: auto; padding: var(--space-8) 0 var(--space-16); display: grid; gap: var(--space-6); }
+	.back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2.75rem; margin-bottom: var(--space-2); font-weight: 700; }
 	h1 { margin: 0; font-size: clamp(var(--text-2xl), 7vw, var(--text-3xl)); }
 	h1 span { color: var(--accent); }
 	.lede { margin: var(--space-2) 0 0; color: var(--muted); }

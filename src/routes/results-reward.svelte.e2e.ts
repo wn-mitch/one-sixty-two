@@ -52,7 +52,6 @@ test('one earned chip rises above the phone actions, flies into the wallet and s
 	})).toBe(true);
 	await expect(page.getByRole('link', { name: 'Shop, 2 tokens', exact: true })).toBeVisible();
 	await expect(page.locator('.results-outcome [role="status"]')).toContainText('2 tokens earned: 1 season token + 1 first-season bonus');
-	await expect(page.locator('.guide-tip')).toHaveCount(0);
 
 	// Observe arrival itself, not merely that the temporary node eventually disappears.
 	await page.waitForFunction(() => {

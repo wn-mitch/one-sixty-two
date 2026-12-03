@@ -234,11 +234,12 @@ test('a daily challenge starts today’s daily and leaves a Classic draft in pro
  }, { key: STORAGE_KEY, value: JSON.stringify({ ...classic, phase: 'draft' }) });
  await page.goto(`/c/${id}`);
  await expect(page.getByRole('heading', { level: 1, name: `Beat ${publication.record.wins}–${publication.record.losses}` })).toBeVisible({ timeout: 30_000 });
- await expect(page.getByText('They played the daily.')).toBeVisible();
+ await expect(page.getByText('They played today’s daily.')).toBeVisible();
  await expect(page.getByRole('button', { name: 'Answer with my current draft', exact: true })).toHaveCount(0);
  await expect(page.getByRole('button', { name: 'Draft your team', exact: true })).toHaveCount(0);
  await page.getByRole('button', { name: 'Play today’s daily', exact: true }).click();
  await expect(page).toHaveURL(/\/daily(\?|$)/);
+ await page.getByRole('button', { name: 'Stay anonymous', exact: true }).click();
  await expect(page.getByRole('button', { name: 'Roll next franchise', exact: true })).toBeFocused();
 
  const date = dailyDate();

@@ -141,6 +141,10 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  await expect(own).toContainText(`${record[0]}–${record[1]}`);
  await expect(own.getByRole('button', { name: /^Report/ })).toHaveCount(0);
  await expect(list).not.toContainText('Perfect');
+ // Today's board leads back to this device's own Results.
+ await page.getByRole('link', { name: 'Back to results' }).click();
+ await expect(page).toHaveURL(/\/daily$/);
+ await expect(page.locator('#results-heading')).toHaveAttribute('aria-label', `Final record: ${record[0]} wins and ${record[1]} losses`, { timeout: 60_000 });
 
  await page.goto('/');
  const panel = page.getByRole('region', { name: `Daily ${dailyLabel(date)}` });

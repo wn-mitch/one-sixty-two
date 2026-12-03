@@ -25,6 +25,10 @@
 	let { model, publication, sharing, status, onShare }: Props = $props();
 	const FORMAT_LABELS: Record<ShareFormat, string> = { field: 'Field', fan: 'Cards' };
 	let format = $state<ShareFormat>(SHARE_FORMATS[0]);
+	let choseFormat = false;
+	$effect(() => {
+		if (!choseFormat && model.style?.era) format = 'fan';
+	});
 	let publishedImage = $derived(publication?.images[format] ?? null);
 	// The live preview renders at the published pixel size and scales down, so compact card minimums
 	// lay out exactly as they do in the captured PNG.
@@ -38,7 +42,7 @@
 	const drawing = new Set<string>();
 	let destroyed = false;
 	/** The model is rebuilt as media and rankings arrive; a drawing belongs to the content it shows. */
-	const modelKey = $derived(`${model.dataVersion}:${model.mediaVersion}:${model.rankingVersion}:${model.record.wins}-${model.record.losses}:${model.battingOrder.join(',')}`);
+	const modelKey = $derived(`${model.dataVersion}:${model.mediaVersion}:${model.rankingVersion}:${model.record.wins}-${model.record.losses}:${model.battingOrder.join(',')}:${JSON.stringify(model.style ?? null)}`);
 	const imageKey = $derived(`${modelKey}|${format}`);
 	/**
 	 * Drawing clones the whole artwork and inlines its styles, so it waits until the panel is near
@@ -104,7 +108,7 @@
 
 	<div class="formats" role="radiogroup" aria-label="Share image layout">
 		{#each SHARE_FORMATS as option (option)}
-			<button type="button" role="radio" aria-checked={format === option} onclick={() => (format = option)}>{FORMAT_LABELS[option]}</button>
+			<button type="button" role="radio" aria-checked={format === option} onclick={() => { choseFormat = true; format = option; }}>{FORMAT_LABELS[option]}</button>
 		{/each}
 	</div>
 

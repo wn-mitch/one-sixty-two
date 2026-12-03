@@ -43,3 +43,6 @@
 <Story exportName="Wallpaper" name="wallpaper" args={{ kind: 'film', name: 'wallpaper' }} />
 <Story exportName="Smoke" name="Smoke" args={{ kind: 'film', name: 'smoke' }} />
 <Story exportName="ChasingRosette" name="chasing-rosette" args={{ kind: 'film', name: 'chasing-rosette' }} />
+<Story exportName="GravityLens" name="gravity-lens" args={{ kind: 'film', name: 'gravity-lens' }} />
+<Story exportName="Caustics" name="caustics" args={{ kind: 'film', name: 'caustics' }} />
+<Story exportName="Cathedral" name="cathedral" args={{ kind: 'film', name: 'cathedral' }} />

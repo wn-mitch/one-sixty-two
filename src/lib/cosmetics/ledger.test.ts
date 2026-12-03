@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { brokenDb, memoryDb } from '../storage/test-db.ts';
 import type { CustomTier } from './catalogue.ts';
-import { completionReward, equipCosmetic, readShop, resetEra, unlockAndEquip, unlockCosmetic } from './ledger.ts';
+import { completionReward, equipCosmetic, equipRandom, readShop, resetEra, setShareStyle, unlockAndEquip, unlockCosmetic } from './ledger.ts';
 
 const plate = 'plate:brushed';
 const otherPlate = 'plate:hammered';
@@ -109,6 +109,21 @@ describe('cosmetic token ledger', () => {
   expect((await readShop(db)).eras).toEqual({ gem: { '1990s': { itemId: null, colorway: 'synthwave' } } });
  });
 
+ it('draws one era’s cards from owned finishes, refusing an unowned pick, and a plain choice clears the draw', async () => {
+  const { db } = await memoryDb();
+  await db.run([...completionReward('classic:a', 'a'), ...completionReward('classic:b', 'b')]);
+  await unlockCosmetic(db, plate);
+  await unlockCosmetic(db, otherPlate);
+  await equipRandom(db, { tier: 'foil', era: '2000s' }, 'all');
+  expect((await readShop(db)).eras.foil?.['2000s']).toEqual({ itemId: null, colorway: null, pool: 'all' });
+  await equipRandom(db, { tier: 'foil', era: '2000s' }, [otherPlate, plate]);
+  expect((await readShop(db)).eras.foil?.['2000s']).toEqual({ itemId: null, colorway: null, pool: [plate, otherPlate] });
+  await expect(equipRandom(db, { tier: 'foil', era: '2000s' }, [plate, 'plate:sunburst'])).rejects.toThrow('Unlock every finish');
+  await expect(equipRandom(db, { tier: 'gem', era: '2000s' }, [plate])).rejects.toThrow('Pick at least one finish');
+  await equipCosmetic(db, { tier: 'foil', era: '2000s' }, plate);
+  expect((await readShop(db)).eras.foil?.['2000s']).toEqual({ itemId: plate, colorway: null });
+ });
+
  it('rolls back an entire overspending transaction and keeps receipts when a later statement fails', async () => {
   const { db } = await memoryDb();
   await db.run(completionReward('classic:first', 'first'));
@@ -138,5 +153,55 @@ describe('cosmetic token ledger', () => {
   await expect(readShop(brokenDb)).rejects.toThrow('blocked');
   await expect(unlockCosmetic(brokenDb, plate)).rejects.toThrow('blocked');
   await expect(equipCosmetic(brokenDb, { tier: 'foil' }, plate)).rejects.toThrow('blocked');
+ });
+
+ it('buys a share style at its price and applies it, or neither when the balance falls short', async () => {
+  const { db } = await memoryDb();
+  for (let index = 0; index < 14; index++) await db.run(completionReward(`classic:${index}`, String(index)));
+  const style = { theme: 'theme:ATL', nameplate: 'gold' as const, era: null, tier: null };
+  // 10 + 5 = 15 tokens; 14 refuses the whole style.
+  await expect(setShareStyle(db, style)).rejects.toThrow('Not enough tokens');
+  expect(await readShop(db)).toMatchObject({ balance: 14, owned: [], shareStyle: { theme: null, nameplate: null } });
+  await db.run(completionReward('classic:last', 'last'));
+  await setShareStyle(db, style);
+  expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: style });
+  // Owned pieces switch finish or come off for free.
+  await setShareStyle(db, { ...style, nameplate: 'holo' });
+  expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: 'theme:ATL', nameplate: 'holo' } });
+  await setShareStyle(db, { theme: null, nameplate: null, era: null, tier: null });
+  expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: null, nameplate: null } });
+  await expect(setShareStyle(db, { ...style, theme: 'plate:brushed' })).rejects.toThrow('Unknown team theme');
+ });
+
+ it('climbs the era ladder: a tier buys every rung below it, and a look needs a tier', async () => {
+  const { db } = await memoryDb();
+  for (let index = 0; index < 64; index++) await db.run(completionReward(`classic:${index}`, String(index)));
+  const gold = { theme: null, nameplate: null, era: 'share-era:1970s', tier: 'share-tier:emboss' };
+  // 15 for the look + 10 Silver + 40 Gold = 65; 64 refuses all of it.
+  await expect(setShareStyle(db, gold)).rejects.toThrow('Not enough tokens');
+  expect(await readShop(db)).toMatchObject({ balance: 64, owned: [] });
+  await db.run(completionReward('classic:last', 'last'));
+  await setShareStyle(db, gold);
+  expect(await readShop(db)).toMatchObject({ balance: 0, owned: ['share-era:1970s', 'share-tier:base', 'share-tier:emboss', 'share-tier:foil'], shareStyle: gold });
+  // Stepping down to an owned rung is free; Gem still costs its 80.
+  await setShareStyle(db, { ...gold, tier: 'share-tier:foil' });
+  await expect(setShareStyle(db, { ...gold, tier: 'share-tier:gem' })).rejects.toThrow('Not enough tokens');
+  await expect(setShareStyle(db, { ...gold, tier: null })).rejects.toThrow('needs a tier');
+  // A finish alone frames the standard image.
+  await setShareStyle(db, { ...gold, era: null });
+  expect((await readShop(db)).shareStyle).toEqual({ ...gold, era: null });
+  // The table refuses a rung whose ladder is not owned, even when the row is written directly.
+  await db.run([{ sql: "INSERT INTO shop_owned (item_id, cost) VALUES ('share-era:1950s', 0)", bind: [] }]);
+  await expect(db.run([{ sql: "UPDATE share_style SET era = 'share-era:1950s', tier = 'share-tier:gem' WHERE id = 1", bind: [] }])).rejects.toThrow();
+ });
+
+ it('unlocks a colorway atomically when equipping a random pool', async () => {
+  const { db } = await memoryDb();
+  for (let i = 0; i < 4; i++) await db.run(completionReward(`classic:pool-${i}`, `t${i}`));
+  await unlockCosmetic(db, film);
+  await equipRandom(db, { tier: 'gem', era: '1980s' }, 'all', 'aurora', true);
+  const shop = await readShop(db);
+  expect(shop.owned).toContain('colorway:aurora');
+  expect(shop.eras.gem?.['1980s']).toEqual({ itemId: null, colorway: 'aurora', pool: 'all' });
  });
 });

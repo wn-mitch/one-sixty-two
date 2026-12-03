@@ -3,7 +3,7 @@
 	import DraftBoard from '#lib/components/DraftBoard.svelte';
 	import { classicBoardSource } from '#lib/game/board-source.ts';
 	import ErrorDialog from '#lib/components/ErrorDialog.svelte';
-	import { addPack, choosePack, commitPick, reassignPick, rollContains, rollDraft } from '#lib/game/draft.ts';
+	import { addPack, choosePack, commitPick, reassignPick, reopenPacks, rollContains, rollDraft } from '#lib/game/draft.ts';
 	import type { Draft, HitterSlot, Profile, Slot } from '#lib/game/types.ts';
 	import type { WarRankings } from '#lib/rankings/types.ts';
 	import { createExampleFixtures, type ExampleFixtures } from './fixtures.ts';
@@ -137,6 +137,17 @@
 		}
 	}
 
+	function backToPacks(): void {
+		if (busy || phase !== 'choosing') return;
+		try {
+			draft = reopenPacks(draft, fixtures.manifest);
+			pool = [];
+			error = '';
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Could not go back to the packs';
+		}
+	}
+
 	function chooseExtraPack(chosen: number): void {
 		if (busy || phase !== 'choosing') return;
 		try {
@@ -222,7 +233,7 @@
 		{#key instance}
 			<DraftBoard
 				source={classicBoardSource(draft, fixtures.manifest, pool)}
-				classic={{ draft, onRoll: roll, onAddPack: addExtraPack, onChoosePack: chooseExtraPack }}
+				classic={{ draft, onRoll: roll, onAddPack: addExtraPack, onReopenPacks: backToPacks, onChoosePack: chooseExtraPack }}
 				manifest={fixtures.manifest}
 				profiles={draftedProfiles}
 				homeStadiumId={draft.homeStadium?.id ?? null}
