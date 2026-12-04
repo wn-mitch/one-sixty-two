@@ -1,11 +1,14 @@
 import { constants } from 'node:fs';
-import { cp, lstat, readFile, rm } from 'node:fs/promises';
+import { cp, lstat, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { clientMedia } from '../src/lib/media/client.ts';
+import type { MediaManifest } from '../src/lib/media/types.ts';
 
 const versionPattern = /^[a-f0-9]{64}$/;
 
-async function retainedMediaVersions(directory: string): Promise<Set<string>> {
+/** Media versions to package (`keep`), and which of them the current and previous pointers name (`published`). */
+async function retainedMediaVersions(directory: string): Promise<{ keep: Set<string>; published: Set<string> }> {
 	const keep = new Set<string>();
 	for (const name of ['current', 'previous']) {
 		let text: string;
@@ -29,6 +32,7 @@ async function retainedMediaVersions(directory: string): Promise<Set<string>> {
 		} else if (Array.isArray(value)) value.forEach(collect);
 		else if (value && typeof value === 'object') Object.values(value).forEach(collect);
 	};
+	const published = new Set(keep);
 	for (const version of keep) {
 		const path = join(directory, version);
 		if (!(await lstat(path)).isDirectory()) throw new Error(`Media version is not a generated directory: ${version}`);
@@ -36,7 +40,7 @@ async function retainedMediaVersions(directory: string): Promise<Set<string>> {
 		if (manifest.version !== version) throw new Error(`Media manifest version mismatch: ${version}`);
 		collect(manifest);
 	}
-	return keep;
+	return { keep, published };
 }
 
 /**
@@ -71,7 +75,7 @@ export async function packageGeneratedAssets(root: string): Promise<number> {
 	const source = join(root, 'static');
 	const output = join(root, '.svelte-kit/cloudflare');
 	const media = join(source, 'media');
-	const keep = await retainedMediaVersions(media);
+	const { keep, published } = await retainedMediaVersions(media);
 	let omitted = 0;
 	for (const section of GENERATED) {
 		await rm(join(output, section), { recursive: true, force: true });
@@ -83,7 +87,18 @@ export async function packageGeneratedAssets(root: string): Promise<number> {
 			return false;
 		});
 	}
+	// A rollback version published before the game's image index existed gets one, so restoring it still loads.
+	for (const version of published) {
+		const index = join(output, 'media', version, 'client.json');
+		if (await exists(index)) continue;
+		const manifest = JSON.parse(await readFile(join(media, version, 'manifest.json'), 'utf8')) as MediaManifest;
+		await writeFile(index, `${JSON.stringify(clientMedia(manifest))}\n`);
+	}
 	return omitted;
+}
+
+async function exists(path: string): Promise<boolean> {
+	try { await lstat(path); return true; } catch { return false; }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

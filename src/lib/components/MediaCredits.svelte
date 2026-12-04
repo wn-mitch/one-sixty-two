@@ -1,6 +1,6 @@
 <script lang="ts">
  import { onMount } from 'svelte';
- import { loadMedia } from '../media/client.ts';
+ import { loadMediaWithProvenance } from '../media/client.ts';
  import type { MediaAsset, MediaManifest } from '../media/types.ts';
  import { captureLabel, photoLabel } from '../media/photo-policy.ts';
  import { compareId } from '../game/types.ts';
@@ -61,7 +61,7 @@
  async function load(): Promise<void> {
   const current = ++request;
   loading = true; error = '';
-  try { const value = await loadMedia(); if (current === request) media = value; }
+  try { const value = await loadMediaWithProvenance(); if (current === request) media = value; }
   catch (caught) { if (current === request) error = caught instanceof Error ? caught.message : 'Image credits are unavailable.'; }
   finally { if (current === request) loading = false; }
  }

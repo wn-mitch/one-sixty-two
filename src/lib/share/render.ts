@@ -58,13 +58,15 @@ function yieldToBrowser(): Promise<void> {
 
 /**
  * A per-node clone hook that splits the clone, the longest step of a capture, into frame-sized slices,
- * so a capture running during season playback does not freeze it.
+ * so a capture running during season playback does not freeze it. A clone caught by a scroll pauses until it rests.
  */
 function cloneInSlices(): () => Promise<void> | void {
 	let sliceStart = performance.now();
 	return () => {
 		if (performance.now() - sliceStart < SLICE_MS) return;
-		return yieldToBrowser().then(() => { sliceStart = performance.now(); });
+		const resume = () => { sliceStart = performance.now(); };
+		if (performance.now() - lastScroll < SCROLL_REST_MS) return scrollRest().then(resume);
+		return yieldToBrowser().then(resume);
 	};
 }
 
@@ -158,13 +160,35 @@ function idleMoment(): Promise<void> {
 	});
 }
 
+/** How long scrolling must rest before a capture stage starts. */
+const SCROLL_REST_MS = 1000;
+let lastScroll = Number.NEGATIVE_INFINITY;
+let watchingScroll = false;
+
+/**
+ * Resolves once the page has not scrolled for `SCROLL_REST_MS`. A capture stage can hold the main thread for
+ * hundreds of milliseconds, a second on a slow phone, so starting one mid-scroll stalls the Results page the player is reading.
+ */
+async function scrollRest(): Promise<void> {
+	if (!watchingScroll) {
+		watchingScroll = true;
+		const mark = () => { lastScroll = performance.now(); };
+		for (const type of ['scroll', 'wheel', 'touchmove']) addEventListener(type, mark, { capture: true, passive: true });
+	}
+	for (let quiet = performance.now() - lastScroll; quiet < SCROLL_REST_MS; quiet = performance.now() - lastScroll) {
+		await new Promise(resolve => setTimeout(resolve, SCROLL_REST_MS - quiet));
+	}
+}
+
 let stageQueue: Promise<unknown> = Promise.resolve();
 /**
  * Runs one capture stage at a time across every drawing, each starting at an idle moment with animated
- * holo films held still, so concurrent drawings never stack their main-thread work.
+ * holo films held still, so concurrent drawings never stack their main-thread work. Each stage also waits for
+ * scrolling to rest.
  */
 function stage<T>(work: () => Promise<T>): Promise<T> {
 	const run = stageQueue.then(async () => {
+		await scrollRest();
 		await idleMoment();
 		const releaseFilms = holdFilmMotion();
 		try { return await withTimeout(work(), STAGE_TIMEOUT_MS); } finally { releaseFilms(); }

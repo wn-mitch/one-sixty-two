@@ -159,15 +159,41 @@ interface Glyph {
 const OVERRIDES = 'position:absolute;left:0;top:0;margin:0;transform:none;translate:none;rotate:none;scale:none;animation:none;transition:none;';
 
 /**
- * Copies every computed property, so the copy lays text out like the original without its ancestors' selectors.
- * `extra` declarations follow the copied ones and win; one assignment parses them all once.
+ * The computed properties that decide where characters land: box size and spacing, positioning and
+ * transforms of nested elements, flex and grid placement, and every font and text-layout property.
+ * Paint-only properties (colours, shadows, backgrounds, filters) never move a glyph, and reading all
+ * ~350 computed properties per element was most of a card's map cost.
+ */
+const LAYOUT_PROPERTIES = [
+	'display', 'box-sizing', 'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height', 'aspect-ratio',
+	'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+	'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+	'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+	'position', 'top', 'right', 'bottom', 'left', 'float', 'clear', 'overflow-x', 'overflow-y', 'contain', 'zoom',
+	'transform', 'transform-origin', 'translate', 'rotate', 'scale', 'transform-style', 'perspective', 'perspective-origin', 'container-type',
+	'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'order',
+	'justify-content', 'justify-items', 'justify-self', 'align-content', 'align-items', 'align-self', 'row-gap', 'column-gap',
+	'grid-template-columns', 'grid-template-rows', 'grid-template-areas', 'grid-auto-flow', 'grid-auto-columns', 'grid-auto-rows',
+	'grid-column-start', 'grid-column-end', 'grid-row-start', 'grid-row-end', 'column-count', 'column-width',
+	'font-family', 'font-size', 'font-style', 'font-weight', 'font-stretch', 'font-kerning', 'font-optical-sizing', 'font-size-adjust',
+	'font-feature-settings', 'font-variation-settings', 'font-variant-ligatures', 'font-variant-caps', 'font-variant-numeric',
+	'font-variant-east-asian', 'font-variant-alternates', 'font-variant-position', 'font-synthesis-weight', 'font-synthesis-style',
+	'line-height', 'letter-spacing', 'word-spacing', 'text-transform', 'text-align', 'text-align-last', 'text-indent',
+	'white-space-collapse', 'text-wrap-mode', 'text-wrap-style', 'word-break', 'overflow-wrap', 'line-break', 'hyphens',
+	'hyphenate-character', 'tab-size', 'writing-mode', 'text-orientation', 'direction', 'unicode-bidi', 'vertical-align',
+	'text-rendering', 'text-overflow', 'text-box-trim', 'text-box-edge', 'text-spacing-trim', 'text-autospace', 'font-variant-emoji'
+];
+
+/**
+ * Copies the layout-deciding computed properties, so the copy lays text out like the original without its
+ * ancestors' selectors. `extra` declarations follow the copied ones and win; one assignment parses them all once.
  */
 function copyStyle(source: Element, target: HTMLElement, extra = ''): void {
 	const style = getComputedStyle(source);
 	let text = '';
-	for (let index = 0; index < style.length; index += 1) {
-		const name = style.item(index);
-		text += `${name}:${style.getPropertyValue(name)};`;
+	for (const name of LAYOUT_PROPERTIES) {
+		const value = style.getPropertyValue(name);
+		if (value) text += `${name}:${value};`;
 	}
 	target.style.cssText = text + extra;
 }
@@ -662,10 +688,28 @@ const BEVEL_DEPTH = 0.6;
  */
 export function bevelEdge(data: Uint8Array, width: number, height: number, radius: number, bevel: number): void {
 	if (bevel <= 0) return;
+	const { indices, falls } = bevelMask(width, height, radius, bevel);
+	for (let item = 0; item < indices.length; item += 1) {
+		const index = indices[item]!;
+		data[index] = Math.max(0, Math.round(data[index]! - falls[item]!));
+	}
+}
+
+/** Bevel masks by size: every card of one width shares its edge, so the outline is measured once. */
+const bevelMasks = new Map<string, { indices: Uint32Array; falls: Float64Array }>();
+const BEVEL_MASKS = 16;
+
+/** The height-channel indices along the card's edge and how far each falls. */
+function bevelMask(width: number, height: number, radius: number, bevel: number): { indices: Uint32Array; falls: Float64Array } {
+	const key = `${width}x${height}:${radius}:${bevel}`;
+	const cached = bevelMasks.get(key);
+	if (cached) return cached;
 	const drop = BEVEL_DEPTH / (2 * RELIEF_RANGE) * 255;
 	const halfX = width / 2;
 	const halfY = height / 2;
 	const r = Math.min(radius, halfX, halfY);
+	const indices: number[] = [];
+	const falls: number[] = [];
 	for (let y = 0; y < height; y += 1) {
 		const qy = Math.abs(y + 0.5 - halfY) - (halfY - r);
 		for (let x = 0; x < width; x += 1) {
@@ -673,9 +717,12 @@ export function bevelEdge(data: Uint8Array, width: number, height: number, radiu
 			// Distance inside the rounded card outline.
 			const inside = r - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
 			if (inside >= bevel) continue;
-			const fall = (1 - Math.max(inside, 0) / bevel) ** 2;
-			const index = (y * width + x) * 4;
-			data[index] = Math.max(0, Math.round(data[index]! - drop * fall));
+			indices.push((y * width + x) * 4);
+			falls.push(drop * (1 - Math.max(inside, 0) / bevel) ** 2);
 		}
 	}
+	const mask = { indices: Uint32Array.from(indices), falls: Float64Array.from(falls) };
+	if (bevelMasks.size >= BEVEL_MASKS) bevelMasks.delete(bevelMasks.keys().next().value!);
+	bevelMasks.set(key, mask);
+	return mask;
 }

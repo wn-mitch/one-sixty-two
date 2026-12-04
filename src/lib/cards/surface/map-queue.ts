@@ -22,6 +22,17 @@ export function fitted(card: HTMLElement): boolean {
 	return roots.every(root => !root.hasAttribute('data-fit-state') || root.dataset.fitState === 'settled');
 }
 
+/**
+ * Whether every image the map would paint is settled: the card's image index has loaded (a card marks a pending
+ * index with `data-media="loading"` and announces when it settles) and each image has loaded or failed. Each of
+ * those events reaches the engine as an invalidation, so the card is queued again then.
+ */
+function imagesSettled(card: HTMLElement): boolean {
+	if (card.dataset.media === 'loading') return false;
+	for (const image of card.getElementsByTagName('img')) if (!image.complete) return false;
+	return true;
+}
+
 export class SurfaceMapQueue {
 	readonly #renderer: LightRenderer;
 	readonly #resolve: (key: string) => { card: HTMLElement; options?: SurfaceMapOptions } | null;
@@ -81,9 +92,9 @@ export class SurfaceMapQueue {
 					this.#pending.delete(key);
 					continue;
 				}
-				// A later fit event queues the card again.
+				// A later fit or image load event queues the card again, so a map is painted once its card has settled.
 				const { card } = source;
-				if (!fitted(card)) continue;
+				if (!fitted(card) || !imagesSettled(card)) continue;
 				this.#pending.delete(key);
 				const tier = (card.dataset.finish ?? 'base') as Finish;
 				const map = buildSurfaceMap(card, tier, card.dataset.card as CardEra, this.#scale, { ...this.#options, ...source.options });

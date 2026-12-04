@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { selectLogo, selectPhoto, validateMedia } from './client.ts';
+import { clientMedia, selectLogo, selectPhoto, validateMedia } from './client.ts';
 import type { MediaAsset, MediaManifest, PlayerPhoto } from './types.ts';
 
 const version = 'a'.repeat(64);
@@ -111,6 +111,14 @@ describe('generated image provenance validation', () => {
  });
 });
 
+it('strips review provenance from the game index and keeps it valid without it', () => {
+ const full = manifest();
+ const index = clientMedia(full);
+ expect(() => validateMedia(index, version, { provenance: false })).not.toThrow();
+ expect(JSON.stringify(index)).not.toMatch(/evidence|Evidence|sourceChecksum/);
+ expect(index.players.anonymous.photos[0].url).toBe(full.players.anonymous.photos[0].url);
+});
+
 it('refreshes the mutable image pointer after a failed manifest publication', async () => {
  vi.resetModules();
  const nextVersion = 'c'.repeat(64);
@@ -120,8 +128,8 @@ it('refreshes the mutable image pointer after a failed manifest publication', as
    const current = ++pointerReads === 1 ? version : nextVersion;
    return Response.json({ schemaVersion: 2, version: current, manifestUrl: `/media/${current}/manifest.json` });
   }
-  return url === `/media/${nextVersion}/manifest.json`
-   ? Response.json(manifest(nextVersion)) : new Response(null, { status: 404 });
+  return url === `/media/${nextVersion}/client.json`
+   ? Response.json(clientMedia(manifest(nextVersion))) : new Response(null, { status: 404 });
  }));
  try {
   // Fresh module-scoped promise caches require loading after reset; a static import retains prior state.

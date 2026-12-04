@@ -77,6 +77,7 @@ export class WallLight {
 		this.#observer.observe(stage);
 		stage.addEventListener('cards:fitted', this.#onCardChanged);
 		stage.addEventListener('load', this.#onCardChanged, true);
+		stage.addEventListener('error', this.#onCardChanged, true);
 		stage.addEventListener('cards:appearance', this.#onAppearance);
 		this.#registration = autonomousMotion.register(stage, {
 			// A raised card holds the page's ambient light still until it lands again.
@@ -249,6 +250,7 @@ export class WallLight {
 		this.#observer.disconnect();
 		this.#stage.removeEventListener('cards:fitted', this.#onCardChanged);
 		this.#stage.removeEventListener('load', this.#onCardChanged, true);
+		this.#stage.removeEventListener('error', this.#onCardChanged, true);
 		this.#stage.removeEventListener('cards:appearance', this.#onAppearance);
 		this.#registration.unregister();
 		this.#renderer.destroy();

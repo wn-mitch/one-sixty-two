@@ -20,7 +20,32 @@ function asset(value: unknown, version: string): value is MediaAsset {
   && typeof value.credit === 'string' && !!value.credit.trim()
   && (value.sourceChecksum === undefined || (typeof value.sourceChecksum === 'string' && /^[a-f0-9]{64}$/.test(value.sourceChecksum)));
 }
-export function validateMedia(value: unknown, version: string): asserts value is MediaManifest {
+/** Review provenance only the credits page shows; the game's index leaves it out. */
+const PROVENANCE = ['evidence', 'captureEvidenceUrl', 'identityEvidenceUrl', 'sourceChecksum'] as const;
+
+/**
+ * The image index the game loads: the full manifest without per-photo review provenance (evidence links,
+ * source checksums and framing notes), about a third of its size. The credits page loads the full manifest.
+ */
+export function clientMedia(manifest: MediaManifest): MediaManifest {
+ const lean = <T extends PlayerPhoto>(photo: T): T => {
+  const copy = { ...photo };
+  for (const key of PROVENANCE) delete copy[key];
+  if (copy.framing) {
+   const { notes: _notes, sourceChecksum: _checksum, ...framing } = copy.framing;
+   copy.framing = framing;
+  }
+  return copy;
+ };
+ return {
+  ...manifest,
+  teams: Object.fromEntries(Object.entries(manifest.teams).map(([id, team]) => [id, team.photos ? { ...team, photos: team.photos.map(lean) } : team])),
+  players: Object.fromEntries(Object.entries(manifest.players).map(([id, player]) => [id, { ...player, photos: player.photos.map(lean) }]))
+ };
+}
+
+/** `provenance: false` accepts the game's index, whose reviewed photos carry no evidence. */
+export function validateMedia(value: unknown, version: string, { provenance = true }: { provenance?: boolean } = {}): asserts value is MediaManifest {
  if (!record(value) || (value.schemaVersion !== 2 && value.schemaVersion !== 3) || value.version !== version
   || !/^[a-f0-9]{64}$/.test(version) || typeof value.dataVersion !== 'string'
   || typeof value.modifications !== 'string' || !value.modifications.trim()
@@ -47,12 +72,12 @@ export function validateMedia(value: unknown, version: string): asserts value is
      || typeof photo.sourceId !== 'string' || !photo.sourceId.trim() || sources.has(photo.sourceId)
      || !reusablePhotoLicense(photo.license) || !isCaptureDate(photo.captureDate)
      || (photo.captureDate.kind === 'exact' ? photo.year !== photo.captureDate.year : photo.year !== undefined)
-     || (photo.captureDate.kind !== 'unknown' && !httpsUrl(photo.captureEvidenceUrl))
+     || (provenance && photo.captureDate.kind !== 'unknown' && !httpsUrl(photo.captureEvidenceUrl))
      || !['mlb', 'minor', 'other'].includes(String(photo.uniform)) || !['playing', 'later'].includes(String(photo.context))
      || (photo.crop !== undefined && !isPhotoCrop(photo.crop))
-     || !record(photo.evidence) || !['identityUrl', 'uniformUrl', 'contextUrl', 'rightsUrl'].every(key => httpsUrl(photo.evidence && (photo.evidence as Record<string, unknown>)[key]))
+     || (provenance && (!record(photo.evidence) || !['identityUrl', 'uniformUrl', 'contextUrl', 'rightsUrl'].every(key => httpsUrl(photo.evidence && (photo.evidence as Record<string, unknown>)[key]))
      || typeof photo.evidence.rightsBasis !== 'string' || !photo.evidence.rightsBasis.trim()
-     || !['sourceChecksum', 'snapshotChecksum'].every(key => /^[a-f0-9]{64}$/.test(String((photo.evidence as Record<string, unknown>)[key])))) {
+     || !['sourceChecksum', 'snapshotChecksum'].every(key => /^[a-f0-9]{64}$/.test(String((photo.evidence as Record<string, unknown>)[key])))))) {
      throw new Error('Team photo review evidence is incompatible');
     }
     sources.add(photo.sourceId);
@@ -81,11 +106,11 @@ export function validateMedia(value: unknown, version: string): asserts value is
     if (photo.review !== 'legacy') {
      const evidence = photo.evidence;
      if (photo.review !== 'approved' || !reusablePhotoLicense(photo.license) || !['mlb', 'minor', 'other'].includes(String(photo.uniform))
-      || (photo.captureDate.kind !== 'unknown' && !httpsUrl(photo.captureEvidenceUrl))
-      || !['playing', 'later'].includes(String(photo.context)) || !record(evidence)
+      || !['playing', 'later'].includes(String(photo.context))
+      || (provenance && ((photo.captureDate.kind !== 'unknown' && !httpsUrl(photo.captureEvidenceUrl)) || !record(evidence)
       || !['identityUrl', 'uniformUrl', 'contextUrl', 'rightsUrl'].every(key => httpsUrl(evidence[key]))
       || typeof evidence.rightsBasis !== 'string' || !evidence.rightsBasis.trim()
-      || !['sourceChecksum', 'snapshotChecksum'].every(key => /^[a-f0-9]{64}$/.test(String(evidence[key])))) {
+      || !['sourceChecksum', 'snapshotChecksum'].every(key => /^[a-f0-9]{64}$/.test(String(evidence[key])))))) {
       throw new Error('Portrait review evidence is incompatible');
      }
     }
@@ -101,16 +126,28 @@ export function validateMedia(value: unknown, version: string): asserts value is
  }
 }
 let loadedIndex: Promise<MediaManifest> | undefined;
+let loadedFull: Promise<MediaManifest> | undefined;
+/** The game's image index, without review provenance. */
 export function loadMedia(): Promise<MediaManifest> {
- if (!loadedIndex) loadedIndex = readMedia().catch(error => { loadedIndex = undefined; throw error; });
+ if (!loadedIndex) loadedIndex = readMedia(false).catch(error => { loadedIndex = undefined; throw error; });
  return loadedIndex;
 }
-async function readMedia(): Promise<MediaManifest> {
+/** The full image manifest with every photo's review evidence, for the credits page. */
+export function loadMediaWithProvenance(): Promise<MediaManifest> {
+ if (!loadedFull) loadedFull = readMedia(true).catch(error => { loadedFull = undefined; throw error; });
+ return loadedFull;
+}
+async function readMedia(provenance: boolean): Promise<MediaManifest> {
  const pointer = await fetchJson<MediaPointer>('/media/current.json', value => {
   if (!value || ![2, 3].includes(value.schemaVersion) || !/^[a-f0-9]{64}$/.test(value.version)
    || value.manifestUrl !== `/media/${value.version}/manifest.json`) throw new Error('Image version is incompatible');
  });
- return fetchJson<MediaManifest>(pointer.manifestUrl, value => validateMedia(value, pointer.version));
+ const url = provenance ? pointer.manifestUrl : clientMediaUrl(pointer.version);
+ return fetchJson<MediaManifest>(url, value => validateMedia(value, pointer.version, { provenance }));
+}
+/** Where a media version's game index sits beside its full manifest. */
+export function clientMediaUrl(version: string): string {
+ return `/media/${version}/client.json`;
 }
 /** Schema 3 uses the uniform policy; schema 2 retains its original selection semantics. */
 export function selectPhoto(media: MediaManifest | null | undefined, playerId: string, year: number, franchiseId?: string): PlayerPhoto | null {

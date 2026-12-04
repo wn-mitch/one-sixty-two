@@ -103,7 +103,7 @@
 		</div>
 	</header>
 	{#if shopState.notice}<p class="notice" role="status">{shopState.notice}</p>{/if}
-	{#if !snapshot && !shopState.notice}<p role="status">Loading finishes…</p>{/if}
+	{#if !snapshot && !shopState.notice}<p class="loading" role="status">Loading finishes…</p>{/if}
 	{#if cardNotice}<p class="muted" role="status">{cardNotice}</p>{/if}
 
 	{#if snapshot}
@@ -132,5 +132,7 @@
 	h1 { font-size: var(--text-2xl); }
 	.wallet { display: grid; justify-items: end; gap: 2px; }
 	.balance { font-size: var(--text-xl); }
+	/* Holds the rack's place, so the help and footer do not jump down when the finishes arrive. */
+	.loading { min-height: min(100svh, 60rem); }
 	.factory-help { border-top: 1px solid var(--border); color: var(--muted); font-size: var(--text-sm); }
 </style>

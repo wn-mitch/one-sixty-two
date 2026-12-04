@@ -69,7 +69,7 @@ describe('reviewed image acquisition and offline compilation', () => {
 		const media = join(root, 'static/media');
 		for (const version of versions) {
 			await mkdir(join(media, version), { recursive: true });
-			await writeFile(join(media, version, 'manifest.json'), JSON.stringify({ version,
+			await writeFile(join(media, version, 'manifest.json'), JSON.stringify({ version, teams: {}, players: {},
 				...(version === versions[0] ? { photo: `/media/${versions[2]}/portrait.webp` } : {}) }));
 		}
 		for (const [i, name] of ['current', 'previous'].entries()) await writeFile(join(media, `${name}.json`), JSON.stringify({ version: versions[i], manifestUrl: `/media/${versions[i]}/manifest.json` }));
@@ -89,6 +89,8 @@ describe('reviewed image acquisition and offline compilation', () => {
 		expect(await packageGeneratedAssets(root)).toBe(1);
 		for (const version of versions.slice(0, 3)) expect(await readFile(join(output, 'media', version, 'manifest.json'), 'utf8')).toContain(version);
 		await expect(readFile(join(output, 'media', versions[3], 'manifest.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+		// The game's image index is written for a rollback version published before it existed.
+		expect(JSON.parse(await readFile(join(output, 'media', versions[1], 'client.json'), 'utf8')).version).toBe(versions[1]);
 		expect(JSON.parse(await readFile(join(output, 'media/current.json'), 'utf8')).version).toBe(versions[0]);
 		for (const section of ['data', 'rankings']) expect(await readFile(join(output, section, 'v1/file.json'), 'utf8')).toBe(section);
 		expect(await readFile(join(media, versions[3], 'manifest.json'), 'utf8')).toBe('local archive');

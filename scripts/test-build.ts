@@ -14,7 +14,7 @@ const root = process.cwd();
 const stampPath = join(root, '.cache/test-build-fingerprint');
 const versioned = /(?:^|\/)[a-f0-9]{64}(?:\/|$)/;
 const testOnly = /\.(?:test|spec|e2e)\.[jt]s$|\.stories\.(?:svelte|[jt]s)$|^scripts\/test-/;
-const patterns = ['src/**/*', 'scripts/**/*', 'static/**/*', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'wrangler.jsonc'];
+const patterns = ['src/**/*', 'scripts/**/*', 'static/**/*', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'wrangler.jsonc', '_headers'];
 
 async function fingerprint(): Promise<string> {
 	const files: string[] = [];

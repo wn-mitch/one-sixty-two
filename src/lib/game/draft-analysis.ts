@@ -13,6 +13,8 @@ export interface DraftAnalysis {
  unusedSeasons: Set<string>;
  plentiful: boolean;
  viability: Map<string, boolean>;
+ /** Legal candidates by roll key ('' for every roll), filled by `legalCandidates` in draft.ts. */
+ legal: Map<string, Candidate[]>;
 }
 
 /**
@@ -227,7 +229,8 @@ export function analyzeDraft(draft: Draft, manifest: Manifest): DraftAnalysis {
   plentiful: policy.uniqueFranchises
    ? jointPoolIsPlentiful(unused, slots)
    : playerPoolIsPlentiful(unused, slots),
-  viability: new Map<string, boolean>()
+  viability: new Map<string, boolean>(),
+  legal: new Map<string, Candidate[]>()
  };
  byPicks.set(key, analysis);
  return analysis;

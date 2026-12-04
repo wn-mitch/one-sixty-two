@@ -404,6 +404,8 @@
 		.awards-share > :global(.rest-hand) { grid-area: hand; }
 		.awards-share > :global(.collection-drawer) { grid-area: collection; }
 	}
+	/* Below the fold on arrival: the browser skips their layout and paint until they near the viewport. */
+	.season-review, .game-log { content-visibility: auto; contain-intrinsic-size: auto 60rem; }
 	.season-review { display: grid; gap: var(--space-6); min-width: 0; }
 	.review-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); padding-top: var(--space-5); border-top: 1px solid var(--border); }
 	.review-heading h3 { font-size: var(--text-xl); }

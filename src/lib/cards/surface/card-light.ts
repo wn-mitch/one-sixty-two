@@ -161,6 +161,8 @@ export class LightEngine {
 		});
 		document.addEventListener('cards:fitted', this.#onCardChanged);
 		document.addEventListener('load', this.#onCardChanged, true);
+		// A broken image settles its card too; the map paints without it.
+		document.addEventListener('error', this.#onCardChanged, true);
 	}
 
 	#onCardChanged = (event: Event) => {

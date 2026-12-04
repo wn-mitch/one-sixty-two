@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join, normalize, sep } from 'node:path';
 import type { MediaManifest, MediaPointer } from '../src/lib/media/types.ts';
-import { validateMedia } from '../src/lib/media/client.ts';
+import { clientMedia, clientMediaUrl, validateMedia } from '../src/lib/media/client.ts';
 import { acquireTables, CHECKSUMS, SOURCE_COMMIT } from './data/acquire.ts';
 import { canonicalJSON } from './data/compile.ts';
 import { atomicWrite, digest } from './media/cache.ts';
@@ -99,7 +99,16 @@ if (dataManifest.dataVersion !== dataPointer.dataVersion || !Array.isArray(dataM
 	throw new Error('Current statistical manifest does not match its pointer');
 }
 const compilerHash = await compilerFingerprint(dataManifestPath);
+/** Writes the game's image index (the manifest without review provenance) beside the full manifest. */
+async function writeClientIndex(manifest: MediaManifest): Promise<void> {
+	const index = clientMedia(manifest);
+	validateMedia(index, manifest.version, { provenance: false });
+	await atomicWrite(join(root, 'static', clientMediaUrl(manifest.version).replace(/^\//, '')), `${canonicalJSON(index)}\n`);
+}
+
 if (!offline && await canReusePrepared(compilerHash, dataManifest.dataVersion)) {
+	const prepared = await readJson<PreparedCache>(preparedPath, 'prepared media record');
+	await writeClientIndex(await readJson<MediaManifest>(join(outputDir, prepared.version, 'manifest.json'), 'generated media manifest'));
 	console.log(`[media] Reusing verified generated media for statistical data ${dataManifest.dataVersion}`);
 	process.exit(0);
 }
@@ -158,6 +167,7 @@ const pointer: MediaPointer = {
 	manifestUrl: `/media/${generated.manifest.version}/manifest.json`
 };
 validateMedia(generated.manifest, generated.manifest.version);
+await writeClientIndex(generated.manifest);
 try {
 	const previous = JSON.parse(await readFile(join(outputDir, 'current.json'), 'utf8')) as MediaPointer;
 	if (previous.version !== pointer.version) await atomicWrite(join(outputDir, 'previous.json'), `${canonicalJSON(previous)}\n`);

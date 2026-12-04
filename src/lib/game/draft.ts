@@ -107,13 +107,20 @@ export function availableCandidates(draft: Draft, manifest: Manifest, roll: Roll
  return legalCandidates(analyzeDraft(draft, manifest), roll);
 }
 
+/** Kept per analysis and roll: the board asks again on every render, and the pool has tens of thousands of seasons. */
 function legalCandidates(analysis: DraftAnalysis, roll: Roll | null): Candidate[] {
- return analysis.unused.filter(candidate => {
-  if (roll && !rollContains(roll, candidate)) return false;
-  return analysis.slots.some(slot =>
-   candidate.eligibleSlots.includes(slot) && isViableForSlot(analysis, candidate, slot)
-  );
- });
+ const key = roll ? rollKey(roll) : '';
+ let legal = analysis.legal.get(key);
+ if (!legal) {
+  legal = analysis.unused.filter(candidate => {
+   if (roll && !rollContains(roll, candidate)) return false;
+   return analysis.slots.some(slot =>
+    candidate.eligibleSlots.includes(slot) && isViableForSlot(analysis, candidate, slot)
+   );
+  });
+  analysis.legal.set(key, legal);
+ }
+ return legal;
 }
 
 /**

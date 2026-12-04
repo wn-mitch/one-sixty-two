@@ -115,7 +115,7 @@ function installFixture(data: Manifest, profiles: Profile[], options: { failedCh
 	routes.set('/media/current.json', () => options.mediaFailure
 		? new Response('failed', { status: 503 })
 		: Response.json({ schemaVersion: 2, version: mediaVersion, manifestUrl: `/media/${mediaVersion}/manifest.json` }));
-	routes.set(`/media/${mediaVersion}/manifest.json`, () => Response.json(mediaManifest(mediaVersion, data.dataVersion)));
+	routes.set(`/media/${mediaVersion}/client.json`, () => Response.json(mediaManifest(mediaVersion, data.dataVersion)));
 	routes.set('/rankings/current.json', () => options.rankingsFailure
 		? new Response('failed', { status: 503 })
 		: Response.json({ schemaVersion: 1, dataVersion: data.dataVersion, rankingVersion, manifestUrl: `/rankings/${rankingVersion}/manifest.json` }));

@@ -105,6 +105,13 @@
   LightEngine.shared()?.dirty(light);
   root?.dispatchEvent(new CustomEvent('cards:appearance', { bubbles: true }));
  });
+ // A card waiting on its image index paints its surface map once the index settles (see map-queue), so it says when.
+ let mediaWas: string | undefined;
+ $effect(() => {
+  const status = s.mediaStatus;
+  if (mediaWas === 'loading' && status !== 'loading') root?.dispatchEvent(new Event('cards:fitted', { bubbles: true }));
+  mediaWas = status;
+ });
  const shownStickers = $derived(face === 'front' && !compact && !thumbnail && !capture && (stickers || appSettings.showStickers) ? stickers ?? cardStickers(s.seasonId) : undefined);
  // Stickers print under the light, so a lit card repaints its map when they are placed, moved or hidden.
  $effect(() => {
@@ -120,6 +127,7 @@
  data-card={s.era}
  data-face={face}
  data-finish={s.fin.tier}
+ data-media={s.mediaStatus}
  data-identity={`${s.full}|${s.year}|${s.team}|${s.pos}`}
  data-film={shownAppearance.film}
  data-plate={shownAppearance.plate}
