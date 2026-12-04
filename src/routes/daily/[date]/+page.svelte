@@ -111,7 +111,7 @@
 			<a href={`/daily/${data.date}?board=month`} aria-current={monthly ? 'page' : undefined}>{monthLabel(month, true)} · Ball Knower</a>
 		</nav>
 		{#if monthly}
-			{#if monthView}<p class="lede">{monthView.total === 0 ? 'No one has played yet.' : monthView.preliminary ? `No one ranked yet; ${count(monthView.total)} ${monthView.total === 1 ? 'player' : 'players'} on pace.` : `${count(monthView.total)} ranked${monthView.final ? '' : ' so far'}.`} The month's best daily players.</p>{/if}
+			{#if monthView}<p class="lede">{monthView.total === 0 ? 'No one has played yet.' : monthView.preliminary ? `No one ranked yet; ${count(monthView.total)} ${monthView.total === 1 ? 'player' : 'players'} so far.` : `${count(monthView.total)} ranked${monthView.final ? '' : ' so far'}.`} The month's best daily players.</p>{/if}
 		{:else if view}
 			<p class="lede">{view.total === 0 ? 'No runs yet.' : `${count(view.total)} daily ${view.total === 1 ? 'run' : 'runs'}${view.final ? '' : ' so far'}.`} Entries appear once verified automatically.</p>
 		{/if}

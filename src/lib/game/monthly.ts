@@ -1,6 +1,7 @@
 /**
  * The monthly Ball Knower board: each device's best `MONTH_BEST` verified dailies of a New York calendar month,
- * averaged as wins per day, ties broken on their run differential. A device ranks once it has that many days.
+ * totalled, ties broken on runs scored, then fewest runs allowed. A device ranks once it has that many days; until
+ * any device has, a preliminary board ranks every device on its totals so far.
  */
 export const MONTH_BEST = 10;
 /** Rows on the monthly board; a finished month's place within it is an honour the share images can print. */
@@ -35,17 +36,18 @@ export function perDay(wins: number, days: number): string {
 	return (wins / days).toFixed(1);
 }
 
-/** One device on a month's board. `wins` and `runDiff` sum its best `MONTH_BEST` days. */
+/** One device on a month's board. `wins`, `runsFor` and `runsAgainst` sum its best `MONTH_BEST` days. */
 export interface MonthlyRow {
 	/** The public id of the device's latest counted daily that month, so a device can find its own row. */
 	entry: string;
 	/** The device's latest accepted board name; null shows as Anonymous. */
 	name: string | null;
-	/** Ties on wins and run differential share the better place. */
+	/** Ties on wins, runs and runs allowed share the better place. */
 	place: number;
 	days: number;
 	wins: number;
-	runDiff: number;
+	runsFor: number;
+	runsAgainst: number;
 }
 
 /** One of this device's dailies that month: counted once verified; a live day's run may still be checked. */
@@ -67,14 +69,15 @@ export interface MonthlyStanding {
 	days: number;
 	/** Sums over the best `min(days, MONTH_BEST)` counted days. */
 	wins: number;
-	runDiff: number;
+	runsFor: number;
+	runsAgainst: number;
 	/** True with `MONTH_BEST` counted days; before that `place` is where the current pace would rank. */
 	ranked: boolean;
-	/** Nobody has `MONTH_BEST` days yet: `place` and `ahead` are on the preliminary board, by pace. */
+	/** Nobody has `MONTH_BEST` days yet: `place` and `ahead` are on the preliminary board, by totals so far. */
 	preliminary: boolean;
 	/** Null without a counted day. */
 	place: number | null;
-	/** The device just ahead on the board, by pace; null in first place or without a counted day. */
+	/** The device just ahead on the board; null in first place or without a counted day. */
 	ahead: MonthlyRow | null;
 	runs: MonthlyRun[];
 }
@@ -86,10 +89,11 @@ export interface MonthlyBoardView {
 	month: string;
 	/** True once the month's last daily has closed and the board no longer changes. */
 	final: boolean;
-	/** Nobody has `MONTH_BEST` counted days yet, so `board` lists every device by its pace so far. */
+	/** Nobody has `MONTH_BEST` counted days yet, so `board` lists every device by its totals so far. */
 	preliminary: boolean;
 	/** Devices on the board: ranked ones, or every device on a preliminary board. */
 	total: number;
+	/** Every device on the board, best first. */
 	board: MonthlyRow[];
 }
 
@@ -141,18 +145,18 @@ export function standingLines(me: MonthlyStanding, month: string, today: string)
 	const needed = MONTH_BEST - me.days;
 	const left = daysLeft(month, today, me.runs.some(run => run.date === today));
 	const status = me.ranked
-		? `#${me.place} · ${perDay(me.wins, MONTH_BEST)} wins a day over your best ${MONTH_BEST}`
+		? `#${me.place} · ${me.wins} wins over your best ${MONTH_BEST}`
 		: `${me.days} of ${MONTH_BEST} days · ${needed > left ? `${needed} more needed, ${left} left this month` : `${needed} more to rank`}`;
 	if (me.place === null) return { status, gap: null };
 	const pace = perDay(me.wins, counted);
-	if (!me.ahead) return { status, gap: me.ranked ? 'Leading the month' : me.preliminary ? `Leading the preliminary board at ${pace} wins a day` : `Your ${pace}-win pace would lead the board` };
+	if (!me.ahead) return { status, gap: me.ranked ? 'Leading the month' : me.preliminary ? `Leading the preliminary board with ${me.wins} wins` : `Your ${pace}-win pace would lead the board` };
 	const who = `${me.ahead.name ?? 'Anonymous'} (#${me.ahead.place})`;
-	const behind = me.ahead.wins / Math.min(me.ahead.days, MONTH_BEST) - me.wins / counted;
-	const amount = behind < 0.05 ? 'Just' : `${behind.toFixed(1)} wins a day`;
-	if (me.ranked) {
+	if (me.ranked || me.preliminary) {
 		const wins = me.ahead.wins - me.wins;
-		return { status, gap: wins === 0 ? `Level on wins with ${who}, behind on run differential` : `${wins} ${wins === 1 ? 'win' : 'wins'} behind ${who}` };
+		const gap = wins === 0 ? `level on wins with ${who}, behind on runs` : `${wins} ${wins === 1 ? 'win' : 'wins'} behind ${who}`;
+		return { status, gap: me.ranked ? gap[0].toUpperCase() + gap.slice(1) : `#${me.place} on the preliminary board, ${gap}` };
 	}
-	if (me.preliminary) return { status, gap: `#${me.place} on the preliminary board at ${pace} wins a day, ${amount.toLowerCase()} behind ${who}` };
+	const behind = me.ahead.wins / MONTH_BEST - me.wins / counted;
+	const amount = behind < 0.05 ? 'Just' : `${behind.toFixed(1)} wins a day`;
 	return { status, gap: `At a ${pace}-win pace you'd rank #${me.place}, ${amount.toLowerCase()} behind ${who}` };
 }

@@ -11,11 +11,11 @@ async function month() {
 	await database(bindings);
 	let entry = 0;
 	/** One daily per day from `start`, with these win totals in order. */
-	const play = async (n: number, month: string, start: number, wins: number[], extra: { diff?: number; status?: string; name?: string } = {}) => {
+	const play = async (n: number, month: string, start: number, wins: number[], extra: { runs?: number; allowed?: number; status?: string; name?: string } = {}) => {
 		const device = await deviceHash(token(n));
 		wins.forEach((w, index) => sqlite.prepare(`INSERT INTO daily_submissions (date, device, replay_id, data_version, model_version, rules_version,
-			wins, losses, runs_for, runs_against, name, status, submitted_at, entry) VALUES (?, ?, 'r', 'd', 'm', 'v', ?, ?, ?, 500, ?, ?, '', ?)`)
-			.run(`${month}-${String(start + index).padStart(2, '0')}`, device, w, 162 - w, 500 + (extra.diff ?? 100), extra.name ?? null, extra.status ?? 'verified', String(++entry).padStart(16, '0')));
+			wins, losses, runs_for, runs_against, name, status, submitted_at, entry) VALUES (?, ?, 'r', 'd', 'm', 'v', ?, ?, ?, ?, ?, ?, '', ?)`)
+			.run(`${month}-${String(start + index).padStart(2, '0')}`, device, w, 162 - w, extra.runs ?? 600, extra.allowed ?? 500, extra.name ?? null, extra.status ?? 'verified', String(++entry).padStart(16, '0')));
 	};
 	return { sqlite, bindings, play };
 }
@@ -23,11 +23,13 @@ async function month() {
 const days = (count: number, wins: number) => Array<number>(count).fill(wins);
 
 describe('monthly board', () => {
-	it('ranks devices with 10 counted days by their best 10, ties broken on run differential', async () => {
+	it('ranks devices with 10 counted days by total wins over their best 10, then runs, then fewest allowed', async () => {
 		const { bindings, play } = await month();
 		// An 11th, weaker day is dropped from the total.
 		await play(1, '2026-12', 1, [...days(10, 100), 60], { name: 'Ace' });
-		await play(2, '2026-12', 1, days(10, 100), { diff: 150 });
+		// Level on wins with Ace: more runs beats Ace, and of two level on runs too, fewer allowed goes first.
+		await play(2, '2026-12', 1, days(10, 100), { runs: 650, allowed: 520 });
+		await play(5, '2026-12', 1, days(10, 100), { runs: 650, allowed: 480 });
 		await play(3, '2026-12', 1, days(10, 101));
 		// Nine days do not rank, however good; unverified and rejected days do not count.
 		await play(4, '2026-12', 1, days(9, 140));
@@ -35,27 +37,31 @@ describe('monthly board', () => {
 		await play(4, '2026-12', 11, [140], { status: 'rejected' });
 
 		const view = await monthlyBoard(bindings, '2026-12', NOW);
-		expect(view).toMatchObject({ final: false, preliminary: false, total: 3 });
-		expect(view.board.map(row => [row.place, row.name, row.days, row.wins, row.runDiff])).toEqual([
-			[1, null, 10, 1010, 1000], [2, null, 10, 1000, 1500], [3, 'Ace', 11, 1000, 1000]
+		expect(view).toMatchObject({ final: false, preliminary: false, total: 4 });
+		expect(view.board.map(row => [row.place, row.name, row.days, row.wins, row.runsFor, row.runsAgainst])).toEqual([
+			[1, null, 10, 1010, 6000, 5000], [2, null, 10, 1000, 6500, 4800], [3, null, 10, 1000, 6500, 5200], [4, 'Ace', 11, 1000, 6000, 5000]
 		]);
 	});
 
-	it('shows every device by pace on a preliminary board until one has 10 days', async () => {
+	it('shows every device by total wins on a preliminary board until one has 10 days', async () => {
 		const { bindings, play } = await month();
-		// Pace is over each device's days so far: 2 days at 140 beats 9 days whose total is far larger.
-		await play(1, '2026-12', 1, days(9, 120), { name: 'Grinder' });
-		await play(2, '2026-12', 1, [140, 140], { name: 'Hot' });
-		await play(3, '2026-12', 1, [130]);
+		// Totals so far: more days played with lower wins a day still lead.
+		await play(1, '2026-12', 1, [120, 120, 120], { name: 'Grinder' });
+		await play(2, '2026-12', 1, [150, 150], { name: 'Hot' });
+		await play(3, '2026-12', 1, [155]);
+		// Every device is listed, past the 25 honour places, so each can find its own row.
+		for (let n = 10; n < 40; n++) await play(n, '2026-12', 1, [100]);
 
 		const view = await monthlyBoard(bindings, '2026-12', NOW);
-		expect(view).toMatchObject({ preliminary: true, total: 3 });
-		expect(view.board.map(row => [row.place, row.name, row.days])).toEqual([[1, 'Hot', 2], [2, null, 1], [3, 'Grinder', 9]]);
-		const { me } = await monthlyView(bindings, '2026-12', { token: token(1) }, NOW);
-		expect(me).toMatchObject({ ranked: false, preliminary: true, place: 3, ahead: { place: 2, days: 1, wins: 130 } });
+		expect(view).toMatchObject({ preliminary: true, total: 33 });
+		expect(view.board).toHaveLength(33);
+		expect(view.board.slice(0, 3).map(row => [row.place, row.name, row.days, row.wins])).toEqual([[1, 'Grinder', 3, 360], [2, 'Hot', 2, 300], [3, null, 1, 155]]);
+		const { me } = await monthlyView(bindings, '2026-12', { token: token(2) }, NOW);
+		expect(me).toMatchObject({ ranked: false, preliminary: true, place: 2, ahead: { name: 'Grinder', place: 1, wins: 360 } });
+		expect((await monthlyView(bindings, '2026-12', { token: token(39) }, NOW)).me).toMatchObject({ place: 4 });
 
 		// One device reaching 10 days ends the preliminary board.
-		await play(1, '2026-12', 10, [100]);
+		await play(1, '2026-12', 4, days(7, 100));
 		expect(await monthlyBoard(bindings, '2026-12', NOW)).toMatchObject({ preliminary: false, total: 1 });
 	});
 
