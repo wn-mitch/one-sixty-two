@@ -64,7 +64,7 @@
 		<header class="guide-header">
 			<div>
 				<h2 id={titleId}>Baseball &amp; card guide</h2>
-				<p class="subtitle">New to baseball? Here is everything you need to pick a great team.</p>
+				<p class="subtitle">New to baseball? Here is everything you need to pick a great team. <a href="/how-to-play" onclick={close}>Full how to play</a></p>
 			</div>
 			<button type="button" class="close-button" aria-label="Close baseball guide" onclick={close}>×</button>
 		</header>
@@ -139,7 +139,7 @@
 		</div>
 
 		<footer class="guide-footer">
-			<a class="button secondary" href="/how-to-play" onclick={close}>Full how-to-play guide</a>
+			<a class="button secondary" href="/how-to-play" onclick={close}>Full how to play</a>
 			<button type="button" class="primary" onclick={close}>Back to game</button>
 		</footer>
 	</div>
@@ -202,6 +202,7 @@
 	}
 	.guide-header h2 { margin: 0; font-size: var(--text-xl); }
 	.subtitle { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--text-sm); }
+	.subtitle a { color: var(--accent); font-weight: 650; white-space: nowrap; }
 	.close-button { min-width: 2.75rem; padding-inline: 0; font-size: 1.5rem; line-height: 1; }
 	.guide-body {
 		display: grid;

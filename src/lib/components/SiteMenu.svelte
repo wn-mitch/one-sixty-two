@@ -72,7 +72,6 @@
 		{/each}
 		{#if onNew}<button type="button" onclick={() => { close(); onNew?.(); }}>New draft</button>{/if}
 		<button type="button" onclick={openSettings}>Settings</button>
-		<a href="/how-to-play">How to play</a>
 		<button type="button" onclick={openGuide}>Baseball guide</button>
 		<button type="button" onclick={openUpdates}>What's new</button>
 		<a href="/factory">Card factory</a>
