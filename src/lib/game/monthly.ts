@@ -2,7 +2,7 @@
  * The monthly Ball Knower board: each device's best `MONTH_BEST` verified dailies of a New York calendar month,
  * averaged as wins per day, ties broken on their run differential. A device ranks once it has that many days.
  */
-export const MONTH_BEST = 15;
+export const MONTH_BEST = 10;
 /** Rows on the monthly board; a finished month's place within it is an honour the share images can print. */
 export const MONTHLY_BOARD_SIZE = 25;
 
@@ -70,9 +70,11 @@ export interface MonthlyStanding {
 	runDiff: number;
 	/** True with `MONTH_BEST` counted days; before that `place` is where the current pace would rank. */
 	ranked: boolean;
+	/** Nobody has `MONTH_BEST` days yet: `place` and `ahead` are on the preliminary board, by pace. */
+	preliminary: boolean;
 	/** Null without a counted day. */
 	place: number | null;
-	/** The ranked device just ahead, by pace; null in first place or without a counted day. */
+	/** The device just ahead on the board, by pace; null in first place or without a counted day. */
 	ahead: MonthlyRow | null;
 	runs: MonthlyRun[];
 }
@@ -84,7 +86,9 @@ export interface MonthlyBoardView {
 	month: string;
 	/** True once the month's last daily has closed and the board no longer changes. */
 	final: boolean;
-	/** Ranked devices. */
+	/** Nobody has `MONTH_BEST` counted days yet, so `board` lists every device by its pace so far. */
+	preliminary: boolean;
+	/** Devices on the board: ranked ones, or every device on a preliminary board. */
 	total: number;
 	board: MonthlyRow[];
 }
@@ -118,7 +122,7 @@ export async function loadMonthly(month: string, origin: string, token: string |
 		: await fetcher(url);
 	if (!response.ok) throw new Error(response.status === 404 ? 'That month has no board.' : `Monthly standings answered ${response.status}`);
 	const view = await response.json() as MonthlyBoardView & Partial<MonthlyView>;
-	return { month, final: view.final, total: view.total, board: view.board, me: view.me ?? null, honours: view.honours ?? [] };
+	return { month, final: view.final, preliminary: view.preliminary, total: view.total, board: view.board, me: view.me ?? null, honours: view.honours ?? [] };
 }
 
 /** Daily dates left in the month from `today`, including today unless this device already played it. */
@@ -130,7 +134,7 @@ export function daysLeft(month: string, today: string, playedToday: boolean): nu
 
 /**
  * This device's month in two lines: where it stands (its place, or the days it still needs), and its gap to the
- * ranked device just ahead. Before `MONTH_BEST` days the gap compares the pace of its best days so far.
+ * device just ahead. Before `MONTH_BEST` days the gap compares the pace of its best days so far.
  */
 export function standingLines(me: MonthlyStanding, month: string, today: string): { status: string; gap: string | null } {
 	const counted = Math.min(me.days, MONTH_BEST);
@@ -141,13 +145,14 @@ export function standingLines(me: MonthlyStanding, month: string, today: string)
 		: `${me.days} of ${MONTH_BEST} days · ${needed > left ? `${needed} more needed, ${left} left this month` : `${needed} more to rank`}`;
 	if (me.place === null) return { status, gap: null };
 	const pace = perDay(me.wins, counted);
-	if (!me.ahead) return { status, gap: me.ranked ? 'Leading the month' : `Your ${pace}-win pace would lead the board` };
+	if (!me.ahead) return { status, gap: me.ranked ? 'Leading the month' : me.preliminary ? `Leading the preliminary board at ${pace} wins a day` : `Your ${pace}-win pace would lead the board` };
 	const who = `${me.ahead.name ?? 'Anonymous'} (#${me.ahead.place})`;
-	const behind = me.ahead.wins / MONTH_BEST - me.wins / counted;
+	const behind = me.ahead.wins / Math.min(me.ahead.days, MONTH_BEST) - me.wins / counted;
 	const amount = behind < 0.05 ? 'Just' : `${behind.toFixed(1)} wins a day`;
 	if (me.ranked) {
 		const wins = me.ahead.wins - me.wins;
 		return { status, gap: wins === 0 ? `Level on wins with ${who}, behind on run differential` : `${wins} ${wins === 1 ? 'win' : 'wins'} behind ${who}` };
 	}
+	if (me.preliminary) return { status, gap: `#${me.place} on the preliminary board at ${pace} wins a day, ${amount.toLowerCase()} behind ${who}` };
 	return { status, gap: `At a ${pace}-win pace you'd rank #${me.place}, ${amount.toLowerCase()} behind ${who}` };
 }

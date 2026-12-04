@@ -23,39 +23,57 @@ async function month() {
 const days = (count: number, wins: number) => Array<number>(count).fill(wins);
 
 describe('monthly board', () => {
-	it('ranks devices with 15 counted days by their best 15, ties broken on run differential', async () => {
+	it('ranks devices with 10 counted days by their best 10, ties broken on run differential', async () => {
 		const { bindings, play } = await month();
-		// A 16th, weaker day is dropped from the total.
-		await play(1, '2026-12', 1, [...days(15, 100), 60], { name: 'Ace' });
-		await play(2, '2026-12', 1, days(15, 100), { diff: 150 });
-		await play(3, '2026-12', 1, days(15, 101));
-		// Fourteen days do not rank, however good; unverified and rejected days do not count.
-		await play(4, '2026-12', 1, days(14, 140));
-		await play(4, '2026-12', 15, [140], { status: 'unverified' });
-		await play(4, '2026-12', 16, [140], { status: 'rejected' });
+		// An 11th, weaker day is dropped from the total.
+		await play(1, '2026-12', 1, [...days(10, 100), 60], { name: 'Ace' });
+		await play(2, '2026-12', 1, days(10, 100), { diff: 150 });
+		await play(3, '2026-12', 1, days(10, 101));
+		// Nine days do not rank, however good; unverified and rejected days do not count.
+		await play(4, '2026-12', 1, days(9, 140));
+		await play(4, '2026-12', 10, [140], { status: 'unverified' });
+		await play(4, '2026-12', 11, [140], { status: 'rejected' });
 
 		const view = await monthlyBoard(bindings, '2026-12', NOW);
-		expect(view).toMatchObject({ final: false, total: 3 });
+		expect(view).toMatchObject({ final: false, preliminary: false, total: 3 });
 		expect(view.board.map(row => [row.place, row.name, row.days, row.wins, row.runDiff])).toEqual([
-			[1, null, 15, 1515, 1500], [2, null, 15, 1500, 2250], [3, 'Ace', 16, 1500, 1500]
+			[1, null, 10, 1010, 1000], [2, null, 10, 1000, 1500], [3, 'Ace', 11, 1000, 1000]
 		]);
+	});
+
+	it('shows every device by pace on a preliminary board until one has 10 days', async () => {
+		const { bindings, play } = await month();
+		// Pace is over each device's days so far: 2 days at 140 beats 9 days whose total is far larger.
+		await play(1, '2026-12', 1, days(9, 120), { name: 'Grinder' });
+		await play(2, '2026-12', 1, [140, 140], { name: 'Hot' });
+		await play(3, '2026-12', 1, [130]);
+
+		const view = await monthlyBoard(bindings, '2026-12', NOW);
+		expect(view).toMatchObject({ preliminary: true, total: 3 });
+		expect(view.board.map(row => [row.place, row.name, row.days])).toEqual([[1, 'Hot', 2], [2, null, 1], [3, 'Grinder', 9]]);
+		const { me } = await monthlyView(bindings, '2026-12', { token: token(1) }, NOW);
+		expect(me).toMatchObject({ ranked: false, preliminary: true, place: 3, ahead: { place: 2, days: 1, wins: 130 } });
+
+		// One device reaching 10 days ends the preliminary board.
+		await play(1, '2026-12', 10, [100]);
+		expect(await monthlyBoard(bindings, '2026-12', NOW)).toMatchObject({ preliminary: false, total: 1 });
 	});
 
 	it('tells a device its runs, the days it still needs, its pace\'s place and the device just ahead', async () => {
 		const { bindings, play } = await month();
-		await play(1, '2026-12', 1, days(15, 110), { name: 'Leader' });
-		await play(2, '2026-12', 1, days(15, 100), { name: 'Second' });
-		await play(3, '2026-12', 1, days(15, 90));
-		// Ten counted days at 105 a day pace between the leader and second place.
-		await play(4, '2026-12', 1, days(10, 105));
-		await play(4, '2026-12', 11, [120], { status: 'unverified' });
+		await play(1, '2026-12', 1, days(10, 110), { name: 'Leader' });
+		await play(2, '2026-12', 1, days(10, 100), { name: 'Second' });
+		await play(3, '2026-12', 1, days(10, 90));
+		// Six counted days at 105 a day pace between the leader and second place.
+		await play(4, '2026-12', 1, days(6, 105));
+		await play(4, '2026-12', 7, [120], { status: 'unverified' });
 		await play(4, '2026-12', 20, [130], { status: 'unverified' });
 
 		const { me } = await monthlyView(bindings, '2026-12', { token: token(4) }, NOW);
-		expect(me).toMatchObject({ days: 10, wins: 1050, ranked: false, place: 2, ahead: { name: 'Leader', place: 1, wins: 1650 } });
+		expect(me).toMatchObject({ days: 6, wins: 630, ranked: false, preliminary: false, place: 2, ahead: { name: 'Leader', place: 1, wins: 1100 } });
 		// Best first: today's run is still being checked; an earlier day that was never checked cannot count.
 		expect(me!.runs.slice(0, 3).map(run => [run.date, run.state, run.best])).toEqual([
-			['2026-12-20', 'checking', false], ['2026-12-11', 'unchecked', false], ['2026-12-01', 'counted', true]
+			['2026-12-20', 'checking', false], ['2026-12-07', 'unchecked', false], ['2026-12-01', 'counted', true]
 		]);
 
 		const second = await monthlyView(bindings, '2026-12', { token: token(2) }, NOW);
@@ -66,10 +84,11 @@ describe('monthly board', () => {
 
 	it('awards an honour for a place on a finished month\'s board only', async () => {
 		const { bindings, play } = await month();
-		await play(1, '2026-11', 1, days(15, 100));
-		await play(2, '2026-11', 1, days(15, 110));
-		await play(1, '2026-12', 1, days(15, 120));
-		await play(3, '2026-10', 1, days(14, 120));
+		await play(1, '2026-11', 1, days(10, 100));
+		await play(2, '2026-11', 1, days(10, 110));
+		await play(1, '2026-12', 1, days(10, 120));
+		// Nine days put a device on a preliminary board, which earns no honour.
+		await play(3, '2026-10', 1, days(9, 120));
 		expect((await monthlyView(bindings, '2026-12', { token: token(1) }, NOW)).honours).toEqual([{ month: '2026-11', place: 2 }]);
 		expect((await monthlyView(bindings, '2026-12', { token: token(3) }, NOW)).honours).toEqual([]);
 		await expect(monthlyBoard(bindings, '2027-01', NOW)).rejects.toMatchObject({ status: 404 });

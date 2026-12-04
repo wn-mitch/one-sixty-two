@@ -10,7 +10,7 @@ This document specifies the daily run's shared standings and the scouting grade.
 
 Non-goals: accounts, prizes beyond cosmetic honours, and protection against a determined cheater on the percentile. The percentile trusts the client; the boards show verified runs only.
 
-The one cross-day ladder is the monthly Ball Knower board: each device's best 15 verified dailies of the calendar month, averaged as wins a day, ties broken on run differential, ranked once a device has 15 counted days. A finished month's top 25 earn a dated honour plaque for their share images. To keep it honest every run is checked while its day is live, not only the day's top N.
+The one cross-day ladder is the monthly Ball Knower board: each device's best 10 verified dailies of the calendar month, averaged as wins a day, ties broken on run differential, ranked once a device has 10 counted days. Until anyone has 10, a preliminary board ranks every device by its pace so far. A finished month's top 25 earn a dated honour plaque for their share images. To keep it honest every run is checked while its day is live, not only the day's top N.
 
 ## Trust model
 

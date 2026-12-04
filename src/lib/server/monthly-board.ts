@@ -4,9 +4,14 @@ import { DailyRequestError, database, deviceHash, isFinal, liveDates, validToken
 
 /**
  * Every device's verified dailies in the month (`?1` to `?2`), totalled over its best `MONTH_BEST` days, and the
- * devices with that many days ranked by those wins, then run differential. Verification happens on the day a run
+ * devices with that many days ranked by those wins, then run differential; the preliminary board ranks every device
+ * by its pace over its best days so far. Verification happens on the day a run
  * is played (`verifyBoard`), so a later deploy never invalidates an earlier day of the month.
  */
+/** Wins and run differential a day over a device's counted best days, for the preliminary board. */
+const PACE = `wins * 1.0 / MIN(days, ${MONTH_BEST})`;
+const DIFF_PACE = `diff * 1.0 / MIN(days, ${MONTH_BEST})`;
+
 const QUALIFIED = `WITH runs AS (
 		SELECT device, date, entry, name, name_state, wins, runs_for - runs_against AS diff,
 			ROW_NUMBER() OVER (PARTITION BY device ORDER BY wins DESC, runs_for - runs_against DESC, date) AS pick,
@@ -21,10 +26,19 @@ const QUALIFIED = `WITH runs AS (
 			(SELECT CASE WHEN named.name_state = 'shown' THEN named.name END FROM runs named
 				WHERE named.device = runs.device AND named.name IS NOT NULL ORDER BY named.date DESC LIMIT 1) AS name
 		FROM runs GROUP BY device),
-	qualified AS (SELECT *, RANK() OVER (ORDER BY wins DESC, diff DESC) AS place FROM totals WHERE days >= ${MONTH_BEST})`;
+	qualified AS (SELECT *, RANK() OVER (ORDER BY wins DESC, diff DESC) AS place FROM totals WHERE days >= ${MONTH_BEST}),
+	preliminary AS (SELECT *, RANK() OVER (ORDER BY ${PACE} DESC, ${DIFF_PACE} DESC) AS place FROM totals)`;
 
-/** Ranked devices other than `?3` whose pace beats `?5` wins and `?6` run differential over `?4` days. */
-const AHEAD = `device <> ?3 AND (wins * ?4 > ?5 * ${MONTH_BEST} OR (wins * ?4 = ?5 * ${MONTH_BEST} AND diff * ?4 > ?6 * ${MONTH_BEST}))`;
+/** Devices on `board` other than `?3` whose pace beats `?5` wins and `?6` run differential over `?4` days. */
+const AHEAD = `device <> ?3 AND (wins * ?4 > ?5 * MIN(days, ${MONTH_BEST}) OR (wins * ?4 = ?5 * MIN(days, ${MONTH_BEST}) AND diff * ?4 > ?6 * MIN(days, ${MONTH_BEST})))`;
+
+/** Until a device has `MONTH_BEST` days the month shows the preliminary board: every device, by pace so far. */
+type Board = 'qualified' | 'preliminary';
+
+async function boardOf(db: DailyDatabase, first: string, last: string): Promise<Board> {
+	const ranked = await db.prepare(`${QUALIFIED} SELECT COUNT(*) AS n FROM qualified`).bind(first, last).first<{ n: number }>();
+	return ranked?.n ? 'qualified' : 'preliminary';
+}
 
 interface Row { entry: string; name: string | null; place: number; days: number; wins: number; diff: number }
 const row = (r: Row): MonthlyRow => ({ entry: r.entry, name: r.name, place: r.place, days: r.days, wins: r.wins, runDiff: r.diff });
@@ -38,9 +52,10 @@ function checkMonth(month: string, now: Date): [string, string] {
 export async function monthlyBoard(bindings: DailyBindings, month: string, now = new Date()): Promise<MonthlyBoardView> {
 	const [first, last] = checkMonth(month, now);
 	const db = await database(bindings);
+	const board = await boardOf(db, first, last);
 	const { results } = await db.prepare(`${QUALIFIED} SELECT entry, name, place, days, wins, diff, COUNT(*) OVER () AS total
-		FROM qualified ORDER BY place, entry LIMIT ${MONTHLY_BOARD_SIZE}`).bind(first, last).all<Row & { total: number }>();
-	return { month, final: isFinal(last, now), total: results[0]?.total ?? 0, board: results.map(row) };
+		FROM ${board} ORDER BY place, days DESC, entry LIMIT ${MONTHLY_BOARD_SIZE}`).bind(first, last).all<Row & { total: number }>();
+	return { month, final: isFinal(last, now), preliminary: board === 'preliminary', total: results[0]?.total ?? 0, board: results.map(row) };
 }
 
 /** One device's month: its runs, best first, its place or its pace's place, and the ranked device just ahead. */
@@ -62,13 +77,14 @@ async function standingOf(db: DailyDatabase, month: string, device: string, now:
 	const wins = best.reduce((sum, run) => sum + run.wins, 0);
 	const runDiff = best.reduce((sum, run) => sum + run.diff, 0);
 	const base = { entry: counted.toSorted((a, b) => b.date.localeCompare(a.date))[0]?.entry ?? null, days: counted.length, wins, runDiff, ranked: counted.length >= MONTH_BEST, runs };
-	if (!best.length) return { ...base, place: null, ahead: null };
+	const board = await boardOf(db, first, last);
+	if (!best.length) return { ...base, preliminary: board === 'preliminary', place: null, ahead: null };
 	const binds = [first, last, device, best.length, wins, runDiff];
 	const [better, ahead] = await Promise.all([
-		db.prepare(`${QUALIFIED} SELECT COUNT(*) AS n FROM qualified WHERE ${AHEAD}`).bind(...binds).first<{ n: number }>(),
-		db.prepare(`${QUALIFIED} SELECT entry, name, place, days, wins, diff FROM qualified WHERE ${AHEAD} ORDER BY wins, diff LIMIT 1`).bind(...binds).first<Row>()
+		db.prepare(`${QUALIFIED} SELECT COUNT(*) AS n FROM ${board} WHERE ${AHEAD}`).bind(...binds).first<{ n: number }>(),
+		db.prepare(`${QUALIFIED} SELECT entry, name, place, days, wins, diff FROM ${board} WHERE ${AHEAD} ORDER BY ${PACE}, ${DIFF_PACE} LIMIT 1`).bind(...binds).first<Row>()
 	]);
-	return { ...base, place: 1 + (better?.n ?? 0), ahead: ahead ? row(ahead) : null };
+	return { ...base, preliminary: board === 'preliminary', place: 1 + (better?.n ?? 0), ahead: ahead ? row(ahead) : null };
 }
 
 /**
