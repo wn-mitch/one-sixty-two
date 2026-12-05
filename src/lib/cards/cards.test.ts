@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { finishFor } from './finish.ts';
+import { finishFor, finishRoleFor } from './finish.ts';
 import { contrast, INK, KRAFT, mix, PAPER, roles, STOCK } from './tokens.ts';
-import type { DefensivePosition, Profile } from '../game/types.ts';
+import type { DefensivePosition, Profile, RosterSlot } from '../game/types.ts';
 import type { MediaManifest } from '../media/types.ts';
 import { createCardViewModel, eraForYear } from './view-model.ts';
 
@@ -42,6 +42,15 @@ describe('fixed cosmetic finishes', () => {
   expect(finishFor('hitter', null, 4)).toBe('emboss');
   expect(finishFor('starter', 4, Number.NaN)).toBe('emboss');
   expect(finishFor('hitter', Number.POSITIVE_INFINITY, 2)).toBe('foil');
+ });
+ it('grades a reliever on closer cut points in every relief slot, as its pack dealt it', () => {
+  // John Hiller's 1973: 5.09 pitching WAR/162, a Gem by closer cuts but only gold by starter cuts.
+  const finish = (slot?: RosterSlot) => finishFor(finishRoleFor(['CL', 'RP1', 'RP2', 'RP3'], slot), null, 5.09);
+  expect(finish()).toBe('gem');
+  for (const slot of ['CL', 'RP1', 'RP2', 'RP3'] as const) expect(finish(slot)).toBe('gem');
+  // A swing arm keeps starter cuts in the rotation and closer cuts in the bullpen.
+  expect(finishFor(finishRoleFor(['SP1', 'CL', 'RP1'], 'SP1'), null, 3)).toBe('foil');
+  expect(finishFor(finishRoleFor(['SP1', 'CL', 'RP1'], 'RP1'), null, 3)).toBe('gem');
  });
  it('keeps bullpen units and wholly unavailable WAR at Base', () => {
   expect(finishFor('bullpen', 12, 12)).toBe('base');

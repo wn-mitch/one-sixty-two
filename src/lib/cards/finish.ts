@@ -43,7 +43,8 @@ const isHitterSlot = (slot: RosterSlot): boolean => (HITTER_SLOTS as readonly st
 export function finishRoleFor(eligibleSlots: readonly RosterSlot[], slot?: RosterSlot | null, bullpen = false): FinishRole {
 	if (bullpen || slot === 'BP') return 'bullpen';
 	if (slot ? isHitterSlot(slot) : eligibleSlots.some(isHitterSlot)) return 'hitter';
-	return slot === 'CL' || (!slot && eligibleSlots.includes('CL') && !eligibleSlots.some(value => value.startsWith('SP'))) ? 'closer' : 'starter';
+	// Every relief slot (CL, RP1–RP5) grades on the closer cut points, so a reliever keeps the finish its pack dealt.
+	return slot === 'CL' || slot?.startsWith('RP') || (!slot && eligibleSlots.includes('CL') && !eligibleSlots.some(value => value.startsWith('SP'))) ? 'closer' : 'starter';
 }
 
 /**
