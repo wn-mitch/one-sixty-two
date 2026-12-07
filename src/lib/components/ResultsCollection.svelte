@@ -115,13 +115,18 @@
 {/if}
 
 <style>
-	.collection-drawer { border-block: 1px solid var(--border); }
-	.drawer-toggle { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); width: 100%; min-height: 3rem; padding: var(--space-2) 0; border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
+	.collection-drawer {
+		padding: 0 var(--space-4);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		background: var(--surface);
+	}
+	.drawer-toggle { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); width: 100%; min-height: 3.125rem; padding: var(--space-2) 0; border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
 	.drawer-toggle:hover { background: none; }
 	.drawer-toggle::after { content: '›'; margin-left: auto; color: var(--muted); font-size: var(--text-lg); transition: rotate .15s; }
 	.open .drawer-toggle::after { rotate: 90deg; }
 	.drawer-toggle h3 { margin: 0; font-size: var(--text-lg); }
-	.drawer-toggle .muted { font-size: var(--text-xs); }
+	.drawer-toggle .muted { color: var(--accent); font-size: var(--text-xs); font-weight: 650; }
 	/* Grid rows animate from 0fr to 1fr, so the drawer slides to its content's height. */
 	.drawer-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--motion-deal) var(--ease-out); }
 	.open .drawer-body { grid-template-rows: 1fr; }

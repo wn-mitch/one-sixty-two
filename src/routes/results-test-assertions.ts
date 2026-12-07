@@ -67,7 +67,6 @@ export async function verifyResultsInspection(page: Page): Promise<void> {
 
 	await review.getByRole('button', { name: /^Show text version for / }).click();
 	await expect(simulatedBack.locator('tbody tr')).toHaveText(simulatedRows);
-	await expect(page.getByRole('region', { name: 'All 162 games', exact: true }).locator('[aria-controls="season-game-detail"]')).toHaveCount(162);
 
 	await review.getByRole('button', { name: 'Historical season', exact: true }).click();
 	await expect(review.getByRole('button', { name: 'Text version', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -112,6 +111,8 @@ export async function verifyResultsInspection(page: Page): Promise<void> {
 	await page.mouse.click(4, 4);
 	await expect(review).toHaveCount(0);
 	await expect(nextTrigger).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.getByRole('region', { name: 'All 162 games', exact: true }).locator('[aria-controls="season-game-detail"]')).toHaveCount(162);
+
 	if (originalViewport) await page.setViewportSize(originalViewport);
 }
 

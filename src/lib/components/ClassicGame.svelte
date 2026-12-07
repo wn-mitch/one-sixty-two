@@ -36,15 +36,20 @@
  let session = $state.raw<GameSession | null>(null);
  let draftSession = $state.raw<DraftSession | null>(null);
  let DraftModeStages = $state<typeof import('#lib/components/draft-mode/DraftModeStages.svelte').default | null>(null);
- const siteActions = getContext<{ newDraft?: () => void } | undefined>('classic-actions');
+ const siteActions = getContext<{ newDraft?: () => void; goHome?: () => void } | undefined>('classic-actions');
  $effect(() => {
   const current = session;
   const draftRun = draftSession;
   const requestNew = current && ['stadium', 'lineup', 'simulating'].includes(current.phase) ? () => current.requestNew()
    : draftRun?.run ? () => draftRun.requestNew() : null;
-  if (!siteActions || !requestNew) return;
-  siteActions.newDraft = requestNew;
-  return () => { if (siteActions.newDraft === requestNew) siteActions.newDraft = undefined; };
+  if (!siteActions) return;
+  const goHome = current ? () => current.goHome() : undefined;
+  if (requestNew) siteActions.newDraft = requestNew;
+  if (goHome) siteActions.goHome = goHome;
+  return () => {
+   if (requestNew && siteActions.newDraft === requestNew) siteActions.newDraft = undefined;
+   if (goHome && siteActions.goHome === goHome) siteActions.goHome = undefined;
+  };
  });
  // Storage problems are toasts, not a paragraph that shifts the screen.
  $effect(() => { const notice = session?.storageNotice ?? draftSession?.storageNotice; if (notice) toasts.show(notice, { id: 'storage', tone: 'error' }); });

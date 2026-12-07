@@ -1,5 +1,6 @@
 <script lang="ts">
-	let { amount }: { amount: number | null } = $props();
+	import { countUp } from './count-up.ts';
+	let { amount, animate = false }: { amount: number | null; animate?: boolean } = $props();
 </script>
 
 <span class="token-amount">
@@ -8,7 +9,11 @@
 		<circle cx="10" cy="10" r="5.25"></circle>
 		<path d="m10 6.5.95 2.55 2.55.95-2.55.95L10 13.5l-.95-2.55L6.5 10l2.55-.95L10 6.5Z"></path>
 	</svg>
-	<span class="count">{amount ?? '…'}</span>
+	{#if animate && amount !== null}
+		<span class="count" use:countUp={{ to: amount, duration: 700, delay: 140 }}>{amount}</span>
+	{:else}
+		<span class="count">{amount ?? '…'}</span>
+	{/if}
 	<span class="sr-only">unlock {amount === 1 ? 'token' : 'tokens'}</span>
 </span>
 

@@ -124,7 +124,7 @@
 		{#key reward}
 			<div class="earned-receipt">
 				<a class="reward-chip" href="/shop" title={breakdown} aria-label={`${earned} ${earned === 1 ? 'token' : 'tokens'} earned: ${breakdown}. Choose a card finish in the Shop`} use:celebrate={reward}>
-					<span class="earned-amount" aria-hidden="true">+<TokenAmount amount={earned} /></span><span>Earned <span aria-hidden="true">↗</span></span>
+					<span class="earned-amount" aria-hidden="true">+<TokenAmount amount={earned} animate /></span><span>Earned <span aria-hidden="true">↗</span></span>
 				</a>
 			</div>
 		{/key}

@@ -40,6 +40,7 @@
 	import ShareBlock from './ShareBlock.svelte';
 	import SeasonTotals from './SeasonTotals.svelte';
 	import { dailyLabel } from '../game/daily.ts';
+	import { countUp } from './count-up.ts';
 
 	interface Props {
 		result: SeasonResult;
@@ -254,24 +255,37 @@
 			{#if phrase}<SeasonClipping {phrase} />{/if}
 			<ResultsGrades wins={result.wins} {grade} {rosterGrade} {expected} {scouting} />
 			<dl class="season-ledger">
-				<div><dt>{result.firstLoss === null ? 'Season' : 'First loss'}</dt><dd class:perfect={result.firstLoss === null}>{result.firstLoss === null ? 'No losses' : `Game ${result.firstLoss}`}</dd></div>
-				<div><dt>Best streak</dt><dd>{result.longestWinningStreak} W</dd></div>
+				<div>
+					<dt>{result.firstLoss === null ? 'Season' : 'First loss'}</dt>
+					<dd class:perfect={result.firstLoss === null}>
+						{#if result.firstLoss === null}No losses{:else}Game <span use:countUp={{ to: result.firstLoss, duration: 700, delay: 120 }}>{result.firstLoss}</span>{/if}
+					</dd>
+				</div>
+				<div><dt>Best streak</dt><dd><span use:countUp={{ to: result.longestWinningStreak, duration: 900, delay: 140 }}>{result.longestWinningStreak}</span> W</dd></div>
 				<div>
 					<dt>Runs</dt>
-					<dd aria-label={`${result.runsFor} scored, ${result.runsAgainst} allowed, difference ${runDifference > 0 ? '+' : ''}${runDifference}`}>{result.runsFor}–{result.runsAgainst} <span class="run-difference" class:up={runDifference > 0} class:down={runDifference < 0}>{runDifference > 0 ? '+' : runDifference < 0 ? '−' : '±'}{Math.abs(runDifference)}</span></dd>
+					<dd aria-label={`${result.runsFor} scored, ${result.runsAgainst} allowed, difference ${runDifference > 0 ? '+' : ''}${runDifference}`}><span use:countUp={{ to: result.runsFor, duration: 1050, delay: 160 }}>{result.runsFor}</span>–<span use:countUp={{ to: result.runsAgainst, duration: 1050, delay: 160 }}>{result.runsAgainst}</span> <span class="run-difference" class:up={runDifference > 0} class:down={runDifference < 0}><span use:countUp={{ to: runDifference, duration: 1050, delay: 160, format: (v) => { const n = Math.round(v); return `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n)}`; } }}>{runDifference > 0 ? '+' : runDifference < 0 ? '−' : '±'}{Math.abs(runDifference)}</span></span></dd>
 				</div>
 			</dl>
 			{#if ownSeason && draft.daily && dailyStandings?.date === draft.daily}
-				<DailyStandings standings={dailyStandings} />
-				{#if onDailyName}<DailyBoardEntry standings={dailyStandings} onName={onDailyName} />{/if}
+				<div class="standing-card">
+					<DailyStandings standings={dailyStandings} />
+					{#if onDailyName}<DailyBoardEntry standings={dailyStandings} onName={onDailyName} />{/if}
+				</div>
 			{:else if ownSeason && !draft.daily && stadiumStandings?.draft === draft && parkName}
-				<StadiumStandings standings={stadiumStandings} park={parkName} />
+				<div class="standing-card">
+					<StadiumStandings standings={stadiumStandings} park={parkName} />
+				</div>
 			{/if}
 		{/snippet}
 		{#snippet actions()}
 			<div class="share-shortcuts">
-				<button class="primary" type="button" disabled={sharing} onclick={() => onShare('challenge', quickFormat, shareModel)}>{sharing ? 'Preparing…' : 'Challenge a friend'}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 11l6-6M6 5h5v5"></path></svg></button>
-				<button class="secondary" type="button" title="Copy link" disabled={sharing} onclick={() => onShare('copy-link', quickFormat, shareModel)}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"></path></svg><span class="action-label">{sharing ? 'Preparing…' : 'Copy link'}</span></button>
+				<div class="dock-chips">
+					<button class="primary" type="button" disabled={sharing} onclick={() => onShare('challenge', quickFormat, shareModel)}>{sharing ? 'Preparing…' : 'Challenge a friend'}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 11l6-6M6 5h5v5"></path></svg></button>
+					<button class="secondary" type="button" title="Copy link" disabled={sharing} onclick={() => onShare('copy-link', quickFormat, shareModel)}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"></path></svg><span class="action-label">{sharing ? 'Preparing…' : 'Copy link'}</span></button>
+					<a class="button secondary dock-h2h" href={headToHeadHref}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 5.5h9l-2.5-2.5M13 10.5H4l2.5 2.5"></path></svg><span>Head-to-head</span></a>
+				</div>
+				<button class="dock-new-draft" type="button" onclick={onNew}><span>New draft</span><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button>
 			</div>
 			<div class="more-actions">
 				<a class="button" href={headToHeadHref}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 5.5h9l-2.5-2.5M13 10.5H4l2.5 2.5"></path></svg>Head-to-head with this team</a>
@@ -280,8 +294,6 @@
 			<ResultsReward {reward} {ownSeason} />
 		{/snippet}
 	</ResultsScoreboard>
-
-
 
 	<div class="awards-share">
 		<ResultsAwards featured={resultsModel.featured} {cardViews} selectedSeasonId={inspectedSeasonId} reviewId={resultsReviewId} onInspect={inspectCard} />
@@ -305,8 +317,29 @@
 		<ResultsCollection {newStickers} {newCards} {cardViews} selectedSeasonId={inspectedSeasonId} reviewId={resultsReviewId} onInspect={inspectCard} />
 	</div>
 
-
 	<SeasonMoments {result} cards={resultsModel.cards} {cardViews} {manifest} {media} {rankings} selectedSeasonId={inspectedSeasonId} reviewId={resultsReviewId} onInspect={inspectCard} />
+
+	<nav class="result-nav" aria-label="Season results sections">
+		<button class="quiet" type="button" onclick={() => jumpTo('batting-heading')}>Batting totals</button>
+		<button class="quiet" type="button" onclick={() => jumpTo('pitching-heading')}>Pitching totals</button>
+		<button class="quiet" type="button" onclick={() => jumpTo('game-log-heading')}>All 162 games <span aria-hidden="true">↓</span></button>
+	</nav>
+
+	<section class="season-review" aria-labelledby="season-review-heading">
+		<header class="review-heading">
+			<h3 id="season-review-heading">Season in review</h3>
+		</header>
+		<SeasonTotals batting={result.batting} pitching={result.pitching} />
+	</section>
+
+	<section class="game-log" aria-label="All 162 games">
+		<div class="section-heading">
+			<div>
+				<h3 id="game-log-heading" tabindex="-1">All {result.games.length} games</h3>
+			</div>
+		</div>
+		<SeasonCalendar games={result.games} seed={result.seed} />
+	</section>
 
 	{#snippet handNav()}
 		{@const previous = handOrder[(handIndex - 1 + handOrder.length) % handOrder.length]}
@@ -355,30 +388,6 @@
 			onStep={stepHand}
 		/>
 	{/if}
-
-
-	<nav class="result-nav" aria-label="Season results sections">
-		<button class="quiet" type="button" onclick={() => jumpTo('batting-heading')}>Batting totals</button>
-		<button class="quiet" type="button" onclick={() => jumpTo('pitching-heading')}>Pitching totals</button>
-		<button class="quiet" type="button" onclick={() => jumpTo('game-log-heading')}>All 162 games <span aria-hidden="true">↓</span></button>
-	</nav>
-
-	<section class="season-review" aria-labelledby="season-review-heading">
-		<header class="review-heading">
-			<h3 id="season-review-heading">Season in review</h3>
-		</header>
-	<SeasonTotals batting={result.batting} pitching={result.pitching} />
-	</section>
-
-	<section class="game-log" aria-label="All 162 games">
-		<div class="section-heading">
-			<div>
-				<h3 id="game-log-heading" tabindex="-1">All {result.games.length} games</h3>
-			</div>
-		</div>
-		<SeasonCalendar games={result.games} seed={result.seed} />
-	</section>
-
 </section>
 
 <style>
@@ -387,20 +396,37 @@
 		gap: var(--space-8);
 		min-width: 0;
 	}
+	.standing-card { display: grid; gap: var(--space-3); min-width: 0; flex: 1 1 100%; }
 	/* The daily run's mark: same seed and park for every player that day. */
-	.daily-stamp { flex: none; margin: 0; padding: var(--space-1) var(--space-3); border: 1px solid var(--accent); border-radius: var(--radius); color: var(--accent); font: italic 800 var(--text-lg) / 1 'Barlow Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; transform: rotate(-3deg); }
+	.daily-stamp { flex: none; justify-self: start; margin: 0; padding: var(--space-1) var(--space-3); border: 1px solid var(--accent); border-radius: var(--radius); color: var(--accent); font: italic 800 var(--text-lg) / 1 'Barlow Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; transform: rotate(-3deg); }
 	.daily-stamp span { color: var(--text); }
 	.share-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+	.dock-chips { display: contents; }
+	.share-shortcuts .dock-h2h, .share-shortcuts .dock-new-draft { display: none; }
 	.share-shortcuts button { min-height: 3rem; }
 	.share-shortcuts .secondary { border-color: var(--border-strong, var(--border)); }
 	/* Wide screens set the 2×2 awards beside the share panel; narrower ones stack them. */
 	.awards-share { display: grid; gap: var(--space-8); min-width: 0; }
-	.awards-share > :global(.share-panel) { grid-template-columns: minmax(0, 1fr); padding-block: var(--space-6) 0; border-bottom: 0; }
+	.awards-share > :global(.share-panel) {
+		grid-template-columns: minmax(0, 1fr);
+		padding: var(--space-4);
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		background: var(--surface);
+	}
 	@media (min-width: 64rem) {
-		/* The rest of the hand fills the column under the awards, beside the taller share panel. */
+		/* The rest of the hand fills the column under the awards, beside the sticky share panel. */
 		.awards-share { grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: auto auto 1fr; grid-template-areas: 'awards share' 'hand share' 'collection share'; align-items: start; }
 		.awards-share > :global(.awards) { grid-area: awards; }
-		.awards-share > :global(.share-panel) { grid-area: share; padding-block: 0; border-block: 0; }
+		.awards-share > :global(.share-panel) {
+			grid-area: share;
+			position: sticky;
+			top: var(--space-4);
+			padding: var(--space-4);
+			border: 1px solid var(--border);
+			border-radius: 14px;
+			background: var(--surface);
+		}
 		.awards-share > :global(.rest-hand) { grid-area: hand; }
 		.awards-share > :global(.collection-drawer) { grid-area: collection; }
 	}
@@ -418,16 +444,29 @@
 	.result-nav {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-4);
-		border-block: 1px solid var(--border);
+		align-items: center;
+		gap: var(--space-2);
+		padding: 10px 14px;
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		background: var(--surface);
 	}
 	.result-nav button {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-2);
-		min-height: 2.75rem;
-		font-size: var(--text-sm);
+		justify-content: center;
+		gap: var(--space-1);
+		min-height: 2.5rem;
+		padding: 0 12px;
+		border: 1px solid var(--border);
+		border-radius: 7px;
+		background: var(--surface-raised);
+		color: var(--text);
+		font-size: var(--text-xs);
+		font-weight: 650;
+		transition: border-color 150ms, color 150ms;
 	}
+	.result-nav button:hover { border-color: var(--accent); color: var(--accent); }
 
 	.hand-step { position: absolute; top: calc((100% - 6.25rem) / 2); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; font-size: 1.5rem; line-height: 1; translate: 0 -50%; }
 	.hand-step.previous { right: calc(100% + .5rem); }
@@ -453,24 +492,75 @@
 		.share-shortcuts .secondary .action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	}
 	@media (max-width: 40rem) {
-		/* The fixed share bar never covers the last game; the site footer keeps its own clearance. */
-		.results { padding-bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
-		/* Three equal jump links on one row instead of a ragged wrap. */
-		.result-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
-		.result-nav button { justify-content: center; padding-inline: var(--space-1); font-size: var(--text-xs); text-align: center; line-height: 1.2; }
-		.result-nav button + button { border-left: 1px solid var(--border); border-radius: 0; }
+		/* The fixed thumb dock never covers the last item; the site footer keeps its own clearance. */
+		.results { gap: var(--space-6); padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+		.standing-card {
+			padding: var(--space-4);
+			border-radius: 12px;
+			border: 1px solid var(--border);
+			background: var(--surface);
+		}
+		/* Three equal pill jump buttons on one row on phones. */
+		.result-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+		.result-nav button { padding-inline: var(--space-1); text-align: center; line-height: 1.2; }
 		.share-shortcuts {
 			position: fixed;
 			z-index: 30;
 			inset-inline: 0;
 			bottom: 0;
 			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-template-columns: minmax(0, 1fr);
 			gap: var(--space-2);
 			padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
-			background: color-mix(in oklch, var(--background) 94%, transparent);
+			background: color-mix(in oklch, var(--background) 96%, transparent);
 			border-top: 1px solid var(--border);
 			backdrop-filter: blur(.65rem);
 		}
+		.dock-chips {
+			display: grid;
+			grid-template-columns: 1.25fr 1fr 1fr;
+			gap: 6px;
+		}
+		.dock-chips :is(button, .button) {
+			min-height: 2.75rem;
+			padding: var(--space-1) var(--space-2);
+			border-radius: 7px;
+			font-size: var(--text-xs);
+			gap: 4px;
+		}
+		.dock-chips .primary {
+			background: var(--accent);
+			border: 1px solid var(--accent);
+			color: var(--background);
+			font-weight: 800;
+		}
+		.dock-chips .primary:hover {
+			background: var(--accent-hover);
+			border-color: var(--accent-hover);
+		}
+		.dock-chips .secondary {
+			background: var(--surface-raised);
+			border: 1px solid var(--border);
+			color: var(--text);
+		}
+		.share-shortcuts .dock-h2h { display: inline-flex; text-decoration: none; }
+		.share-shortcuts .dock-new-draft {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			width: 100%;
+			min-height: 3.125rem;
+			padding: 0 var(--space-4);
+			border-radius: 8px;
+			border: 1px solid color-mix(in oklch, var(--accent) 40%, var(--border));
+			background: var(--surface-raised);
+			color: var(--accent);
+			font-family: var(--font-control);
+			font-size: var(--text-xl);
+			font-weight: 700;
+			letter-spacing: .02em;
+		}
+		.share-shortcuts .dock-new-draft svg { width: 1.25rem; height: 1.25rem; transition: transform 160ms; }
+		.share-shortcuts .dock-new-draft:active svg { transform: translateX(4px); }
 	}
 </style>

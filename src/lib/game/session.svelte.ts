@@ -511,6 +511,23 @@ export class Session {
   this.phase = 'start';
   void this.refreshDaily();
  }
+ /** Always returns to the welcome screen, including from a shared replay or `#replay=` hash on `/`. */
+ goHome(): void {
+  this.stopRun();
+  this.clearShareState();
+  this.epoch += 1;
+  this.loading = false;
+  this.confirmNew = false;
+  this.promptDailyName = false;
+  this.error = '';
+  this.incompatible = false;
+  if (!this.shared && this.draft && this.draft.daily === undefined) {
+   this.savedDraft = this.draft === this.archivedDraft ? null : this.draft;
+  }
+  this.shared = false;
+  this.phase = 'start';
+  void this.refreshDaily();
+ }
  requestNew(): void {
   if (this.loading) return;
   // Only a Classic draft in progress is replaced; a daily on screen keeps its own slot.

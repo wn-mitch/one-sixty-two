@@ -21,7 +21,7 @@
 
 	let { children }: LayoutProps = $props();
 	const pendingScreens = setContext('screen-loading', new SvelteMap<symbol, string>());
-	const classicActions = $state<{ newDraft?: () => void }>({});
+	const classicActions = $state<{ newDraft?: () => void; goHome?: () => void }>({});
 	setContext('classic-actions', classicActions);
 	const changingPage = $derived(!!navigating.to && navigating.to.url.pathname !== navigating.from?.url.pathname);
 	const loadingLabel = $derived([...pendingScreens.values()].at(-1) ?? 'Loading…');
@@ -136,7 +136,7 @@
 
 <div class="site">
 	<header class="site-header">
-		<a class="wordmark" href="/" aria-label="162-0 home"><span aria-hidden="true" class="mark"></span>162-0</a>
+		<a class="wordmark" href="/" aria-label="162-0 home" onclick={() => classicActions.goHome?.()}><span aria-hidden="true" class="mark"></span>162-0</a>
 		<nav class="primary-nav" aria-label="Main navigation">
 			{#each navigation as destination (destination.href)}
 				<a href={destination.href} aria-current={destination.current ? 'page' : undefined}>{destination.label}</a>

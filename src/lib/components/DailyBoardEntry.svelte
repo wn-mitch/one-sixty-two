@@ -35,17 +35,17 @@
 </script>
 
 <section class="board-entry" aria-label="Today’s daily board">
-	<!-- The board link shares the placement line, so the section stays short on a phone. -->
+	<!-- The board link shares the placement line on wide screens and becomes a full-width thumb row on phones. -->
 	<p class="placement">
 		{#if place}<span><strong>#{place} on the {standings.final ? '' : 'day’s '}leaderboard</strong>{#if standings.name}{' '}as {standings.name}{/if}</span>
 		{:else if waiting}<span>In today’s top {BOARD_SIZE} — verifying your run for the leaderboard.</span>{/if}
-		<a class="board-link" href={`/daily/${standings.date}`}>See the {standings.final ? '' : 'day’s '}leaderboard</a>
+		<a class="board-link primary-row" href={`/daily/${standings.date}`}><span>See the {standings.final ? '' : 'day’s '}leaderboard</span><span class="chev" aria-hidden="true">›</span></a>
 	</p>
 	{#if monthly}
 		<div class="monthly">
 			<p><span class="kicker">{monthLabel(month, true)} Ball Knower</span> <strong>{monthly.status}</strong></p>
 			{#if monthly.gap}<p class="muted">{monthly.gap}</p>{/if}
-			<a class="board-link" href={`/daily/${standings.date}?board=month`}>See your month</a>
+			<a class="board-link primary-row" href={`/daily/${standings.date}?board=month`}><span>See your month</span><span class="chev" aria-hidden="true">›</span></a>
 		</div>
 	{/if}
 	{#if standings.name}
@@ -80,5 +80,19 @@
 	.monthly { display: grid; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--border); }
 	.monthly .board-link { justify-self: start; }
 	.kicker { display: block; color: var(--accent); font-size: var(--text-xs); font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
-	.board-link { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--text); font-weight: 650; }
+	.board-link { display: inline-flex; min-height: 2.75rem; align-items: center; gap: var(--space-2); color: var(--text); font-weight: 650; }
+	.chev { display: none; color: var(--muted); font-size: var(--text-lg); line-height: 1; }
+	@media (max-width: 40rem) {
+		.placement { display: grid; gap: var(--space-2); }
+		.board-link.primary-row {
+			display: flex;
+			justify-content: space-between;
+			width: 100%;
+			padding-top: var(--space-2);
+			border-top: 1px solid var(--border);
+			text-decoration: none;
+		}
+		.monthly .board-link.primary-row { justify-self: stretch; }
+		.chev { display: inline; }
+	}
 </style>
