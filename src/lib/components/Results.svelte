@@ -36,6 +36,7 @@
 	import SeasonCalendar from './SeasonCalendar.svelte';
 	import ResultsAwards from './ResultsAwards.svelte';
 	import ResultsHand from './ResultsHand.svelte';
+	import ResultsScouting from './ResultsScouting.svelte';
 	import SeasonMoments from './SeasonMoments.svelte';
 	import ShareBlock from './ShareBlock.svelte';
 	import SeasonTotals from './SeasonTotals.svelte';
@@ -250,8 +251,10 @@
 		</aside>
 	{/if}
 	<ResultsScoreboard wins={result.wins} losses={result.losses} bind:heading={resultsHeading} busy={sharing}>
-		{#snippet record()}
+		{#snippet badge()}
 			{#if draft.daily}<p class="daily-stamp">Daily <span>{dailyLabel(draft.daily)}</span></p>{/if}
+		{/snippet}
+		{#snippet record()}
 			{#if phrase}<SeasonClipping {phrase} />{/if}
 			<ResultsGrades wins={result.wins} {grade} {rosterGrade} {expected} {scouting} />
 			<dl class="season-ledger">
@@ -268,10 +271,15 @@
 				</div>
 			</dl>
 			{#if ownSeason && draft.daily && dailyStandings?.date === draft.daily}
-				<div class="standing-card">
-					<DailyStandings standings={dailyStandings} />
-					{#if onDailyName}<DailyBoardEntry standings={dailyStandings} onName={onDailyName} />{/if}
-				</div>
+				{#if onDailyName}
+					<div class="standing-card daily-ticket">
+						<DailyBoardEntry standings={dailyStandings} onName={onDailyName} />
+					</div>
+				{:else}
+					<div class="standing-card">
+						<DailyStandings standings={dailyStandings} />
+					</div>
+				{/if}
 			{:else if ownSeason && !draft.daily && stadiumStandings?.draft === draft && parkName}
 				<div class="standing-card">
 					<StadiumStandings standings={stadiumStandings} park={parkName} />
@@ -316,6 +324,18 @@
 		/>
 		<ResultsCollection {newStickers} {newCards} {cardViews} selectedSeasonId={inspectedSeasonId} reviewId={resultsReviewId} onInspect={inspectCard} />
 	</div>
+
+	<ResultsScouting
+		{scouting}
+		{manifest}
+		{profiles}
+		{cardViews}
+		{media}
+		{rankings}
+		selectedSeasonId={inspectedSeasonId}
+		reviewId={resultsReviewId}
+		onInspect={inspectCard}
+	/>
 
 	<SeasonMoments {result} cards={resultsModel.cards} {cardViews} {manifest} {media} {rankings} selectedSeasonId={inspectedSeasonId} reviewId={resultsReviewId} onInspect={inspectCard} />
 
@@ -397,8 +417,21 @@
 		min-width: 0;
 	}
 	.standing-card { display: grid; gap: var(--space-3); min-width: 0; flex: 1 1 100%; }
-	/* The daily run's mark: same seed and park for every player that day. */
-	.daily-stamp { flex: none; justify-self: start; margin: 0; padding: var(--space-1) var(--space-3); border: 1px solid var(--accent); border-radius: var(--radius); color: var(--accent); font: italic 800 var(--text-lg) / 1 'Barlow Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; transform: rotate(-3deg); }
+	/* The daily run's mark: tucked cleanly inside the score hero box so it never splits the header. */
+	.daily-stamp {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		margin: 0;
+		padding: 3px 8px;
+		border: 1px solid color-mix(in oklch, var(--accent) 45%, var(--border));
+		border-radius: 5px;
+		background: color-mix(in oklch, var(--accent) 12%, transparent);
+		color: var(--accent);
+		font: 750 var(--text-xs) / 1 var(--font-control);
+		letter-spacing: .08em;
+		text-transform: uppercase;
+	}
 	.daily-stamp span { color: var(--text); }
 	.share-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 	.dock-chips { display: contents; }
@@ -499,6 +532,12 @@
 			border-radius: 12px;
 			border: 1px solid var(--border);
 			background: var(--surface);
+		}
+		.standing-card.daily-ticket {
+			padding: 0;
+			border: 0;
+			border-radius: 0;
+			background: transparent;
 		}
 		/* Three equal pill jump buttons on one row on phones. */
 		.result-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px; }

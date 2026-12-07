@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { backOut } from 'svelte/easing';
 	import { gradeRange, type SeasonGrade } from '../game/grade.ts';
-	import { scoutEdgeText, type ScoutingReport } from '../game/scouting.ts';
+	import { scoutEfficiencyText, type ScoutingReport } from '../game/scouting.ts';
 	import { appSettings } from '../game/settings.svelte.ts';
 	import GradeBadge from './GradeBadge.svelte';
 
@@ -47,10 +47,10 @@
 			</p>
 		{/if}
 		{#if scouting}
-			<p class="grade scouting" title={`Compares your picks with the top-ranked card by WAR/162 in each pack. You took the top-ranked card ${scouting.chalk} of 16 times.`}>
-				<span class="badge scout-name" in:stamp|global={{ order: 2, swell: .3 }}>{scouting.label}</span>
+			<p class="grade scouting" title={`Captured ${scouting.efficiency}% of the positional VORP available in your 16 offered packs (${scouting.nailed} of 16 optimal value picks; ${scouting.leftOnTable} runs left on the table).`}>
+				<span class="badge scout-name" in:stamp|global={{ order: 2, swell: .3 }}>{scouting.phrase}</span>
 				<span class="label" aria-hidden="true">Scouting</span>
-				<span class="detail">{scoutEdgeText(scouting.edge)}</span>
+				<span class="detail">{scoutEfficiencyText(scouting)}</span>
 			</p>
 		{/if}
 	</div>

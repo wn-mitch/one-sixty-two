@@ -103,12 +103,13 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  const record = (await page.locator('#results-heading').getAttribute('aria-label'))!.match(/(\d+) wins and (\d+) losses/)!.slice(1);
  // The season joins the day's standings; other tests' dailies may share the board, so only the shape is fixed.
  const standing = /^((Top \d+%|#[\d,]+) of [\d,]+ daily runs so far|First daily run of the day so far)$/;
- await expect(page.getByRole('region', { name: 'Today’s daily standings' }).locator('.summary')).toHaveText(standing);
+ const entry = page.getByRole('region', { name: 'Today’s daily board' });
+ await expect(entry.locator('.stub-top .rank-line')).toContainText(/^(~?#\d+|Top \d+%)/, { timeout: 15_000 });
+ await expect(entry.locator('.stub-top .meta')).toContainText(/\d+ runs?/);
  expect(await deviceRows(page, 'SELECT submission FROM daily_runs WHERE date = ?', [date])).toEqual([{ submission: 'accepted' }]);
  expect(await deviceRows(page, 'SELECT length(token) AS length FROM device_identity')).toEqual([{ length: 22 }]);
 
  // A refused name leaves the run Anonymous and lets the player try another.
- const entry = page.getByRole('region', { name: 'Today’s daily board' });
  await entry.getByLabel(/Board name/).fill('Official Staff');
  await entry.getByRole('button', { name: 'Add name', exact: true }).click();
  await expect(entry.getByRole('alert')).toContainText('That name was not accepted: It matches a filtered word or the game’s or studio’s name.');

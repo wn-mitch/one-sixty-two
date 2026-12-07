@@ -1,4 +1,5 @@
 import type { Db } from '../storage/sql.ts';
+import { THEME_PREFIX } from '../share/style.ts';
 import { decodeReplay, storeReplay } from './share.ts';
 import type { Manifest } from './types.ts';
 import type { MonthlyStanding } from './monthly.ts';
@@ -35,6 +36,8 @@ export interface DailyBoardRow {
 	entry: string;
 	/** Null shows as Anonymous. */
 	name: string | null;
+	/** Chosen share-theme club id ('ATL', etc.), or null before the player picks one in the Shop. */
+	team?: string | null;
 	wins: number;
 	losses: number;
 	runDiff: number;
@@ -74,6 +77,32 @@ export async function deviceToken(db: Db): Promise<string> {
 	return (await read())!;
 }
 
+/** Extracts a club id (`'ATL'`) from a stored share theme (`'theme:ATL'`), or null. */
+export function teamFromTheme(theme: string | null | undefined): string | null {
+	return theme && theme.startsWith(THEME_PREFIX) ? theme.slice(THEME_PREFIX.length) : null;
+}
+
+/** This device's currently equipped share-theme club id, or null. */
+export async function equippedTeam(db: Db): Promise<string | null> {
+	try {
+		const [row] = await db.all<{ theme: string | null }>('SELECT theme FROM share_style WHERE id = 1');
+		return teamFromTheme(row?.theme);
+	} catch {
+		return null;
+	}
+}
+
+/** Best-effort sync of this device's chosen club icon to the daily/monthly leaderboards. */
+export async function syncBoardTeam(db: Db, theme: string | null | undefined, origin: string, fetcher: FetchBoundary = fetch): Promise<void> {
+	try {
+		await fetcher(new URL('/api/daily/team', origin), {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ token: await deviceToken(db), team: teamFromTheme(theme) })
+		});
+	} catch { /* offline or unavailable; next daily submission syncs it */ }
+}
+
 interface FinishedDaily {
 	submission: 'accepted' | 'rejected' | null;
 	board_entry: string | null;
@@ -107,6 +136,7 @@ export async function loadDailyStandings(db: Db, manifest: Manifest, date: strin
 	let nameRefusal: NameRefusal | null = null;
 	if (run.replay && run.runs_scored !== null && run.runs_allowed !== null) {
 		const requested = name ?? (boardName === null ? await savedBoardName(db) : null);
+		const team = await equippedTeam(db);
 		const replay = await storeReplay(decodeReplay(run.replay, manifest), origin, fetcher);
 		const response = await fetcher(new URL(`/api/daily/${date}`, origin), {
 			method: 'POST',
@@ -115,7 +145,8 @@ export async function loadDailyStandings(db: Db, manifest: Manifest, date: strin
 				replayId: replay.id,
 				token: await deviceToken(db),
 				record: { wins: run.wins, losses: run.losses, runsFor: run.runs_scored, runsAgainst: run.runs_allowed },
-				...(requested === null ? {} : { name: requested })
+				...(requested === null ? {} : { name: requested }),
+				team
 			})
 		});
 		if (response.ok) {

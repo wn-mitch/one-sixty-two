@@ -42,6 +42,8 @@ export interface MonthlyRow {
 	entry: string;
 	/** The device's latest accepted board name; null shows as Anonymous. */
 	name: string | null;
+	/** Chosen share-theme club id ('ATL', etc.), or null before the player picks one in the Shop. */
+	team?: string | null;
 	/** Ties on wins, runs and runs allowed share the better place. */
 	place: number;
 	days: number;

@@ -483,16 +483,19 @@ function replayActions(input: Replay, manifest: Manifest, onPick?: PickObserver)
 
 
 /** For each pick in a complete replay, every legal season for the slot it filled across all packs dealt for that pick. */
-export function pickOffers(input: Replay, manifest: Manifest): { seasonId: string; slot: Slot; offered: Candidate[] }[] {
- const offers: { slot: Slot; offered: Candidate[] }[] = [];
+export function pickOffers(input: Replay, manifest: Manifest): { seasonId: string; slot: Slot; offered: Candidate[]; extraPack: boolean; originalOffered: Candidate[] }[] {
+ const offers: { slot: Slot; offered: Candidate[]; extraPack: boolean; originalOffered: Candidate[] }[] = [];
  const { draft } = replayChronology(input, manifest, (before, slot, table) => {
   const offered = new Map<string, Candidate>();
-  for (const pack of table) {
-   for (const candidate of availableCandidates(before, manifest, pack)) {
-    if (legalSlots(before, candidate, manifest).includes(slot)) offered.set(candidate.seasonId, candidate);
+  const original = new Map<string, Candidate>();
+  for (let p = 0; p < table.length; p++) {
+   for (const candidate of availableCandidates(before, manifest, table[p])) {
+    if (!legalSlots(before, candidate, manifest).includes(slot)) continue;
+    offered.set(candidate.seasonId, candidate);
+    if (p === 0) original.set(candidate.seasonId, candidate);
    }
   }
-  offers.push({ slot, offered: [...offered.values()] });
+  offers.push({ slot, offered: [...offered.values()], extraPack: table.length > 1, originalOffered: [...original.values()] });
  });
  if (!samePicks(input.picks, draft.picks)) throw new Error('Invalid draft snapshot');
  return offers.map((offer, index) => ({ seasonId: draft.picks[index].seasonId, ...offer }));

@@ -1,4 +1,5 @@
 import { dailyDate, dailySeed, isDailyDate } from '../game/daily.ts';
+import { THEME_FRANCHISES } from '../share/style.ts';
 import { loadCurrentDataVersion, loadReplay, REPLAY_ID_PATTERN, ReplayIncompatibleError, ReplayNotFoundError, type ReplayAssets, type ReplayBucket } from './replays.ts';
 import type { Replay } from '../game/types.ts';
 import { checkName, type NameRefusal, type NameRules } from './names.ts';
@@ -156,6 +157,13 @@ const SCHEMA: readonly { version: number; statements: readonly string[] }[] = [
 			'CREATE INDEX shop_unlocks_item ON shop_unlocks (item_id)',
 			'CREATE INDEX shop_unlocks_time ON shop_unlocks (unlocked_at)'
 		]
+	},
+	{
+		version: 5,
+		statements: [
+			// Chosen share-theme franchise id ('ATL', etc.) shown beside the player's name on leaderboards.
+			'ALTER TABLE devices ADD COLUMN team TEXT'
+		]
 	}
 ];
 
@@ -222,6 +230,28 @@ export function validToken(value: unknown): value is string {
 	return typeof value === 'string' && TOKEN.test(value);
 }
 
+const VALID_TEAMS = new Set<string>(THEME_FRANCHISES.map(([id]) => id));
+
+/** Validates an optional club icon id (`'ATL'`, etc., or `null` to clear). */
+export function parseTeam(value: unknown): string | null | undefined {
+	if (value === undefined) return undefined;
+	if (value === null || value === '') return null;
+	if (typeof value === 'string' && VALID_TEAMS.has(value)) return value;
+	throw new DailyRequestError(400, 'The team icon is invalid.');
+}
+
+/** Updates a device's chosen club icon for leaderboards (`{ token, team }`). */
+export async function setDeviceTeam(bindings: DailyBindings, body: unknown): Promise<{ team: string | null }> {
+	const input = body as Record<string, unknown> | null;
+	if (!input || !validToken(input.token)) throw new DailyRequestError(400, 'The request is invalid.');
+	const team = parseTeam(input.team) ?? null;
+	const db = await database(bindings);
+	const device = await deviceHash(input.token);
+	await db.prepare('INSERT INTO devices (device, team) VALUES (?, ?) ON CONFLICT (device) DO UPDATE SET team = excluded.team')
+		.bind(device, team).run();
+	return { team };
+}
+
 /** Block and allow entries added with `wrangler d1 execute`, on top of the seed list in `names.ts`. */
 async function nameRules(db: DailyDatabase): Promise<NameRules> {
 	const { results } = await db.prepare('SELECT term, kind FROM name_rules').all<{ term: string; kind: 'block' | 'allow' }>();
@@ -250,6 +280,7 @@ export async function submitDaily(bindings: DailyBindings, date: string, body: u
 		throw new DailyRequestError(400, 'The submission is invalid.');
 	}
 	const record = validRecord(input.record);
+	const team = parseTeam(input.team);
 	const dataVersion = await loadCurrentDataVersion(bindings.ASSETS);
 	let replay: Replay;
 	try { replay = await loadReplay(bindings.REPLAYS, input.replayId, dataVersion); }
@@ -273,6 +304,9 @@ export async function submitDaily(bindings: DailyBindings, date: string, body: u
 			.bind(date, device, input.replayId, replay.dataVersion, replay.modelVersion, replay.rulesVersion, record.wins, record.losses, record.runsFor, record.runsAgainst, now.toISOString(), entry, name),
 		// A device that had no accepted name may name its entry later the same day; an accepted name stays.
 		db.prepare('UPDATE daily_submissions SET name = ? WHERE date = ? AND device = ? AND name IS NULL').bind(name, date, device),
+		...(team === undefined ? [] : [
+			db.prepare('INSERT INTO devices (device, team) VALUES (?, ?) ON CONFLICT (device) DO UPDATE SET team = excluded.team').bind(device, team)
+		]),
 		db.prepare('DELETE FROM daily_submissions WHERE date < ?').bind(cutoff),
 		db.prepare('DELETE FROM name_reports WHERE date < ?').bind(cutoff)
 	]);

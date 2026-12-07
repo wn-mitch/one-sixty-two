@@ -3,6 +3,7 @@
 	import { COSMETICS, costOf, finishName, SHARE_STYLE_COSTS, SHARE_TIER_COSTS } from '../cosmetics/catalogue.ts';
 	import { dailyDate } from '../game/daily.ts';
 	import { honourBrag, honourKey, type MonthlyHonour } from '../game/monthly.ts';
+	import { syncBoardTeam } from '../game/standings.ts';
 	import { readShop, setShareStyle, shareStyleUnlocks, type ShopSnapshot } from '../cosmetics/ledger.ts';
 	import { shopState } from '../cosmetics/store.svelte.ts';
 	import type { MediaManifest } from '../media/types.ts';
@@ -75,6 +76,7 @@
 		try {
 			const { db } = await deviceDb();
 			await setShareStyle(db, choice);
+			void syncBoardTeam(db, choice.theme, location.origin);
 			shopState.snapshot = await readShop(db);
 			toasts.show(spent ? `Share style unlocked and applied to your next share images.` : 'Share style applied to your next share images.', { id: 'shop' });
 		} catch (caught) {
@@ -116,7 +118,7 @@
 
 		<fieldset disabled={!snapshot}>
 			<legend>Team theme</legend>
-			<p class="hint">Your club's colours and pennant on the image. {SHARE_STYLE_COSTS.theme} tokens each.</p>
+			<p class="hint">Your club's colours and pennant on share images, plus your club icon next to your name on leaderboards. {SHARE_STYLE_COSTS.theme} tokens each.</p>
 			<div class="tiles clubs">
 				<button type="button" class="tile" aria-pressed={theme === ''} onclick={() => theme = ''}><b>Stock</b></button>
 				{#each THEME_FRANCHISES as [id, name, ground, accent]}

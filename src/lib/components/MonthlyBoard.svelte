@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { dailyLabel } from '../game/daily.ts';
 	import { MONTH_BEST, MONTHLY_BOARD_SIZE, monthLabel, standingLines, type MonthlyRun, type MonthlyView } from '../game/monthly.ts';
+	import type { MediaManifest } from '../media/types.ts';
+	import TeamBadge from './TeamBadge.svelte';
 	import { countUp } from './count-up.ts';
 
 	/**
@@ -9,7 +11,7 @@
 	 * recessed empty slots to fill, and muted chips for runs outside the top 10), paired with the
 	 * ranked monthly leaderboard and Top 10 share-plate cutoff.
 	 */
-	let { view, today }: { view: MonthlyView; today: string } = $props();
+	let { view, today, media = null }: { view: MonthlyView; today: string; media?: MediaManifest | null } = $props();
 	const me = $derived(view.me);
 	const lines = $derived(me ? standingLines(me, view.month, today) : null);
 	const counted = $derived(me?.runs.filter(run => run.best) ?? []);
@@ -228,7 +230,7 @@
 						<span class="place" class:p1={row.place === 1} class:p2={row.place === 2} class:p3={row.place === 3}>#{row.place}</span>
 						<span class="who">
 							<span class="name-line">
-								<span class="name" class:anonymous={!row.name}>{row.name ?? 'Anonymous'}</span>{#if row.entry === me?.entry}<span class="you">You</span>{/if}
+								<TeamBadge team={row.team} {media} /><span class="name" class:anonymous={!row.name}>{row.name ?? 'Anonymous'}</span>{#if row.entry === me?.entry}<span class="you">You</span>{/if}
 							</span>
 						</span>
 						<span class="score" aria-label={`${row.wins} wins, ${row.runsFor} runs scored, ${row.runsAgainst} allowed, ${row.days} ${view.preliminary ? `of ${MONTH_BEST} ` : ''}days played`}>

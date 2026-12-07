@@ -22,7 +22,8 @@ const QUALIFIED = `WITH runs AS (
 			SUM(CASE WHEN pick <= ${MONTH_BEST} THEN runs_against ELSE 0 END) AS allowed,
 			MAX(CASE WHEN latest = 1 THEN entry END) AS entry,
 			(SELECT CASE WHEN named.name_state = 'shown' THEN named.name END FROM runs named
-				WHERE named.device = runs.device AND named.name IS NOT NULL ORDER BY named.date DESC LIMIT 1) AS name
+				WHERE named.device = runs.device AND named.name IS NOT NULL ORDER BY named.date DESC LIMIT 1) AS name,
+			(SELECT team FROM devices WHERE devices.device = runs.device) AS team
 		FROM runs GROUP BY device),
 	qualified AS (SELECT *, RANK() OVER (ORDER BY ${ORDER}) AS place FROM totals WHERE days >= ${MONTH_BEST}),
 	preliminary AS (SELECT *, RANK() OVER (ORDER BY ${ORDER}) AS place FROM totals)`;
@@ -41,8 +42,8 @@ async function boardOf(db: DailyDatabase, first: string, last: string): Promise<
 	return ranked?.n ? 'qualified' : 'preliminary';
 }
 
-interface Row { entry: string; name: string | null; place: number; days: number; wins: number; runs: number; allowed: number }
-const row = (r: Row): MonthlyRow => ({ entry: r.entry, name: r.name, place: r.place, days: r.days, wins: r.wins, runsFor: r.runs, runsAgainst: r.allowed });
+interface Row { entry: string; name: string | null; team: string | null; place: number; days: number; wins: number; runs: number; allowed: number }
+const row = (r: Row): MonthlyRow => ({ entry: r.entry, name: r.name, team: r.team ?? null, place: r.place, days: r.days, wins: r.wins, runsFor: r.runs, runsAgainst: r.allowed });
 
 function checkMonth(month: string, now: Date): [string, string] {
 	if (!isMonth(month) || month > dailyDate(now).slice(0, 7)) throw new DailyRequestError(404, 'That month has no board.');
@@ -54,7 +55,7 @@ export async function monthlyBoard(bindings: DailyBindings, month: string, now =
 	const [first, last] = checkMonth(month, now);
 	const db = await database(bindings);
 	const board = await boardOf(db, first, last);
-	const { results } = await db.prepare(`${QUALIFIED} SELECT entry, name, place, days, wins, runs, allowed, COUNT(*) OVER () AS total
+	const { results } = await db.prepare(`${QUALIFIED} SELECT entry, name, team, place, days, wins, runs, allowed, COUNT(*) OVER () AS total
 		FROM ${board} ORDER BY place, days DESC, entry`).bind(first, last).all<Row & { total: number }>();
 	return { month, final: isFinal(last, now), preliminary: board === 'preliminary', total: results[0]?.total ?? 0, board: results.map(row) };
 }
@@ -85,7 +86,7 @@ async function standingOf(db: DailyDatabase, month: string, device: string, now:
 	const binds = board === 'preliminary' ? [first, last, device, 1, wins, scored, allowed, 1] : [first, last, device, best.length, wins, scored, allowed, MONTH_BEST];
 	const [better, ahead] = await Promise.all([
 		db.prepare(`${QUALIFIED} SELECT COUNT(*) AS n FROM ${board} WHERE ${AHEAD}`).bind(...binds).first<{ n: number }>(),
-		db.prepare(`${QUALIFIED} SELECT entry, name, place, days, wins, runs, allowed FROM ${board} WHERE ${AHEAD} ORDER BY wins, runs, allowed DESC LIMIT 1`).bind(...binds).first<Row>()
+		db.prepare(`${QUALIFIED} SELECT entry, name, team, place, days, wins, runs, allowed FROM ${board} WHERE ${AHEAD} ORDER BY wins, runs, allowed DESC LIMIT 1`).bind(...binds).first<Row>()
 	]);
 	return { ...base, preliminary: board === 'preliminary', place: 1 + (better?.n ?? 0), ahead: ahead ? row(ahead) : null };
 }

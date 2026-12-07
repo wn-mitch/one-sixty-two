@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import MonthlyBoard from '#lib/components/MonthlyBoard.svelte';
+	import TeamBadge from '#lib/components/TeamBadge.svelte';
 	import WinChart from '#lib/components/WinChart.svelte';
 	import { dailyDate, dailyLabel } from '#lib/game/daily.ts';
 	import { loadMonthly, monthLabel, monthOf, type MonthlyView } from '#lib/game/monthly.ts';
 	import { dailyEntry, deviceToken, loadDailyBoard, reportDailyName, type DailyBoardView } from '#lib/game/standings.ts';
+	import { loadMedia } from '#lib/media/client.ts';
+	import type { MediaManifest } from '#lib/media/types.ts';
 	import { deviceDb } from '#lib/storage/db.ts';
 	import type { PageProps } from './$types';
 
@@ -27,6 +30,7 @@
 	let monthView = $state<MonthlyView | null>(null);
 	let monthError = $state('');
 	let monthRequest = 0;
+	let media = $state<MediaManifest | null>(null);
 	let dailyBoardEl = $state<HTMLOListElement>();
 	let myDailyRowVisible = $state(true);
 	/** `/daily` reopens today's finished run, so only today's board links back to its results. */
@@ -105,6 +109,12 @@
 	}
 
 	$effect(() => {
+		let disposed = false;
+		void loadMedia().then(value => { if (!disposed) media = value; }).catch(() => {});
+		return () => { disposed = true; };
+	});
+
+	$effect(() => {
 		const date = data.date;
 		if (monthly) return;
 		void load(date);
@@ -153,7 +163,7 @@
 		{:else if !monthView}
 			<p class="muted" role="status">Loading the board…</p>
 		{:else}
-			<MonthlyBoard view={monthView} today={dailyDate()} />
+			<MonthlyBoard view={monthView} today={dailyDate()} {media} />
 		{/if}
 	{:else if error}
 		<p class="error" role="alert">{error}</p>
@@ -182,7 +192,7 @@
 								<span class="place" class:p1={index === 0} class:p2={index === 1} class:p3={index === 2}>#{index + 1}</span>
 								<span class="who">
 									<span class="name-line">
-										<span class="name" class:anonymous={!row.name}>{row.name ?? 'Anonymous'}</span>{#if row.entry === mine}<span class="you">You</span>{/if}
+										<TeamBadge team={row.team} {media} /><span class="name" class:anonymous={!row.name}>{row.name ?? 'Anonymous'}</span>{#if row.entry === mine}<span class="you">You</span>{/if}
 									</span>
 								</span>
 								<span class="record" aria-label={`${row.wins} wins, ${row.losses} losses, run difference ${signed(row.runDiff)}`}>

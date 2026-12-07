@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDailyDraft, createDraft, selectHomeStadium } from '../game/draft.ts';
-import { dailyStandings, submitDaily } from './daily-standings.ts';
+import { dailyStandings, setDeviceTeam, submitDaily } from './daily-standings.ts';
 import { complete, d1, DATE, manifest, NOON, record, setup, stored, token } from './daily-test-fixtures.ts';
 
 describe('daily standings', () => {
@@ -63,6 +63,13 @@ describe('daily standings', () => {
 		await submitDaily(bindings, DATE, { replayId: replay, token: token(1), record: record(120) }, NOON);
 		const second = { ...bindings, DAILY: d1(sqlite) };
 		expect(await dailyStandings(second, DATE, null, NOON)).toMatchObject({ total: 1 });
-		expect(sqlite.prepare('SELECT version FROM schema_migrations ORDER BY version').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }]);
+		expect(sqlite.prepare('SELECT version FROM schema_migrations ORDER BY version').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }]);
+	});
+
+	it('stores and validates a device’s chosen club icon', async () => {
+		const { bindings } = setup();
+		expect(await setDeviceTeam(bindings, { token: token(1), team: 'ATL' })).toEqual({ team: 'ATL' });
+		expect(await setDeviceTeam(bindings, { token: token(1), team: null })).toEqual({ team: null });
+		await expect(setDeviceTeam(bindings, { token: token(1), team: 'NOPE' })).rejects.toMatchObject({ status: 400 });
 	});
 });

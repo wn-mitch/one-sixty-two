@@ -5,12 +5,64 @@ import { compareId, HITTER_SLOTS, type Candidate, type Manifest, type Replay, ty
 
 export type ScoutingLabel = 'Talent scout' | 'Off the board' | 'By the book' | 'Sharp eye';
 
+export interface ScoutingFind {
+	pickNumber: number;
+	seasonId: string;
+	slot: Slot;
+	/** Runs gained over the obvious WAR/162 pick when this beat chalk (`> 0`), or 0 for a top-pack-margin pick. */
+	edge: number;
+	/** Margin in runs above the 2nd-best option in that pack (0 when only one candidate was offered). */
+	margin: number;
+	/** Modeled runs above replacement for this pick. */
+	valueRuns: number;
+}
+
+export interface ScoutingMiss {
+	pickNumber: number;
+	takenSeasonId: string;
+	bestSeasonId: string;
+	slot: Slot;
+	left: number;
+}
+
+export interface ExtraPackBlunder {
+	pickNumber: number;
+	takenSeasonId: string;
+	passedSeasonId: string;
+	slot: Slot;
+	cost: number;
+}
+
+export type EfficiencyPhrase = 'Front office' | 'Sharp eye' | 'Solid scouting' | 'Left value' | 'Off the board';
+
 export interface ScoutingReport {
 	/** Picks that took the card the list showed first. */
 	chalk: number;
 	/** Summed `valueRuns` gained, or lost when negative, against the list's first card at every pick. */
 	edge: number;
+	/** Share (0–100) of the offered packs' best positional VORP captured across all 16 picks. */
+	efficiency: number;
+	/** Simple human-readable scouting skill summary calibrated around average draft efficiency (~93%). */
+	phrase: EfficiencyPhrase;
+	/** Total modeled runs above replacement left on the table across all 16 picks. */
+	leftOnTable: number;
+	/** Picks that captured the highest positional VORP available in that pack's slot. */
+	nailed: number;
+	/** Biggest positive pick over the pack's top WAR/162 card (when >= 4 runs). */
+	bestFind: ScoutingFind | null;
+	/** Biggest VORP miss in an offered pack (when >= 6 runs left on the table). */
+	biggestMiss: ScoutingMiss | null;
+	/** Worst extra-pack blunder: spent an extra pack and still passed up a >=10-run better card already on the table. */
+	extraPackBlunder: ExtraPackBlunder | null;
 	label: ScoutingLabel;
+}
+
+export function efficiencyPhrase(efficiency: number): EfficiencyPhrase {
+	if (efficiency >= 98) return 'Front office';
+	if (efficiency >= 95) return 'Sharp eye';
+	if (efficiency >= 91) return 'Solid scouting';
+	if (efficiency >= 86) return 'Left value';
+	return 'Off the board';
 }
 
 /**
@@ -45,15 +97,74 @@ export function obviousCard(offered: readonly Candidate[], slot: Slot, rankings:
 
 /** The scouting grade of a complete replay; `values` holds every draftable card's `valueRuns`. */
 export function scoutingReport(replay: Replay, manifest: Manifest, values: ReadonlyMap<string, number>, rankings: WarRankings): ScoutingReport {
-	let chalk = 0, edge = 0;
-	for (const { seasonId, slot, offered } of pickOffers(replay, manifest)) {
+	let chalk = 0, edge = 0, sumTaken = 0, sumBest = 0, nailed = 0;
+	let bestFind: ScoutingFind | null = null;
+	let bestOptimal: ScoutingFind | null = null;
+	let biggestMiss: ScoutingMiss | null = null;
+	let extraPackBlunder: ExtraPackBlunder | null = null;
+	const allOffers = pickOffers(replay, manifest);
+	for (let i = 0; i < allOffers.length; i++) {
+		const { seasonId, slot, offered, extraPack, originalOffered } = allOffers[i];
+		const pickNumber = i + 1;
 		const top = obviousCard(offered, slot, rankings);
 		const [taken, obvious] = [values.get(seasonId), values.get(top.seasonId)];
 		if (taken === undefined || obvious === undefined) throw new Error(`No card value for ${taken === undefined ? seasonId : top.seasonId}`);
+		let bestId = seasonId;
+		let bestValue = taken;
+		let secondValue = -Infinity;
+		for (const candidate of offered) {
+			const candidateValue = values.get(candidate.seasonId);
+			if (candidateValue === undefined) continue;
+			if (candidateValue > bestValue) {
+				secondValue = bestValue;
+				bestValue = candidateValue;
+				bestId = candidate.seasonId;
+			} else if (candidate.seasonId !== bestId && candidateValue > secondValue) {
+				secondValue = candidateValue;
+			}
+		}
 		if (top.seasonId === seasonId) chalk++;
-		edge += taken - obvious;
+		const pickEdge = taken - obvious;
+		edge += pickEdge;
+		sumTaken += taken;
+		sumBest += bestValue;
+		const left = bestValue - taken;
+		const margin = Number.isFinite(secondValue) ? Math.max(0, taken - secondValue) : 0;
+		if (left <= 0.05) {
+			nailed++;
+			if (!bestOptimal || margin > bestOptimal.margin || (margin === bestOptimal.margin && taken > bestOptimal.valueRuns)) {
+				bestOptimal = { pickNumber, seasonId, slot, edge: Math.max(0, Math.round(pickEdge)), margin: Math.round(margin), valueRuns: Math.round(taken) };
+			}
+		}
+		if (pickEdge >= 4 && (!bestFind || pickEdge > bestFind.edge)) {
+			bestFind = { pickNumber, seasonId, slot, edge: Math.round(pickEdge), margin: Math.round(margin), valueRuns: Math.round(taken) };
+		}
+		if (left >= 6 && (!biggestMiss || left > biggestMiss.left)) {
+			biggestMiss = { pickNumber, takenSeasonId: seasonId, bestSeasonId: bestId, slot, left: Math.round(left) };
+		}
+		if (extraPack && originalOffered.length) {
+			let origBestId = originalOffered[0].seasonId;
+			let origBestValue = values.get(origBestId) ?? -Infinity;
+			for (const candidate of originalOffered) {
+				const candidateValue = values.get(candidate.seasonId) ?? -Infinity;
+				if (candidateValue > origBestValue) {
+					origBestValue = candidateValue;
+					origBestId = candidate.seasonId;
+				}
+			}
+			const cost = origBestValue - taken;
+			if (origBestId !== seasonId && cost >= 10 && (!extraPackBlunder || cost > extraPackBlunder.cost)) {
+				extraPackBlunder = { pickNumber, takenSeasonId: seasonId, passedSeasonId: origBestId, slot, cost: Math.round(cost) };
+			}
+		}
 	}
-	return { chalk, edge, label: scoutingLabel(chalk, edge) };
+	const efficiency = sumBest > 0 ? Math.max(0, Math.min(100, Math.round((sumTaken / sumBest) * 100))) : 100;
+	const leftOnTable = Math.max(0, Math.round(sumBest - sumTaken));
+	return {
+		chalk, edge, efficiency, phrase: efficiencyPhrase(efficiency),
+		leftOnTable, nailed, bestFind: bestFind ?? bestOptimal, biggestMiss, extraPackBlunder,
+		label: scoutingLabel(chalk, edge)
+	};
 }
 
 const cardValues = new WeakMap<Manifest, Promise<Map<string, number>>>();
@@ -74,4 +185,10 @@ export function scoutEdgeText(edge: number): string {
 	const runs = Math.round(edge);
 	if (runs === 0) return 'Even with the obvious picks';
 	return `${runs > 0 ? '+' : '−'}${Math.abs(runs)} ${Math.abs(runs) === 1 ? 'run' : 'runs'} ${runs > 0 ? 'over' : 'under'} the obvious picks`;
+}
+
+/** Concise pack-efficiency summary for the Results header. */
+export function scoutEfficiencyText(report: ScoutingReport): string {
+	if (report.leftOnTable < 5) return `${report.efficiency}% of pack value · ${report.nailed}/16 optimal`;
+	return `${report.efficiency}% of pack value · ${report.leftOnTable} ${report.leftOnTable === 1 ? 'run' : 'runs'} left`;
 }

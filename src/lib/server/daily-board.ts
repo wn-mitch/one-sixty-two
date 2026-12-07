@@ -14,6 +14,8 @@ export interface BoardRow {
 	entry: string;
 	/** Null shows as Anonymous: no name, or a held or hidden one. */
 	name: string | null;
+	/** Chosen share-theme club id ('ATL', etc.), or null before the player picks one in the Shop. */
+	team: string | null;
 	wins: number;
 	losses: number;
 	runDiff: number;
@@ -92,12 +94,14 @@ export async function dailyBoard(bindings: DailyBindings, date: string): Promise
 	const { results } = await db.prepare(`WITH verified AS (SELECT * FROM daily_submissions WHERE ${COUNTED} AND status = 'verified'),
 		grouped AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY roster_key ORDER BY submitted_at, device) AS position,
 			COUNT(*) OVER (PARTITION BY roster_key) AS copies FROM verified)
-		SELECT entry, CASE WHEN name_state = 'shown' THEN name END AS name, wins, losses, runs_for - runs_against AS run_diff, replay_id, copies
-		FROM grouped WHERE position = 1 ORDER BY wins DESC, run_diff DESC, submitted_at ASC LIMIT ${BOARD_SIZE}`)
-		.bind(...versions).all<{ entry: string; name: string | null; wins: number; losses: number; run_diff: number; replay_id: string; copies: number }>();
+		SELECT grouped.entry, CASE WHEN grouped.name_state = 'shown' THEN grouped.name END AS name, devices.team AS team,
+			grouped.wins, grouped.losses, grouped.runs_for - grouped.runs_against AS run_diff, grouped.replay_id, grouped.copies
+		FROM grouped LEFT JOIN devices ON devices.device = grouped.device
+		WHERE grouped.position = 1 ORDER BY grouped.wins DESC, run_diff DESC, grouped.submitted_at ASC LIMIT ${BOARD_SIZE}`)
+		.bind(...versions).all<{ entry: string; name: string | null; team: string | null; wins: number; losses: number; run_diff: number; replay_id: string; copies: number }>();
 	const checked = await db.prepare(`SELECT MAX(verified_at) AS at FROM daily_submissions WHERE ${COUNTED}`).bind(...versions).first<{ at: string | null }>();
 	return {
-		board: results.map(row => ({ entry: row.entry, name: row.name, wins: row.wins, losses: row.losses, runDiff: row.run_diff, replayId: row.replay_id, copies: row.copies })),
+		board: results.map(row => ({ entry: row.entry, name: row.name, team: row.team ?? null, wins: row.wins, losses: row.losses, runDiff: row.run_diff, replayId: row.replay_id, copies: row.copies })),
 		checkedAt: checked?.at ?? null
 	};
 }

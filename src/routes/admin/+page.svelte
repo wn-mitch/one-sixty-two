@@ -14,11 +14,14 @@
 
 	const dashboard = $derived(data.dashboard);
 
-	const filteredItems = $derived.by(() => {
+	const kindItems = $derived.by(() => {
 		if (!dashboard) return [];
+		return selectedKind === 'all' ? dashboard.shop.items : dashboard.shop.items.filter(item => item.kind === selectedKind);
+	});
+
+	const filteredItems = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
-		return dashboard.shop.items.filter(item => {
-			if (selectedKind !== 'all' && item.kind !== selectedKind) return false;
+		return kindItems.filter(item => {
 			if (stockFilter === 'unlocked' && item.unlocks === 0) return false;
 			if (stockFilter === 'zero' && item.unlocks > 0) return false;
 			if (q && !item.name.toLowerCase().includes(q) && !item.id.toLowerCase().includes(q)) return false;
@@ -287,13 +290,13 @@
 			<div class="filter-bar">
 				<div class="segmented" role="group" aria-label="Filter by unlock count">
 					<button type="button" class:active={stockFilter === 'all'} onclick={() => (stockFilter = 'all')}>
-						All ({dashboard.shop.items.length})
+						All ({kindItems.length})
 					</button>
 					<button type="button" class:active={stockFilter === 'unlocked'} onclick={() => (stockFilter = 'unlocked')}>
-						Unlocked ({dashboard.shop.items.filter(i => i.unlocks > 0).length})
+						Unlocked ({kindItems.filter(i => i.unlocks > 0).length})
 					</button>
 					<button type="button" class:active={stockFilter === 'zero'} onclick={() => (stockFilter = 'zero')}>
-						Not unlocked ({dashboard.shop.items.filter(i => i.unlocks === 0).length})
+						Not unlocked ({kindItems.filter(i => i.unlocks === 0).length})
 					</button>
 				</div>
 				<input
@@ -334,6 +337,16 @@
 								</td>
 								<td>{item.coinsSpent}</td>
 								<td class="muted">{shortStamp(item.lastUnlockedAt)}</td>
+							</tr>
+						{:else}
+							<tr>
+								<td colspan="6" class="muted">
+									{#if stockFilter === 'zero' && !searchQuery.trim()}
+										Every item in this category has been unlocked at least once.
+									{:else}
+										No catalog items match this filter.
+									{/if}
+								</td>
 							</tr>
 						{/each}
 					</tbody>
