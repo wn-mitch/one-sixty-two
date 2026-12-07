@@ -53,7 +53,7 @@ const table = {
  sample: { policies: options.policy, drafts: `${options.from}-${options.to}`, seasonsPerDraft: Number(options.seasons), seasons },
  cards,
  // Every sticker kind in definition order; zero means the sample never produced it.
- reached: Object.fromEntries(STICKERS.filter(sticker => sticker.family !== 'loyalty').map(sticker => [sticker.kind, reached.get(sticker.kind) ?? 0]))
+ reached: Object.fromEntries(STICKERS.filter(sticker => sticker.family !== 'loyalty' && sticker.family !== 'league').map(sticker => [sticker.kind, reached.get(sticker.kind) ?? 0]))
 };
 await writeFile(options.out, `${JSON.stringify(table, null, 1)}\n`);
 console.log(`${seasons} seasons, ${cards} cards -> ${options.out}`);

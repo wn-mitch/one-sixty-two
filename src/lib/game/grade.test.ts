@@ -4,7 +4,7 @@ import { SLOTS } from './types.ts';
 
 describe('season grade', () => {
 	it('places every band boundary on the documented side', () => {
-		const cases: [number, string][] = [[162, 'Perfect'], [161, 'S+'], [153, 'S+'], [152, 'S'], [149, 'S'], [148, 'AA'], [145, 'AA'], [144, 'A'], [139, 'A'], [138, 'B'], [130, 'B'], [129, 'C'], [120, 'C'], [119, 'D'], [110, 'D'], [109, 'F'], [0, 'F']];
+		const cases: [number, string][] = [[162, 'Perfect'], [161, 'S+'], [155, 'S+'], [154, 'S'], [151, 'S'], [150, 'AA'], [147, 'AA'], [146, 'A'], [143, 'A'], [142, 'B'], [138, 'B'], [137, 'C'], [132, 'C'], [131, 'D'], [125, 'D'], [124, 'F'], [0, 'F']];
 		for (const [wins, grade] of cases) expect(seasonGrade(wins, 162 - wins), `${wins} wins`).toBe(grade);
 	});
 
@@ -15,8 +15,8 @@ describe('season grade', () => {
 
 	it('describes each band as its win range', () => {
 		expect(gradeRange('Perfect')).toBe('162-0');
-		expect(gradeRange('S+')).toBe('153–161 wins');
-		expect(gradeRange('F')).toBe('109 wins or fewer');
+		expect(gradeRange('S+')).toBe('155–161 wins');
+		expect(gradeRange('F')).toBe('124 wins or fewer');
 	});
 });
 
@@ -40,8 +40,8 @@ describe('draft grade', () => {
 	});
 
 	it('rounds expected wins onto the season bands but never awards Perfect', () => {
-		expect(draftGrade(138.5)).toBe('A');
-		expect(draftGrade(138.4)).toBe('B');
+		expect(draftGrade(142.5)).toBe('A');
+		expect(draftGrade(142.4)).toBe('B');
 		expect(draftGrade(161.9)).toBe('S+');
 	});
 });

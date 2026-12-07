@@ -19,7 +19,7 @@ export * from './sticker-ladders.ts';
  * per player-season and kind, with MVP wins counted across distinct completed seasons. Thresholds
  * sit near the top decile and top two percent of simulated Classic seasons.
  */
-export const STICKER_RULES_VERSION = 'stickers-v5';
+export const STICKER_RULES_VERSION = 'stickers-v6';
 
 export type StickerFamily = 'grade' | 'team' | 'mvp' | 'war' | 'power' | 'contact' | 'production' | 'speed' | 'eye' | 'club' | 'cycle' | 'homerGame' | 'grandSlam' | 'walkOff'
  | 'strikeouts' | 'ace' | 'closer' | 'saves' | 'perfectCloser' | 'noHitter' | 'perfectGame' | 'shutout' | 'strikeoutGame' | 'loyalty' | 'league';
@@ -249,11 +249,31 @@ function unmoved(sticker: PlacedSticker & { definition: StickerDefinition }): bo
 }
 
 /**
- * The stickers a card face shows: its best visible grade and the three rarest other families' top
- * tiers. Ties among never-observed kinds go to the higher tier. A sticker still at its family's
- * default spot takes its era's grade spot or its rank's face slot (`ERA_STICKER_SLOTS`), clear of
- * that era's name, logo, badges and stats; one the player moved keeps its position. Without an era
- * the grade stays at its default and the rest take `LEGACY_FACE_SLOTS`.
+ * Face-slot priority band for non-grade stickers, so a card's front acts as a reminder of how that
+ * player performed for you rather than duplicating team-win grades or surfacing one-off flukes first:
+ *   0: 162-0 perfection, Team MVP, and season WAR
+ *   1: Full-season individual stat milestones (HR, Hits, RBI, OBP, SB, 30-30+, RA/9, K, Closer/Saves)
+ *   2: Single-game feats and Draft Mode league honours
+ *   3: Non-perfect team win milestones (already summarised by the Grade slot) and loyalty
+ */
+const HEADLINE_FAMILIES = new Set<StickerFamily>(['mvp', 'war']);
+const SEASON_STAT_FAMILIES = new Set<StickerFamily>(['power', 'contact', 'production', 'eye', 'speed', 'club', 'ace', 'strikeouts', 'closer', 'saves', 'perfectCloser']);
+const SECONDARY_FAMILIES = new Set<StickerFamily>(['team', 'loyalty']);
+
+function facePriority(definition: StickerDefinition): number {
+ if (definition.kind === 'perfect' || definition.kind === DRAFT_STICKER_KIND.perfect) return 0;
+ if (HEADLINE_FAMILIES.has(definition.family)) return 0;
+ if (SEASON_STAT_FAMILIES.has(definition.family)) return 1;
+ if (SECONDARY_FAMILIES.has(definition.family)) return 3;
+ return 2;
+}
+
+/**
+ * The stickers a card face shows: its best visible grade and the three highest-priority other
+ * families' top tiers (headline MVP/WAR → season stat milestones → single-game feats & league →
+ * team wins & loyalty, ranked by rarest earn rate within each band). A sticker still at its
+ * family's default spot takes its era's grade spot or its rank's face slot (`ERA_STICKER_SLOTS`),
+ * clear of that era's name, logo, badges and stats; one the player moved keeps its position.
  */
 export function faceStickers(stickers: readonly PlacedSticker[], { era, table = RARITY }: { era?: CardEra; table?: StickerRarity } = {}): (PlacedSticker & { definition: StickerDefinition })[] {
  const slots = era ? ERA_STICKER_SLOTS[era] : null;
@@ -261,8 +281,8 @@ export function faceStickers(stickers: readonly PlacedSticker[], { era, table = 
  const grade = families.filter(sticker => sticker.definition.family === 'grade')
   .map(sticker => slots && unmoved(sticker) ? { ...sticker, ...slots.grade } : sticker);
  const rare = families.filter(sticker => sticker.definition.family !== 'grade')
-  .map(sticker => ({ sticker, rate: earnRate(sticker.definition, table) }))
-  .sort((a, b) => a.rate - b.rate || (a.rate === 0 ? b.sticker.definition.tier - a.sticker.definition.tier : 0) || STICKERS.indexOf(STICKER_BY_KIND.get(a.sticker.kind)!) - STICKERS.indexOf(STICKER_BY_KIND.get(b.sticker.kind)!))
+  .map(sticker => ({ sticker, priority: facePriority(sticker.definition), rate: earnRate(sticker.definition, table) }))
+  .sort((a, b) => a.priority - b.priority || a.rate - b.rate || (a.rate === 0 ? b.sticker.definition.tier - a.sticker.definition.tier : 0) || STICKERS.indexOf(STICKER_BY_KIND.get(a.sticker.kind)!) - STICKERS.indexOf(STICKER_BY_KIND.get(b.sticker.kind)!))
   .slice(0, FACE_RARE_STICKERS)
   .map(({ sticker }, index) => unmoved(sticker) ? { ...sticker, ...(slots ? slots.face[index] : LEGACY_FACE_SLOTS[index]) } : sticker);
  return [...grade, ...rare];

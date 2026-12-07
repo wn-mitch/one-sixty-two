@@ -1,20 +1,16 @@
 import { SLOTS } from './types.ts';
 
 /**
- * Season grades from final wins. Bands come from native calibration drafts (`just draft-spread` with
- * the random, best, vorp and packs policies, two guaranteed jackpots plus a one-in-five chance per
- * roll): random picks average about 106 wins and mostly grade F or D; taking the best-looking card
- * for the next slot averages about 136 and mostly grades B; drafting by runs above replacement
- * averages about 142 and mostly grades A, with AA a good pack or season away; well-spent extra
- * packs add about a win and a half; S and S+ need a lucky season on top. Perfect is 162-0, which
- * even the best possible roster reaches about 1 in 400 seasons.
+ * Season grades from final wins, centered on the live Classic and Daily distribution (mean ~144 wins,
+ * peak ~158): A starts right at the mean (143–146), AA is solidly above average (147–150), S is top
+ * ~12% (151–154), S+ is top ~2% (155+), and Perfect is 162-0.
  */
 export const SEASON_GRADES = ['Perfect', 'S+', 'S', 'AA', 'A', 'B', 'C', 'D', 'F'] as const;
 export type SeasonGrade = (typeof SEASON_GRADES)[number];
 
 /** Lowest win total for each grade, best first. */
 const FLOORS: readonly [SeasonGrade, number][] = [
-	['Perfect', 162], ['S+', 153], ['S', 149], ['AA', 145], ['A', 139], ['B', 130], ['C', 120], ['D', 110], ['F', 0]
+	['Perfect', 162], ['S+', 155], ['S', 151], ['AA', 147], ['A', 143], ['B', 138], ['C', 132], ['D', 125], ['F', 0]
 ];
 
 /** The grade for a complete 162-game season, or null for any other record. */

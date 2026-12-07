@@ -101,7 +101,7 @@ describe('sticker rules', () => {
  it('gives every card on a complete season that season\'s grade, and shows the best grade earned', () => {
   const grades = (wins: number) => seasonStickers(season(wins, [batter('a', {})], [pitcher('b', {})])).filter(item => item.kind.startsWith('grade-'));
   expect(grades(138)).toEqual([{ seasonId: 'a', kind: 'grade-b' }, { seasonId: 'b', kind: 'grade-b' }]);
-  expect(grades(139).map(item => item.kind)).toEqual(['grade-a', 'grade-a']);
+  expect(grades(143).map(item => item.kind)).toEqual(['grade-a', 'grade-a']);
   expect(grades(162).map(item => item.kind)).toEqual(['grade-perfect', 'grade-perfect']);
   const sticker = (kind: string): PlacedSticker => ({ kind, x: 0.9, y: 0.92, hidden: false, earnedAt: '2026-01-01' });
   expect(faceStickers([sticker('grade-aa'), sticker('grade-s'), sticker('grade-f')]).map(item => item.kind)).toEqual(['grade-s']);
@@ -155,23 +155,21 @@ describe('sticker rules', () => {
   expect(stickerDefinition({ kind: 'unknown', count: 12 })).toBeUndefined();
  });
 
- it('keeps counted MVPs in catalogue and rarity order and respects hidden placement', () => {
+ it('keeps counted MVPs at headline priority and respects hidden placement', () => {
   const sticker = (kind: string): PlacedSticker => ({ kind, ...STICKER_SPOTS[STICKER_BY_KIND.get(kind)!.family], hidden: false, earnedAt: '' });
   const mvp = { ...sticker('mvp'), count: 3, x: 0.3, y: 0.6 };
-  const held = [sticker('hr-20'), mvp, sticker('wins-20'), sticker('grade-a')];
-  const ordered = ['grade-a', 'wins-20', 'mvp', 'hr-20'];
-  expect(familyStickers(held).map(item => item.kind)).toEqual(ordered);
-  const table = { cards: 100, reached: { 'wins-20': 5, mvp: 5, 'hr-20': 5 } };
+  const held = [sticker('hr-30'), mvp, sticker('wins-20'), sticker('grade-a')];
+  expect(familyStickers(held).map(item => item.kind)).toEqual(['grade-a', 'wins-20', 'mvp', 'hr-30']);
+  const table = { cards: 100, reached: { 'wins-20': 2, mvp: 6, 'hr-30': 4 } };
   const face = faceStickers(held, { table });
-  expect(face.map(item => item.kind)).toEqual(ordered);
+  // MVP leads headline honors, HR leads season stats, and team wins trail behind them.
+  expect(face.map(item => item.kind)).toEqual(['grade-a', 'mvp', 'hr-30', 'wins-20']);
   expect(face.find(item => item.kind === 'mvp')).toMatchObject({
    count: 3, x: 0.3, y: 0.6, definition: { label: ['3×', 'Team MVP'], title: 'Team MVP ×3' }
   });
-  expect(faceStickers(held, { table: { cards: 100, reached: { 'wins-20': 2, mvp: 6, 'hr-20': 4 } } }).map(item => item.kind))
-   .toEqual(['grade-a', 'wins-20', 'hr-20', 'mvp']);
   const hidden = held.map(item => item.kind === 'mvp' ? { ...item, hidden: true } : item);
-  expect(familyStickers(hidden).map(item => item.kind)).toEqual(['grade-a', 'wins-20', 'hr-20']);
-  expect(faceStickers(hidden, { table }).map(item => item.kind)).toEqual(['grade-a', 'wins-20', 'hr-20']);
+  expect(familyStickers(hidden).map(item => item.kind)).toEqual(['grade-a', 'wins-20', 'hr-30']);
+  expect(faceStickers(hidden, { table }).map(item => item.kind)).toEqual(['grade-a', 'hr-30', 'wins-20']);
   expect(mvp.count).toBe(3);
  });
 
@@ -180,27 +178,26 @@ describe('sticker rules', () => {
   expect(Object.keys(RARITY.reached).sort()).toEqual(STICKERS.filter(sticker => sticker.family !== 'loyalty' && sticker.family !== 'league').map(sticker => sticker.kind).sort());
  });
 
- it('puts the grade and the three rarest families on the face, in fixed slots unless moved', () => {
+ it('puts the grade and the top three prioritized families on the face, in fixed slots unless moved', () => {
   const sticker = (kind: string, at?: { x: number; y: number }, hidden = false): PlacedSticker =>
    ({ kind, ...(at ?? STICKER_SPOTS[STICKER_BY_KIND.get(kind)!.family]), hidden, earnedAt: '2026-01-01' });
-  // A fixed table: of 1,000 sampled cards, 900 reached 20 wins, 300 hit 20 HR, 100 had 150 hits; four-homer games and two cycles never happened.
-  const rarity = { cards: 1000, reached: { 'wins-20': 900, 'hr-20': 300, 'hits-150': 100, 'hr-game-3': 5, 'hr-game-4': 0, cycle: 2, 'cycle-2': 0 } };
-  const held = ['grade-a', 'wins-20', 'hr-20', 'hits-150', 'hr-game-4', 'cycle-2', 'drafted-100'];
+  // Season stats (hits-150, hr-30) outrank single-game feats (cycle-2, hr-game-4), which outrank team wins and loyalty.
+  const rarity = { cards: 1000, reached: { 'wins-20': 900, 'hr-30': 300, 'hits-150': 100, 'hr-game-3': 5, 'hr-game-4': 0, cycle: 2, 'cycle-2': 0 } };
+  const held = ['grade-a', 'wins-20', 'hr-30', 'hits-150', 'hr-game-4', 'cycle-2', 'drafted-100'];
   const face = faceStickers(held.map(kind => sticker(kind)), { era: '1990s', table: rarity });
-  // Never-sampled kinds outrank observed ones; loyalty, earned by drafting, ranks last.
-  expect(face.map(item => item.kind)).toEqual(['grade-a', 'cycle-2', 'hr-game-4', 'hits-150']);
+  expect(face.map(item => item.kind)).toEqual(['grade-a', 'hits-150', 'hr-30', 'cycle-2']);
   // Unmoved stickers take the era's set, grade first; without an era they keep the shared legacy spots.
   const slots = ERA_STICKER_SLOTS['1990s'];
   expect(face.map(({ x, y }) => ({ x, y }))).toEqual([slots.grade, ...slots.face]);
   const legacy = faceStickers(held.map(kind => sticker(kind)), { table: rarity });
   expect(legacy[0]).toMatchObject(STICKER_SPOTS.grade);
   expect(legacy.slice(1).map(({ x, y }) => ({ x, y }))).toEqual(LEGACY_FACE_SLOTS);
-  // A moved sticker keeps its spot, grade included; hiding one lets the next rarest family onto the face.
+  // A moved sticker keeps its spot, grade included; hiding one lets the next prioritized family onto the face.
   const moved = faceStickers([...held.filter(kind => kind !== 'cycle-2' && kind !== 'grade-a').map(kind => sticker(kind)), sticker('cycle-2', { x: 0.3, y: 0.6 }), sticker('grade-a', { x: 0.4, y: 0.5 })], { era: '1990s', table: rarity });
   expect(moved.find(item => item.kind === 'cycle-2')).toMatchObject({ x: 0.3, y: 0.6 });
   expect(moved.find(item => item.kind === 'grade-a')).toMatchObject({ x: 0.4, y: 0.5 });
   const hidden = faceStickers([...held.filter(kind => kind !== 'cycle-2').map(kind => sticker(kind)), sticker('cycle-2', undefined, true)], { table: rarity });
-  expect(hidden.map(item => item.kind)).toEqual(['grade-a', 'hr-game-4', 'hits-150', 'hr-20']);
+  expect(hidden.map(item => item.kind)).toEqual(['grade-a', 'hits-150', 'hr-30', 'hr-game-4']);
  });
 
  it('lines each era\'s set up evenly, clear of its protected identity and outer rim', () => {

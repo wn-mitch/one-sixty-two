@@ -21,10 +21,10 @@ export const GRADE_STICKERS: readonly { grade: SeasonGrade; kind: string }[] = [
 /** Team-record win thresholds, lowest first: every 20 to 120, then 130, 140, and every 5 to 160; 162–0 tops them as `perfect`. */
 export const TEAM_WIN_STICKERS: readonly number[] = [20, 40, 60, 80, 100, 120, 130, 140, 145, 150, 155, 160];
 
-export const POWER_STICKERS = counting('hr', [20, 30, 40, 50, 60, 70], 'HR', value => `${value} home runs`);
+export const POWER_STICKERS = counting('hr', [30, 40, 50, 60, 70, 80], 'HR', value => `${value} home runs`);
 export const CONTACT_STICKERS = counting('hits', [150, 175, 200, 225, 250], 'hits', value => `${value} hits`);
-export const PRODUCTION_STICKERS = counting('rbi', [100, 115, 130, 145, 160], 'RBI', value => `${value} runs batted in`);
-export const SPEED_STICKERS = counting('sb', [20, 30, 40, 50, 75, 100], 'SB', value => `${value} stolen bases`);
+export const PRODUCTION_STICKERS = counting('rbi', [115, 130, 145, 160, 175, 190], 'RBI', value => `${value} runs batted in`);
+export const SPEED_STICKERS = counting('sb', [20, 30, 40, 50, 60], 'SB', value => `${value} stolen bases`);
 export const STRIKEOUT_STICKERS = counting('k', [200, 300, 400, 500, 600], 'K', value => `${value} strikeouts`);
 /** On-base percentage over a qualifying season. */
 export const EYE_STICKERS: readonly LadderStep[] = [350, 400, 450, 500].map(at => ({
@@ -54,7 +54,7 @@ export const HOMER_GAME_STICKERS: readonly LadderStep[] = [
  { kind: 'hr-game-3', at: 3, label: ['3 HR', 'game'], title: 'Three home runs in one game' },
  { kind: 'hr-game-4', at: 4, label: ['4 HR', 'game'], title: 'Four home runs in one game' }
 ];
-export const GRAND_SLAM_STICKERS = feats('grand-slam', [1, 2, 3], ['Grand', 'slam'], 'slams', count => count === 1 ? 'Hit a grand slam' : `Hit ${times(count)} grand slams in a season`);
+export const GRAND_SLAM_STICKERS = feats('grand-slam', [1, 2, 3, 4], ['Grand', 'slam'], 'slams', count => count === 1 ? 'Hit a grand slam' : `Hit ${times(count)} grand slams in a season`);
 export const WALK_OFF_STICKERS = feats('walk-off', [1, 2, 3], ['Walk', 'off HR'], 'walk-off', count => count === 1 ? 'Hit a walk-off home run' : `Hit ${times(count)} walk-off home runs in a season`);
 export const NO_HITTER_STICKERS = feats('no-hitter', [1, 2, 3], ['No', 'hitter'], 'no-hit', count => count === 1 ? 'Threw a complete-game no-hitter' : `Threw ${times(count)} complete-game no-hitters in a season`);
 export const PERFECT_GAME_STICKERS = feats('perfect-game', [1, 2], ['1×', 'perfect'], 'perfect', count => count === 1 ? 'Threw a perfect game' : `Threw ${times(count)} perfect games in a season`);
