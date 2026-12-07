@@ -37,7 +37,7 @@
 		}
 		const filled = Math.min(counted.length, MONTH_BEST);
 		const remaining = Math.max(0, MONTH_BEST - filled);
-		const todaySlotIndex = todayRank !== null && todayRank <= MONTH_BEST ? todayRank - 1 : -1;
+		const todaySlotIndex = todayRun?.best && todayRank !== null && todayRank <= MONTH_BEST ? todayRank - 1 : -1;
 		const pips: ('on' | 'today' | 'chk' | 'empty')[] = [];
 		for (let i = 0; i < MONTH_BEST; i++) {
 			if (i === todaySlotIndex) pips.push('today');

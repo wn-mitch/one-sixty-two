@@ -130,14 +130,14 @@ describe('Draft season report', () => {
   expect((await readShop(db)).balance).toBe(1);
  });
 
- it('ranks league stickers on the card face by their expected share of Draft seasons', () => {
+ it('ranks league stickers behind season stats and ahead of team wins on the card face', () => {
   const sticker = (kind: string) => ({ kind, x: 0, y: 0, hidden: false, earnedAt: '2026-01-01' });
-  const table = { cards: 100, reached: { 'hr-20': 30, 'hits-150': 10, 'wins-20': 90 } };
-  // A title (one season in eight) outranks a 10% Classic sticker; a rival series win (one in two) does not.
-  expect(faceStickers(['hr-20', 'hits-150', 'wins-20', DRAFT_STICKER_KIND.champions('CIN')].map(sticker), { table }).map(item => item.kind))
-   .toEqual(['hits-150', DRAFT_STICKER_KIND.champions('CIN'), 'hr-20']);
-  expect(faceStickers(['hr-20', 'hits-150', 'wins-20', DRAFT_STICKER_KIND.rival].map(sticker), { table }).map(item => item.kind))
-   .toEqual(['hits-150', 'hr-20', DRAFT_STICKER_KIND.rival]);
+  const table = { cards: 100, reached: { 'hr-30': 30, 'hits-150': 10, 'wins-20': 90 } };
+  // Season stat milestones lead, followed by Draft Mode league honours ahead of non-perfect team wins.
+  expect(faceStickers(['hr-30', 'hits-150', 'wins-20', DRAFT_STICKER_KIND.champions('CIN')].map(sticker), { table }).map(item => item.kind))
+   .toEqual(['hits-150', 'hr-30', DRAFT_STICKER_KIND.champions('CIN')]);
+  expect(faceStickers(['hr-30', 'hits-150', 'wins-20', DRAFT_STICKER_KIND.rival].map(sticker), { table }).map(item => item.kind))
+   .toEqual(['hits-150', 'hr-30', DRAFT_STICKER_KIND.rival]);
   expect(STICKER_BY_KIND.get(DRAFT_STICKER_KIND.perfect)).toMatchObject({ family: 'league', tier: 3, foil: 'gem' });
  });
 });

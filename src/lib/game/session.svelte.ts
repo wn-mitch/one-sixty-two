@@ -513,6 +513,7 @@ export class Session {
  }
  /** Always returns to the welcome screen, including from a shared replay or `#replay=` hash on `/`. */
  goHome(): void {
+  if (!this.manifest) return;
   this.stopRun();
   this.clearShareState();
   this.epoch += 1;

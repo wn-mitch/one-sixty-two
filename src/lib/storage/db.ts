@@ -15,10 +15,16 @@ type Distribute<T> = T extends unknown ? Omit<T, 'id'> : never;
 function connect(): Promise<DeviceDb> {
  const worker = new Worker(new URL('./db.worker.ts', import.meta.url), { type: 'module' });
  // Release OPFS SyncAccessHandles immediately on reload/navigation so the next page does not fall back to :memory:.
+ // If restored from bfcache, reload so no captured Db reference talks to the terminated worker.
  if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => {
    worker.terminate();
+   for (const waiter of pending.values()) waiter.reject(new Error('The device database was closed during navigation.'));
+   pending.clear();
    connection = null;
+  }, { once: true });
+  window.addEventListener('pageshow', event => {
+   if (event.persisted) location.reload();
   }, { once: true });
  }
  const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>();

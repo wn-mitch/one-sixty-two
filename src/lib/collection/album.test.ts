@@ -26,10 +26,10 @@ describe('sticker album', () => {
  });
 
  it('counts a higher tier toward the lower rungs of a ladder, but grades only exactly', () => {
-  const album = stickerAlbum([card(placed('hr-30')), card(placed('hr-20', true)), card(placed('grade-a'))]);
-  expect(slotOf(album, 'hr-20').held).toBe(2);
-  expect(slotOf(album, 'hr-30').held).toBe(1);
-  expect(slotOf(album, 'hr-40').held).toBe(0);
+  const album = stickerAlbum([card(placed('hr-40')), card(placed('hr-30', true)), card(placed('grade-a'))]);
+  expect(slotOf(album, 'hr-30').held).toBe(2);
+  expect(slotOf(album, 'hr-40').held).toBe(1);
+  expect(slotOf(album, 'hr-50').held).toBe(0);
   expect(slotOf(album, 'grade-a').held).toBe(1);
   expect(slotOf(album, 'grade-b').held).toBe(0);
   expect(album.earned).toBe(3);
@@ -63,7 +63,7 @@ describe('next tier', () => {
   expect(nextTier({ ...base, lines: [batter({ war: 21.04 })] }, STICKER_BY_KIND.get('war-20')!)).toMatchObject({ label: '22 WAR?!', value: 21, target: 22, unit: 'WAR' });
   expect(nextTier({ ...base, times: 4, lines: [] }, STICKER_BY_KIND.get('drafted-3')!)).toMatchObject({ target: 5, value: 4 });
   expect(nextTier({ ...base, best: { wins: 141, losses: 21, line: null }, lines: [] }, STICKER_BY_KIND.get('wins-140')!)).toMatchObject({ target: 145 });
-  expect(nextTier({ ...base, lines: [batter({ HR: 73 })] }, STICKER_BY_KIND.get('hr-70')!)).toBeNull();
+  expect(nextTier({ ...base, lines: [batter({ HR: 83 })] }, STICKER_BY_KIND.get('hr-80')!)).toBeNull();
   // Single-game feats have no counting measure.
   expect(nextTier({ ...base, lines: [batter({})] }, STICKER_BY_KIND.get('cycle')!)).toBeNull();
  });

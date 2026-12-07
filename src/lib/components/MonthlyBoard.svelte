@@ -176,7 +176,7 @@
 							<span class="s-meta"><span class="s-num">{pad2(slot.index)}</span><span class="s-date">Today</span></span>
 						</div>
 						<div class="s-bot">
-							<a class="s-play-now" href="/daily">Play today’s daily <span aria-hidden="true">→</span></a>
+							<a class="s-play-now" href="/daily?play=1">Play today’s daily <span aria-hidden="true">→</span></a>
 						</div>
 					</li>
 				{:else}
