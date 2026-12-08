@@ -498,6 +498,30 @@ export const MIGRATIONS: readonly Migration[] = [
    // Honours are earned on the monthly board, not bought, so nothing in shop_owned backs them.
    exec(db, 'ALTER TABLE share_style ADD COLUMN brag TEXT');
   }
+ },
+ {
+  version: 22,
+  up(db) {
+   // Nameplate metals became a ladder: 'nameplate' unlocks Chrome, and Gold and Holo each need the metal below.
+   // The old unlock covered every metal, so its owners keep them all at no cost. Diamond Plate was retired; it was
+   // never sold on its own, so its wearers move to Holo with nothing to refund.
+   exec(db, "UPDATE share_style SET nameplate = 'holo' WHERE nameplate = 'diamond'");
+   const upgrades = ['nameplate:gold', 'nameplate:holo'];
+   for (const id of upgrades) db.exec({ sql: "INSERT INTO shop_owned (item_id, cost) SELECT ?, 0 WHERE EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'nameplate')", bind: [id] });
+   for (const operation of ['INSERT', 'UPDATE']) {
+    exec(db, `DROP TRIGGER share_style_owned_${operation.toLowerCase()}`);
+    exec(db, `CREATE TRIGGER share_style_owned_${operation.toLowerCase()} BEFORE ${operation} ON share_style
+     WHEN (NEW.theme IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.theme))
+      OR (NEW.nameplate IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'nameplate'))
+      OR (NEW.nameplate IN ('gold', 'holo') AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'nameplate:gold'))
+      OR (NEW.nameplate = 'holo' AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'nameplate:holo'))
+      OR (NEW.era IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.era))
+      OR (NEW.tier IS NOT NULL AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = NEW.tier))
+      OR (NEW.tier IN ('share-tier:emboss', 'share-tier:gem') AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'share-tier:foil'))
+      OR (NEW.tier = 'share-tier:gem' AND NOT EXISTS (SELECT 1 FROM shop_owned WHERE item_id = 'share-tier:emboss'))
+     BEGIN SELECT RAISE(ABORT, 'Unlock this share style before using it.'); END`);
+   }
+  }
  }
 ];
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import TokenAmount from './TokenAmount.svelte';
-	import { COSMETICS, costOf, finishName, SHARE_STYLE_COSTS, SHARE_TIER_COSTS } from '../cosmetics/catalogue.ts';
+	import { COSMETICS, costOf, finishName, SHARE_STYLE_COSTS } from '../cosmetics/catalogue.ts';
 	import { dailyDate } from '../game/daily.ts';
 	import { honourBrag, honourKey, type MonthlyHonour } from '../game/monthly.ts';
 	import { syncBoardTeam } from '../game/standings.ts';
@@ -8,7 +8,7 @@
 	import { shopState } from '../cosmetics/store.svelte.ts';
 	import type { MediaManifest } from '../media/types.ts';
 	import ShareArtwork from '../share/ShareArtwork.svelte';
-	import { ERA_PREFIX, NAMEPLATE_FINISHES, NAMEPLATE_ITEM, resolveShareStyle, SHARE_ERAS, SHARE_TIERS, THEME_FRANCHISES, THEME_PREFIX, TIER_PREFIX, type NameplateFinish, type ShareStyleChoice } from '../share/style.ts';
+	import { ERA_PREFIX, NAMEPLATE_FINISHES, nameplateLadder, resolveShareStyle, SHARE_ERAS, SHARE_TIERS, THEME_FRANCHISES, THEME_PREFIX, TIER_PREFIX, tierLadder, type NameplateFinish, type ShareStyleChoice } from '../share/style.ts';
 	import type { ShareRenderModel } from '../share/types.ts';
 	import { deviceDb } from '../storage/db.ts';
 	import { toasts } from '../toast.svelte.ts';
@@ -88,6 +88,14 @@
 {#snippet price(id: string, amount: number)}
 	{#if amount === 0}<span class="state">Free</span>{:else if owned.has(id)}<span class="state">Owned</span>{:else}<span class="price"><TokenAmount {amount} /></span>{/if}
 {/snippet}
+<!-- A rung of a ladder shows what reaching it still costs, and which rungs below it that covers. -->
+{#snippet rung(ladder: string[])}
+	{@const missing = ladder.filter(id => !owned.has(id) && costOf(id) > 0)}
+	{@const total = missing.reduce((sum, id) => sum + costOf(id), 0)}
+	{#if !ladder.some(id => costOf(id) > 0)}<span class="state">Free</span>
+	{:else if !total}<span class="state">Owned</span>
+	{:else}<span class="rung"><span class="price"><TokenAmount amount={total} /></span>{#if missing.length > 1}<small>incl. {missing.slice(0, -1).map(id => itemName(id).replace(/ nameplate$/i, '')).join(', ')}</small>{/if}</span>{/if}
+{/snippet}
 
 <div class="share-shop">
 	<section class="options" aria-labelledby={`${uid}-heading`}>
@@ -107,11 +115,11 @@
 
 		<fieldset disabled={!snapshot}>
 			<legend>Finish</legend>
-			<p class="hint">Works on the standard image and every era look you own. Each metal needs the one before it.</p>
+			<p class="hint">Works on the standard image and every era look you own. Each metal is an upgrade on the one before it.</p>
 			<div class="tiles">
 				{#each SHARE_TIERS as entry}
 					{@const item = `${TIER_PREFIX}${entry.id}`}
-					<button type="button" class={['tile', `finish-${entry.id}`]} aria-pressed={(choice.tier ?? `${TIER_PREFIX}base`) === item} onclick={() => tier = item}><b>{entry.name}</b>{@render price(item, SHARE_TIER_COSTS[entry.id])}</button>
+					<button type="button" class={['tile', `finish-${entry.id}`]} aria-pressed={(choice.tier ?? `${TIER_PREFIX}base`) === item} onclick={() => tier = item}><b>{entry.name}</b>{@render rung(tierLadder(entry.id))}</button>
 				{/each}
 			</div>
 		</fieldset>
@@ -149,13 +157,13 @@
 		<fieldset disabled={!snapshot}>
 			<legend>Nameplate</legend>
 			<p class="hint">
-				{#if snapshot?.tagName}Prints {snapshot.tagName}, your daily board name. One unlock covers every metal.
-				{:else}Prints your daily board name once the board accepts one: set it in Settings, then finish a daily. One unlock covers every metal.{/if}
+				{#if snapshot?.tagName}Prints {snapshot.tagName}, your daily board name. Start in Chrome, then upgrade the metal.
+				{:else}Prints your daily board name once the board accepts one: set it in Settings, then finish a daily. Start in Chrome, then upgrade the metal.{/if}
 			</p>
 			<div class="tiles">
 				<button type="button" class="tile" aria-pressed={nameplate === ''} onclick={() => nameplate = ''}><b>Hidden</b><span class="state">Free</span></button>
 				{#each NAMEPLATE_FINISHES as entry}
-					<button type="button" class="tile" aria-pressed={nameplate === entry.id} onclick={() => nameplate = entry.id}><b>{entry.name}</b>{@render price(NAMEPLATE_ITEM, SHARE_STYLE_COSTS.nameplate)}</button>
+					<button type="button" class="tile" aria-pressed={nameplate === entry.id} onclick={() => nameplate = entry.id}><b>{entry.name}</b>{@render rung(nameplateLadder(entry.id))}</button>
 				{/each}
 			</div>
 		</fieldset>
@@ -167,6 +175,7 @@
 				<div class="frame" style:transform={`scale(${previewWidth / 1080})`} inert><ShareArtwork model={preview} format="fan" /></div>
 			{:else if !model}<div class="sk"></div>{/if}
 		</div>
+		<div class="checkout">
 		<ul class="receipt" aria-label="What this style still needs">
 			{#each needed as id (id)}<li><span>{itemName(id)}</span><TokenAmount amount={costOf(id)} /></li>{/each}
 			<li class="total"><span>Total</span>{#if cost}<TokenAmount amount={cost} />{:else}<span>{unchanged ? 'Applied' : 'Owned'}</span>{/if}</li>
@@ -175,6 +184,7 @@
 			{#if unchanged}Applied{:else if cost}<span>Unlock and apply</span><TokenAmount amount={cost} />{:else}Apply{/if}
 		</button>
 		{#if short}<p class="hint" role="status">You have {snapshot?.balance ?? 0} of the {cost} tokens this needs. Finish seasons to earn more.</p>{/if}
+		</div>
 	</section>
 </div>
 
@@ -191,6 +201,10 @@
 	.tile[aria-pressed='true'] { border-color: var(--text); background: var(--text); color: var(--background); }
 	.state, .price { flex: none; font-size: var(--text-xs); opacity: .75; }
 	.price { opacity: 1; }
+	.rung { display: contents; }
+	.rung small { flex-basis: 100%; font-size: .65rem; opacity: .75; }
+	.tile:has(.rung small) { flex-wrap: wrap; row-gap: 0; }
+	.tile:has(.rung small) b { flex: 1 1 0; }
 	.club { justify-content: flex-start; }
 	.club .state { margin-left: auto; }
 	.swatch { flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%; box-shadow: 0 0 0 1px oklch(100% 0 0 / .35); }
@@ -209,7 +223,15 @@
 	.commit:only-child, .commit:not(:has(span)) { justify-content: center; }
 	.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 	/* Phones lead with the preview so every tap shows its result. */
-	@media (max-width: 63.999rem) { .side { order: -1; } .preview { width: min(60%, 14rem); } }
+	@media (max-width: 63.999rem) {
+		.side { order: -1; } .preview { width: min(60%, 14rem); }
+		/* The total and button stay pinned to the bottom, so a choice far down the list never needs a scroll back up. */
+		.share-shop { padding-bottom: 7rem; }
+		.checkout { position: fixed; z-index: 30; inset-inline: 0; bottom: 0; display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom)); background: color-mix(in oklch, var(--background) 96%, transparent); border-top: 1px solid var(--border); backdrop-filter: blur(.65rem); }
+		.checkout .receipt li:not(.total) { display: none; }
+		.checkout .receipt .total { padding-top: 0; border-top: 0; }
+	}
+	.checkout { display: grid; gap: var(--space-3); }
 	@media (min-width: 64rem) {
 		.share-shop { grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; gap: var(--space-8); }
 		.side { position: sticky; top: var(--space-6); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); }

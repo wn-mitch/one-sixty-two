@@ -139,7 +139,7 @@
 	<details class="earning">
 		<summary>How tokens &amp; unlocks work</summary>
 		<p>Finish any season to earn 1 token (your first earns 2, and the daily earns 2). Replays and head-to-head series don’t earn tokens.</p>
-		<p>Share image styles cost more: a team theme is 10 tokens, the nameplate 5 and an era look 15. Silver (10), Gold (40) and Gem (80) finishes each need the one before, and work on the standard image and every era look you own. They change only the images your own seasons share.</p>
+		<p>Share image styles cost more: a team theme is 10 tokens and an era look 15. The nameplate starts in Chrome (5), with Gold (10) and Holo (15) upgrades. Silver (10), Gold (40) and Gem (80) finishes each need the one before, and work on the standard image and every era look you own. They change only the images your own seasons share.</p>
 		<p>Each finish or colorway costs 1 token to unlock. Once unlocked, head to <strong>Card factory</strong> to apply it to any decade’s cards. Foil unlocks work on Silver and Gold cards; colorways work on any Gem holo.</p>
 		<p>Everything in the Shop is cosmetic only — finishes never affect stats or game results. Unlocks and earned tokens stay on this device{#if support}; purchased tokens sync with the App Store{/if}.</p>
 	</details>

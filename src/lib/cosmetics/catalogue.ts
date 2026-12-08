@@ -1,7 +1,7 @@
 import type { Finish } from '../cards/finish.ts';
 import { PLATES, type FoilPlate } from '../cards/surface/foil-plates.ts';
 import { FILMS, PALETTES, type HoloPattern } from '../cards/surface/holo-films.ts';
-import { ERA_PREFIX, NAMEPLATE_ITEM, SHARE_ERAS, SHARE_TIERS, THEME_FRANCHISES, THEME_PREFIX, TIER_PREFIX, type ShareTier } from '../share/style.ts';
+import { ERA_PREFIX, NAMEPLATE_FINISHES, nameplateItem, SHARE_ERAS, SHARE_TIERS, THEME_FRANCHISES, THEME_PREFIX, TIER_PREFIX, type NameplateFinish, type ShareTier } from '../share/style.ts';
 
 export type CustomTier = 'foil' | 'emboss' | 'gem';
 export type CardAppearance = { plate?: FoilPlate; film?: HoloPattern; palette?: number };
@@ -22,14 +22,16 @@ const colorways: readonly CosmeticItem[] = COLORWAYS.map(colorway => ({ id: colo
  * Share image styles cost more than card finishes: a regular daily player earns about 60 coins a month,
  * so a theme and a nameplate are about a week of play, an era look half a month, and the Gem ladder a season of
  * dailies. An era look is 15 in Standard print; Silver (10), Gold and then Gem are upgrades, each needing the rung below.
+ * The nameplate climbs the same way: Chrome (5), then Gold and Holo.
  */
-export const SHARE_STYLE_COSTS = { theme: 10, nameplate: 5, era: 15 } as const;
+export const SHARE_STYLE_COSTS = { theme: 10, era: 15 } as const;
+export const NAMEPLATE_COSTS: Record<NameplateFinish, number> = { chrome: 5, gold: 10, holo: 15 };
 export const SHARE_TIER_COSTS: Record<ShareTier, number> = { base: 0, foil: 10, emboss: 40, gem: 80 };
 const themes: readonly CosmeticItem[] = THEME_FRANCHISES.map(([franchiseId, name]) => ({ id: `${THEME_PREFIX}${franchiseId}`, name, kind: 'theme', franchiseId, cost: SHARE_STYLE_COSTS.theme }));
-const nameplate: CosmeticItem = { id: NAMEPLATE_ITEM, name: 'Nameplate', kind: 'nameplate', cost: SHARE_STYLE_COSTS.nameplate };
+const nameplates: readonly CosmeticItem[] = NAMEPLATE_FINISHES.map(finish => ({ id: nameplateItem(finish.id), name: `${finish.name} nameplate`, kind: 'nameplate', cost: NAMEPLATE_COSTS[finish.id] }));
 const eras: readonly CosmeticItem[] = SHARE_ERAS.map(era => ({ id: `${ERA_PREFIX}${era}`, name: era, kind: 'share-era', cost: SHARE_STYLE_COSTS.era }));
 const tiers: readonly CosmeticItem[] = SHARE_TIERS.map(tier => ({ id: `${TIER_PREFIX}${tier.id}`, name: tier.name, kind: 'share-tier', cost: SHARE_TIER_COSTS[tier.id] }));
-export const COSMETICS: readonly CosmeticItem[] = [...plates, ...films, ...colorways, ...themes, nameplate, ...eras, ...tiers];
+export const COSMETICS: readonly CosmeticItem[] = [...plates, ...films, ...colorways, ...themes, ...nameplates, ...eras, ...tiers];
 
 /** The unlock that owns a colorway; colorways recolor any Gem holo, including an era's own film. */
 export function colorwayItemId(colorway: string): string {

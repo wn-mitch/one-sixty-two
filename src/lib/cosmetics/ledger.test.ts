@@ -158,14 +158,16 @@ describe('cosmetic token ledger', () => {
  it('buys a share style at its price and applies it, or neither when the balance falls short', async () => {
   const { db } = await memoryDb();
   for (let index = 0; index < 14; index++) await db.run(completionReward(`classic:${index}`, String(index)));
-  const style = { theme: 'theme:ATL', nameplate: 'gold' as const, era: null, tier: null, brag: null };
+  const style = { theme: 'theme:ATL', nameplate: 'chrome' as const, era: null, tier: null, brag: null };
   // 10 + 5 = 15 tokens; 14 refuses the whole style.
   await expect(setShareStyle(db, style)).rejects.toThrow('Not enough tokens');
   expect(await readShop(db)).toMatchObject({ balance: 14, owned: [], shareStyle: { theme: null, nameplate: null } });
   await db.run(completionReward('classic:last', 'last'));
   await setShareStyle(db, style);
   expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: style });
-  // Owned pieces switch finish or come off for free.
+  // A higher metal costs every rung up to it; owned pieces come off for free.
+  await expect(setShareStyle(db, { ...style, nameplate: 'holo' })).rejects.toThrow('Not enough tokens');
+  for (let index = 0; index < 25; index++) await db.run(completionReward(`classic:up${index}`, `up${index}`));
   await setShareStyle(db, { ...style, nameplate: 'holo' });
   expect(await readShop(db)).toMatchObject({ balance: 0, shareStyle: { theme: 'theme:ATL', nameplate: 'holo' } });
   await setShareStyle(db, { theme: null, nameplate: null, era: null, tier: null, brag: null });

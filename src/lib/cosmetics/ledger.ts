@@ -2,7 +2,7 @@ import { appearanceFor, colorwayItemId, COSMETICS, costOf, itemsForTier, type Cu
 import { CARD_ERAS, type CardEra } from '../cards/era.ts';
 import type { Db, Row, Statement } from '../storage/sql.ts';
 import { honourBrag } from '../game/monthly.ts';
-import { isNameplateFinish, NAMEPLATE_ITEM, NO_SHARE_STYLE, SHARE_TIERS, TIER_PREFIX, tierLadder, type ShareStyleChoice } from '../share/style.ts';
+import { isNameplateFinish, nameplateLadder, NO_SHARE_STYLE, SHARE_TIERS, TIER_PREFIX, tierLadder, type ShareStyleChoice } from '../share/style.ts';
 
 /** A random draw: every owned finish for the tier, or only the ones the player ticked. */
 export type FinishPool = 'all' | string[];
@@ -163,10 +163,10 @@ export async function resetEra(db: Db, tier: CustomTier, era: CardEra): Promise<
  await db.run([{ sql: 'DELETE FROM shop_era_equipped WHERE tier = ? AND era = ?', bind: [tier, era] }]);
 }
 
-/** The unlocks a share style needs: its theme, the nameplate when the tag shows, its era, and its tier with every rung below. */
+/** The unlocks a share style needs: its theme, the nameplate metal and every metal below it when the tag shows, its era, and its tier with every rung below. */
 export function shareStyleUnlocks(choice: ShareStyleChoice): string[] {
  const tier = SHARE_TIERS.find(entry => `${TIER_PREFIX}${entry.id}` === choice.tier);
- return [choice.theme, choice.nameplate === null ? null : NAMEPLATE_ITEM, choice.era, ...(tier ? tierLadder(tier.id) : [])].filter((id): id is string => id !== null);
+ return [choice.theme, ...(choice.nameplate ? nameplateLadder(choice.nameplate) : []), choice.era, ...(tier ? tierLadder(tier.id) : [])].filter((id): id is string => id !== null);
 }
 
 /** Unlocks what the style still needs and applies it in one transaction, like `unlockAndEquip`. The honour is earned, not bought. */

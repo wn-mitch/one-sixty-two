@@ -22,6 +22,5 @@
 	.tag-sep { opacity:.55; }
 	.finish-gold { background:linear-gradient(105deg, #8a6a1c, #f6dc7a 22%, #b38a2a 40%, #fff1b0 55%, #a07a22 75%, #e9c766); }
 	.finish-chrome { color:oklch(22% .02 255); background:linear-gradient(105deg, #6b7480, #f3f6fa 20%, #9aa3ad 42%, #fff 56%, #7e8792 78%, #d9dee4); }
-	.finish-diamond { color:oklch(22% .02 255); background:repeating-linear-gradient(45deg, rgb(255 255 255 / .55) 0 .11em, transparent .11em .55em), repeating-linear-gradient(-45deg, rgb(0 0 0 / .18) 0 .11em, transparent .11em .55em), linear-gradient(105deg, #7d8590, #e7ebef 35%, #9aa2ab 60%, #f4f6f8); }
 	.finish-holo { color:oklch(18% .03 300); background:repeating-linear-gradient(115deg, transparent 0 .32em, rgb(255 255 255 / .4) .32em .41em), conic-gradient(from 210deg at 30% 60%, #ff9bd2, #ffe48a, #9effc4, #8fd8ff, #c9a2ff, #ff9bd2); }
 </style>

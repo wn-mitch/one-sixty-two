@@ -59,9 +59,10 @@ test('shop unlocks a finish type once without equipping, then factory applies it
 	await page.reload();
 	await expect(page.locator('[data-token-wallet]')).toHaveText('1 unlock token');
 	await page.getByRole('button', { name: 'Holo patterns', exact: true }).click();
-	await page.getByRole('button', { name: 'Refractor, Owned', exact: true }).click();
+	// Owned finishes leave the catalogue; the factory is where they are applied.
+	await expect(page.getByRole('button', { name: /^Refractor,/ })).toHaveCount(0);
 	await expect.poll(() => finishState(page)).toEqual(purchased);
-	await sheet.getByRole('link', { name: 'Card factory', exact: true }).click();
+	await page.goto('/factory');
 	await page.getByRole('link', { name: /^1980s,/ }).click();
 	await page.locator('.tray').getByRole('button', { name: 'Refractor, Owned', exact: true }).click();
 	await expect.poll(() => finishState(page)).toEqual(purchased);

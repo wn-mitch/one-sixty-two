@@ -20,11 +20,10 @@ export const THEME_FRANCHISES = [
 	['TEX', 'Rangers', '#003278', '#C0111F'], ['TOR', 'Blue Jays', '#134A8E', '#E8291C'], ['WSN', 'Nationals', '#14225A', '#AB0003']
 ] as const satisfies readonly (readonly [string, string, string, string])[];
 
-/** The metal a nameplate tag is stamped in; every finish comes with the nameplate unlock. */
+/** The metal a nameplate tag is stamped in, cheapest first; each metal needs the one before it. */
 export const NAMEPLATE_FINISHES = [
-	{ id: 'gold', name: 'Gold' },
 	{ id: 'chrome', name: 'Chrome' },
-	{ id: 'diamond', name: 'Diamond Plate' },
+	{ id: 'gold', name: 'Gold' },
 	{ id: 'holo', name: 'Holo' }
 ] as const;
 export type NameplateFinish = (typeof NAMEPLATE_FINISHES)[number]['id'];
@@ -45,6 +44,16 @@ export const THEME_PREFIX = 'theme:';
 export const NAMEPLATE_ITEM = 'nameplate';
 export const ERA_PREFIX = 'share-era:';
 export const TIER_PREFIX = 'share-tier:';
+
+/** The unlock for one nameplate metal: the first is the original nameplate unlock. */
+export function nameplateItem(finish: NameplateFinish): string {
+	return finish === NAMEPLATE_FINISHES[0].id ? NAMEPLATE_ITEM : `${NAMEPLATE_ITEM}:${finish}`;
+}
+
+/** The unlocks a nameplate metal needs: itself and every metal below it. */
+export function nameplateLadder(finish: NameplateFinish): string[] {
+	return NAMEPLATE_FINISHES.slice(0, NAMEPLATE_FINISHES.findIndex(entry => entry.id === finish) + 1).map(entry => nameplateItem(entry.id));
+}
 
 /** The tier unlocks a tier needs: itself and every rung below it. */
 export function tierLadder(tier: ShareTier): string[] {

@@ -1,15 +1,13 @@
 <script lang="ts">
-	import { poolItems } from '../cosmetics/factory.ts';
 	import { onMount, tick, type Snippet } from 'svelte';
 	import Card from '../cards/Card.svelte';
 	import FinishChoice from './FinishChoice.svelte';
 	import TokenAmount from './TokenAmount.svelte';
 	import CardBrowser from './CardBrowser.svelte';
 	import type { CardViewModel } from '../cards/view-model.ts';
-	import { CARD_ERAS } from '../cards/era.ts';
 	import { ERA_FOIL } from '../cards/surface/foil-plates.ts';
 	import { ERA_HOLO } from '../cards/surface/holo-films.ts';
-	import { appearanceFor, finishName, itemsForTier, type CustomTier, type CosmeticItem } from '../cosmetics/catalogue.ts';
+	import { appearanceFor, finishName, itemsForTier, type CustomTier } from '../cosmetics/catalogue.ts';
 	import type { ShopSnapshot } from '../cosmetics/ledger.ts';
 	// Players browse two families of finishes; a foil plate unlock covers both foil tiers.
 	let { tier = $bindable<CustomTier>('gem'), snapshot, cards, loading, error, busy, onRetry, onUnlock, share }: {
@@ -42,7 +40,8 @@
 	let sheetOpen = $state(false);
 	let wide = $state(true);
 	let returnFocus: HTMLElement | null = null;
-	const items = $derived(itemsForTier(tier));
+	// Owned finishes live in the card factory; the catalogue lists only what is left to buy.
+	const items = $derived(itemsForTier(tier).filter(item => !snapshot?.owned.includes(item.id) || item.id === choice?.id));
 	const eraDefaults = $derived(Object.entries(tier === 'gem' ? ERA_HOLO : ERA_FOIL));
 	const selectedId = $derived(choice?.tier === tier ? choice.id : items[0]?.id);
 	const shownItems = $derived(items.slice(0, visibleCount));
@@ -56,18 +55,6 @@
 	const noDetails = () => {};
 	// Catalogue swatches share one era and lighting so every finish is compared on the same stock.
 	const sampleEra = '1990s';
-	function equippedLabelFor(item: CosmeticItem): string | undefined {
-		if (!snapshot) return undefined;
-		const eras = CARD_ERAS.filter(currentEra => {
-			const choice = snapshot.eras[tier]?.[currentEra] ?? snapshot.equipped[tier];
-			if (choice && 'pool' in choice && choice.pool) return poolItems(snapshot.owned, tier, choice.pool).includes(item.id);
-			const itemId = choice?.itemId;
-			if (itemId != null) return itemId === item.id;
-			const original = tier === 'gem' ? ERA_HOLO[currentEra] : ERA_FOIL[currentEra];
-			return original === (item.film ?? item.plate);
-		});
-		return eras.length ? `Equipped for ${tierName} cards in ${eras.join(', ')}` : undefined;
-	}
 
 	onMount(() => {
 		const query = matchMedia('(min-width: 64rem)');
@@ -174,15 +161,15 @@
 			{#each shownItems as item (item.id)}
 				{@const state = snapshot?.owned.includes(item.id) ? 'Owned' : null}
 				{@const eras = eraDefaults.filter(([, pattern]) => pattern === (item.film ?? item.plate)).map(([era]) => era).join(', ')}
-				{@const equippedLabel = equippedLabelFor(item)}
 				<li>
 					<FinishChoice name={finishName(item)} {tier} era={sampleEra}
 						appearance={appearanceFor(item.id)}
 						selected={selectedId === item.id} cost={item.cost} status={state} finishId={item.id}
-						description={eras ? `${eras} default` : undefined} {equippedLabel}
+						description={eras ? `${eras} default` : undefined}
 						onChoose={trigger => void choose(item.id, trigger)} />
 				</li>
 			{/each}
+			{#if !items.length}<li class="load-more"><p class="muted">You own every {family === 'gem' ? 'holo pattern' : 'foil finish'}. Apply them in the <a href="/factory">card factory</a>.</p></li>{/if}
 			{#if hasMore}
 				<li class="load-more" bind:this={sentinel}><button type="button" class="secondary" onclick={loadMore}>More finishes</button></li>
 			{/if}
