@@ -75,7 +75,7 @@
 			: selected.length === 1
 				? '1 of 2 selected. Pick one more team.'
 				: '2 of 2 selected. Change or deselect either team.'
-		: 'Select a team to inspect, or turn on Head-to-head to match two teams up.');
+		: '');
 	const cards = $derived.by(() => {
 		const byEntry = new Map<string, Map<string, CardViewModel>>();
 		for (const entry of entries) {

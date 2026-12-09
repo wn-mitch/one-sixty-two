@@ -66,7 +66,7 @@ test('one earned chip rises above the phone actions, flies into the wallet and s
 	await expect(chip).toHaveCSS('opacity', '1');
 	await expect(chip).toHaveAccessibleName(/2 tokens earned: 1 season token \+ 1 first-season bonus/);
 	await chip.click();
-	await expect(page.locator('.balance')).toHaveText('2 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('2 unlock tokens');
 });
 
 test('reduced motion interrupts the token flight and enabling motion does not replay the receipt', async ({ page, request }) => {
@@ -93,7 +93,7 @@ test('an unavailable wallet target leaves an accessible static Shop receipt', as
 	await expect(page.locator('[data-reward-flight], .reward-splash')).toHaveCount(0);
 	await expect(page.locator('.results-outcome [role="status"]')).toContainText('Added to your Shop wallet');
 	await chip.click();
-	await expect(page.locator('.balance')).toHaveText('2 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('2 unlock tokens');
 });
 
 test('the results arrival never widens the phone page or lifts the share bar off the bottom edge', async ({ page, request }) => {

@@ -87,7 +87,7 @@
     <h4>{copy.matchup}</h4>
     <p class="situation">{copy.situation}</p>
     <blockquote class="call"><p>“{copy.call}”</p></blockquote>
-    <p class="story">{copy.action} {copy.score}</p>
+    <details class="story"><summary>Play details</summary><p>{copy.action} {copy.score}</p></details>
    </div>
    {#if moment && trace?.length}
     <div class="moment-chart">
@@ -166,7 +166,7 @@
  .highlight .moment-label { color: var(--success); }
  .lowlight .moment-label { color: var(--error); }
  h4 { margin: 0; font-size: var(--text-base); line-height: 1.25; overflow-wrap: anywhere; }
- .situation, .story, .final, .empty { margin: 0; }
+ .situation, .story p, .final, .empty { margin: 0; }
  .situation { color: var(--muted); font-size: var(--text-xs); }
  .final { color: var(--text); font-size: var(--text-xs); font-weight: 750; font-variant-numeric: tabular-nums; }
  .call { margin: 0; padding-left: var(--space-3); border-left: 3px solid var(--border); }
@@ -174,6 +174,7 @@
  .lowlight .call { border-left-color: color-mix(in oklch, var(--error) 55%, var(--border)); }
  .call p { margin: 0; max-width: 56ch; font: italic 700 1.125rem/1.2 'Barlow Condensed', sans-serif; letter-spacing: .005em; }
  .story { max-width: 64ch; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
+ .story summary { width: fit-content; padding-block: var(--space-3); cursor: pointer; font-weight: 700; }
  .expectancy { grid-column: 1 / -1; margin: 0; padding-top: var(--space-2); border-top: 1px solid var(--border); font-weight: 750; font-variant-numeric: tabular-nums; }
  .expectancy small { margin-left: var(--space-2); font-size: var(--text-sm); }
  @media (min-width: 52rem) {

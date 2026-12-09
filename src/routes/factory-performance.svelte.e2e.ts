@@ -71,5 +71,5 @@ test('factory pattern changes reuse every tile material and keep the exact live 
 	expect(after.uploads).toBe(before.uploads);
 	expect(after.links).toBe(before.links);
 	expect(await eras()).toEqual(['2010s']);
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 });

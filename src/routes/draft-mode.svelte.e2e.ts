@@ -194,7 +194,7 @@ test('a Draft Mode run goes from franchise to played nine-game stops and resumes
  expect(image.status()).toBe(200);
  expect(image.headers()['content-type']).toBe('image/png');
  await page.goto('/shop');
- await expect(page.locator('.balance')).toHaveText(`${tokens} unlock ${plural}`);
+ await expect(page.locator('[data-token-wallet]')).toHaveText(`${tokens} unlock ${plural}`);
  await page.goto(sharedPath);
  await expect(page.getByRole('heading', { name: 'Final standings' })).toBeVisible();
  await expect(page.getByText(/A snapshot of a finished season, not a replay/)).toBeVisible();

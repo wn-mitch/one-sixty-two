@@ -508,7 +508,7 @@ test('keeps completed seasons in history without reopening results or starting a
 	await expect(page.locator('#results-heading')).toHaveCount(0);
 	expect(await deviceDraftText(page)).toBeNull();
 	await page.goto('/shop');
-	await expect(page.locator('.balance')).toHaveText('2 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('2 unlock tokens');
 	await page.goto(`/#replay=${token}`);
 	await expect(page.locator('#results-heading')).toBeVisible({ timeout: 120_000 });
 	await expect(page.locator('.reward-chip, [data-reward-flight], .reward-splash, .guide-tip')).toHaveCount(0);
@@ -516,7 +516,7 @@ test('keeps completed seasons in history without reopening results or starting a
 	await expect(page.locator('.results-outcome [role="status"]')).toBeEmpty();
 	expect(await deviceDraftText(page)).toBeNull();
 	await page.goto('/shop');
-	await expect(page.locator('.balance')).toHaveText('2 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('2 unlock tokens');
 });
 
 test('keeps the Home copy width when centering on ultrawide screens', async ({ page }) => {

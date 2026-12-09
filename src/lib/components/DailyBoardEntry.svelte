@@ -27,9 +27,7 @@
 		const checking = m.runs.filter(r => !r.best && r.state === 'checking');
 		const todayRun = m.runs.find(r => r.date === standings.date) ?? null;
 		let todayRank: number | null = null;
-		let todayPending = false;
 		if (todayRun) {
-			todayPending = todayRun.state === 'checking';
 			const pool = todayRun.best ? counted : [...counted, todayRun];
 			const sorted = [...pool].sort((a, b) => b.wins - a.wins || b.runDiff - a.runDiff);
 			const idx = sorted.findIndex(r => r.date === standings.date);
@@ -61,19 +59,19 @@
 				? { label: `Prov #${m.place}`, kind: 'provisional' }
 				: { label: `Pace #${m.place}`, kind: 'pace' };
 			if (m.preliminary) {
-				if (!m.ahead) detail = `${filled}/${MONTH_BEST} · Leading · ${remaining} to rank`;
+				if (!m.ahead) detail = `Leading · ${remaining} to rank`;
 				else {
 					const diff = m.ahead.wins - m.wins;
-					detail = `${filled}/${MONTH_BEST} · ${diff === 0 ? `Tied #${m.ahead.place}` : `${diff} W off #${m.ahead.place}`} · ${remaining} left`;
+					detail = `${diff === 0 ? `Tied #${m.ahead.place}` : `${diff} W off #${m.ahead.place}`} · ${remaining} to rank`;
 				}
 			} else {
-				detail = `${filled}/${MONTH_BEST} · ${remaining} more to rank`;
+				detail = `${remaining} more to rank`;
 			}
 		} else {
-			detail = `${filled}/${MONTH_BEST} · ${remaining} more to rank`;
+			detail = `${remaining} more to rank`;
 		}
 
-		return { pips, filled, remaining, checkingCount: checking.length, todayRank, todayPending, rankBadge, detail };
+		return { pips, filled, remaining, checkingCount: checking.length, todayRank, rankBadge, detail };
 	});
 
 	const REFUSALS: Record<NameRefusal, string> = {
@@ -113,7 +111,7 @@
 				{/if}
 			</div>
 			<span class="meta">
-				{count(standings.standing.total)} {standings.standing.total === 1 ? 'run' : 'runs'}{#if standings.name} · {standings.name}{/if}
+				{#if standings.standing.total > 1}{count(standings.standing.total)} runs{#if standings.name} · {/if}{/if}{standings.name ?? ''}
 			</span>
 		</div>
 		<div class="spark-col">
@@ -133,13 +131,7 @@
 		<a class="stub stub-bottom" href={`/daily/${standings.date}?board=month`}>
 			<div class="month-head">
 				<span class="kicker kicker-accent">{monthLabel(month, true)} Ball Knower</span>
-				{#if monthCard.todayRank !== null}
-					{#if monthCard.todayRank <= MONTH_BEST}
-						<span class="today-tag">★ #{monthCard.todayRank} of best {MONTH_BEST}{#if monthCard.todayPending} · checking{/if}</span>
-					{:else}
-						<span class="today-tag outside">Outside best {MONTH_BEST}</span>
-					{/if}
-				{/if}
+				{#if monthCard.todayRank !== null && monthCard.todayRank > MONTH_BEST}<span class="today-tag">Outside best {MONTH_BEST}</span>{/if}
 			</div>
 
 			<div class="stamps" role="img" aria-label={`${monthCard.filled} of ${MONTH_BEST} Ball Knower slots filled${monthCard.checkingCount ? `, ${monthCard.checkingCount} being checked` : ''}`}>
@@ -307,8 +299,7 @@
 
 	.stub-bottom { gap: 9px; }
 	.month-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
-	.today-tag { color: var(--accent); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
-	.today-tag.outside { color: var(--muted); font-weight: 650; }
+	.today-tag { color: var(--muted); font-size: 11px; font-weight: 650; }
 
 	.stamps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
 	.stamp {

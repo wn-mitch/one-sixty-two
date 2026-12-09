@@ -139,19 +139,19 @@ export function daysLeft(month: string, today: string, playedToday: boolean): nu
 }
 
 /**
- * This device's month in two lines: where it stands (its place, or the days it still needs), and its gap to the
- * device just ahead. Before `MONTH_BEST` days the gap compares the pace of its best days so far.
+ * This device's month in two lines: the days it still needs before it ranks (null once ranked, when its place
+ * and total are shown on their own), and its gap to the device just ahead. Before `MONTH_BEST` days the gap
+ * compares the pace of its best days so far.
  */
-export function standingLines(me: MonthlyStanding, month: string, today: string): { status: string; gap: string | null } {
+export function standingLines(me: MonthlyStanding, month: string, today: string): { status: string | null; gap: string | null } {
 	const counted = Math.min(me.days, MONTH_BEST);
 	const needed = MONTH_BEST - me.days;
 	const left = daysLeft(month, today, me.runs.some(run => run.date === today));
-	const status = me.ranked
-		? `#${me.place} · ${me.wins} wins over your best ${MONTH_BEST}`
-		: `${me.days} of ${MONTH_BEST} days · ${needed > left ? `${needed} more needed, ${left} left this month` : `${needed} more to rank`}`;
+	const days = needed === 1 ? 'day' : 'days';
+	const status = me.ranked ? null : needed > left ? `${needed} more ${days} needed, ${left} left this month` : `${needed} more ${days} to rank`;
 	if (me.place === null) return { status, gap: null };
 	const pace = perDay(me.wins, counted);
-	if (!me.ahead) return { status, gap: me.ranked ? 'Leading the month' : me.preliminary ? `Leading the preliminary board with ${me.wins} wins` : `Your ${pace}-win pace would lead the board` };
+	if (!me.ahead) return { status, gap: me.ranked ? 'Leading the month' : me.preliminary ? 'Leading the preliminary board' : `Your ${pace}-win pace would lead the board` };
 	const who = `${me.ahead.name ?? 'Anonymous'} (#${me.ahead.place})`;
 	if (me.ranked || me.preliminary) {
 		const wins = me.ahead.wins - me.wins;

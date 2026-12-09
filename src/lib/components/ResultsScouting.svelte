@@ -102,7 +102,6 @@
 	<section class="scouting-callouts" aria-labelledby="scouting-callouts-heading">
 		<header class="scouting-head">
 			<h3 id="scouting-callouts-heading">Scouting notes</h3>
-			<span class="scouting-pill">{scouting.phrase} · {scouting.efficiency}% of pack value</span>
 		</header>
 		<div class="callout-grid">
 			{#if scouting.bestFind && bestFindView}
@@ -179,15 +178,6 @@
 		gap: var(--space-2);
 	}
 	.scouting-head h3 { margin: 0; font-size: var(--text-xl); }
-	.scouting-pill {
-		padding: 3px 9px;
-		border: 1px solid var(--border);
-		border-radius: 99px;
-		background: var(--surface);
-		color: var(--muted);
-		font-size: var(--text-xs);
-		font-weight: 700;
-	}
 	.callout-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));

@@ -23,7 +23,6 @@
 	let board = $state<HTMLOListElement>();
 	let myRowVisible = $state(true);
 	const myRow = $derived(me?.entry ? view.board.find(row => row.entry === me.entry) ?? null : null);
-	const onBoard = $derived(myRow !== null);
 	const totalRunDiff = $derived(me ? me.runsFor - me.runsAgainst : 0);
 	const playedToday = $derived(me?.runs.some(run => run.date === today) ?? false);
 	const nextOpenSlot = $derived.by(() => {
@@ -84,7 +83,7 @@
 		return () => observer.disconnect();
 	});
 
-	const NOTES = { counted: `Outside best ${MONTH_BEST}`, checking: 'Being checked', unchecked: 'Not checked' } as const;
+	const NOTES = { checking: 'Being checked', unchecked: 'Not checked' } as const;
 	const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
 </script>
 
@@ -103,47 +102,19 @@
 				</div>
 			</div>
 			<div class="card-status">
-				{#if me?.ranked}
-					<span class="status-pill ranked"><span class="dot"></span>Ranked #{me.place}</span>
-				{:else if me && (counted.length > 0 || checking.length > 0)}
-					<span class="status-pill"><span class="dot"></span>In progress</span>
-				{:else}
-					<span class="status-pill idle">Unstarted</span>
-				{/if}
-				{#if onBoard}
-					<button type="button" class="jump-pill" onclick={jumpToMe}>Jump to me <span aria-hidden="true">↓</span></button>
-				{/if}
+				{#if me?.ranked}<span class="status-pill"><span class="dot"></span>Ranked #{me.place}</span>{/if}
 			</div>
 		</div>
 
-		{#if lines}
-			<p class="status-line"><strong>{lines.status}</strong>{#if lines.gap}{' · '}<span>{lines.gap}</span>{/if}</p>
-		{:else}
-			<p class="status-line"><strong>0 of {MONTH_BEST} days</strong> · <span>Play today’s daily to stamp Slot 01</span></p>
+		{#if !lines}
+			<p class="status-line"><strong>{MONTH_BEST} days to rank</strong></p>
+		{:else if lines.status || lines.gap}
+			<p class="status-line">{#if lines.status}<strong>{lines.status}</strong>{/if}{#if lines.status && lines.gap}{' · '}{/if}{#if lines.gap}<span>{lines.gap}</span>{/if}</p>
 		{/if}
 
 		{#if view.final && me?.ranked && me.place! <= MONTHLY_BOARD_SIZE}
 			<p class="honour">You finished #{me.place}. <a href="/shop">Print it on your share images</a></p>
 		{/if}
-
-		<!-- 10-pip progress meter -->
-		<div class="meter">
-			<div class="meter-top">
-				<span class="l">{counted.length} of {MONTH_BEST} stamped</span>
-				{#if checking.length}
-					<span class="r">{checking.length} being checked</span>
-				{:else if counted.length < MONTH_BEST}
-					<span class="r">{MONTH_BEST - counted.length} open {MONTH_BEST - counted.length === 1 ? 'slot' : 'slots'}</span>
-				{:else}
-					<span class="r">Card complete</span>
-				{/if}
-			</div>
-			<div class="pips" role="img" aria-label={`${counted.length} of ${MONTH_BEST} slots filled${checking.length ? `, ${checking.length} being checked` : ''}`}>
-				{#each cardSlots as slot (slot.index)}
-					<span class="pip" class:on={slot.kind === 'filled'} class:chk={slot.kind === 'checking'}></span>
-				{/each}
-			</div>
-		</div>
 
 		<!-- 10 tactile stamp slots -->
 		<ol class="slots" aria-label={`Your ${MONTH_BEST} Ball Knower slots`}>
@@ -167,7 +138,7 @@
 						</div>
 						<div class="s-bot">
 							<span class="s-rec">{slot.run.wins}<span class="l">–{slot.run.losses}</span></span>
-							<span class="s-sub">Being checked</span>
+							<span class="s-diff" class:neg={slot.run.runDiff < 0}>{signed(slot.run.runDiff)}</span>
 						</div>
 					</li>
 				{:else if slot.index === nextOpenSlot}
@@ -195,17 +166,14 @@
 		<!-- Runs outside your best 10 -->
 		{#if dropped.length}
 			<div class="dropped">
-				<div class="dropped-head">
-					<b>Outside your best {MONTH_BEST}</b>
-					<span>{dropped.length} {dropped.length === 1 ? 'run' : 'runs'} not counted</span>
-				</div>
+				<div class="dropped-head"><b>Outside your best {MONTH_BEST}</b></div>
 				<ul class="dropped-chips" aria-label="Your other dailies">
 					{#each dropped as run (run.date)}
 						<li class="dchip">
 							<span>{dailyLabel(run.date)}</span>
 							<strong>{run.wins}–{run.losses}</strong>
 							<span>{signed(run.runDiff)}</span>
-							<span class="tag">{NOTES[run.state]}</span>
+							{#if run.state !== 'counted'}<span class="tag">{NOTES[run.state]}</span>{/if}
 						</li>
 					{/each}
 				</ul>
@@ -308,55 +276,17 @@
 		gap: 5px;
 		padding: 4px 9px;
 		border-radius: 99px;
-		border: 1px solid color-mix(in oklch, var(--accent) 36%, transparent);
-		background: color-mix(in oklch, var(--accent) 14%, transparent);
-		color: var(--text);
+		border: 1px solid var(--accent);
+		background: var(--accent);
+		color: var(--background);
 		font-size: var(--text-xs);
 		font-weight: 700;
 		white-space: nowrap;
 	}
-	.status-pill.ranked { background: var(--accent); color: var(--background); border-color: var(--accent); }
-	.status-pill.idle { background: var(--surface-raised); border-color: var(--border); color: var(--muted); }
-	.status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
-	.status-pill.ranked .dot { background: var(--background); box-shadow: none; }
-	.jump-pill {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		min-height: 2rem;
-		padding: 0 10px;
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--surface-raised);
-		color: var(--accent);
-		font-size: var(--text-xs);
-		font-weight: 700;
-	}
+	.status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--background); }
 	.status-line { font-size: var(--text-sm); color: var(--muted); }
 	.status-line strong { color: var(--text); font-weight: 750; }
 	.honour { font-size: var(--text-sm); font-weight: 700; color: var(--accent); }
-
-	/* 10-PIP PROGRESS METER */
-	.meter { display: grid; gap: 7px; }
-	.meter-top { display: flex; justify-content: space-between; align-items: center; font-size: var(--text-xs); }
-	.meter-top .l { color: var(--text); font-weight: 650; }
-	.meter-top .r { color: var(--muted); }
-	.pips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
-	.pip {
-		height: 7px;
-		border-radius: 2px;
-		background: var(--background);
-		box-shadow: inset 0 0 0 1px var(--border);
-		transition: background 280ms, box-shadow 280ms;
-	}
-	.pip.on {
-		background: var(--accent);
-		box-shadow: 0 0 8px color-mix(in oklch, var(--accent) 45%, transparent);
-	}
-	.pip.chk {
-		background: repeating-linear-gradient(-45deg, color-mix(in oklch, var(--accent) 65%, transparent) 0 3px, color-mix(in oklch, var(--accent) 18%, transparent) 3px 6px);
-		box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 50%, transparent);
-	}
 
 	/* 10 TACTILE STAMP SLOTS */
 	.slots {
@@ -434,7 +364,6 @@
 	.slot.empty .s-rec { font-size: var(--text-base); color: var(--muted); font-weight: 500; }
 	.s-diff { font-size: var(--text-xs); font-weight: 700; color: var(--success); }
 	.s-diff.neg { color: var(--error); }
-	.s-sub { font-size: 11px; color: var(--muted); font-style: italic; }
 	.s-play-now { font-size: var(--text-xs); font-weight: 750; color: var(--accent); text-decoration: none; }
 	.s-play-now:hover { text-decoration: underline; }
 

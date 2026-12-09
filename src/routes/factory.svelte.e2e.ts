@@ -64,9 +64,9 @@ test('the card factory recolors one era’s own holo, reuses the colorway free, 
 	await page.getByRole('group', { name: 'Source', exact: true }).getByRole('button', { name: /^Era original/ }).click();
 	await colorwayTab(page);
 	await page.locator('.tray').getByRole('button', { name: 'Synthwave, 1 token', exact: true }).click();
-	await expect(page.locator('.balance')).toHaveText('1 unlock token');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('1 unlock token');
 	await page.getByRole('button', { name: /Unlock & apply/ }).click();
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 	await allEras(page);
 	await expect(page.getByRole('link', { name: '1980s, Era original · Synthwave' })).toBeVisible();
 	await page.getByRole('link', { name: /^1990s,/ }).click();
@@ -98,7 +98,7 @@ test('factory material choices preview without spending and apply only to the se
 	await colors.getByRole('button', { name: 'Ice, 1 token', exact: true }).click();
 	await expect(sample).toHaveAttribute('data-film', 'refractor');
 	const palette = await sample.getAttribute('data-palette');
-	await expect(page.locator('.balance')).toHaveText('2 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('2 unlock tokens');
 	await allEras(page);
 	await page.getByRole('link', { name: /^1990s,/ }).click();
 	await expect(sample).toHaveAttribute('data-film', 'circuit');
@@ -109,7 +109,7 @@ test('factory material choices preview without spending and apply only to the se
 	await colorwayTab(page);
 	await colors.getByRole('button', { name: 'Ice, 1 token', exact: true }).click();
 	await page.getByRole('button', { name: /Unlock & apply/ }).click();
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 	await page.reload();
 	await expect(sample).toHaveAttribute('data-film', 'refractor', { timeout: 30_000 });
 	await expect(sample).toHaveAttribute('data-palette', palette!);

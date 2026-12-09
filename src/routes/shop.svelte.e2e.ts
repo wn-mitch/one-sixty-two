@@ -27,7 +27,7 @@ test('shop swatches drift at rest and become still under reduced motion', async 
 
 test('shop unlocks a finish type once without equipping, then factory applies it free', async ({ page }) => {
 	await page.goto('/shop');
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 	await expect(page.getByLabel('Show card')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Holo patterns', exact: true }).click();
 	await page.getByRole('button', { name: 'Refractor, 1 token', exact: true }).scrollIntoViewIfNeeded();
@@ -43,13 +43,13 @@ test('shop unlocks a finish type once without equipping, then factory applies it
 	expect(await page.evaluate(() => scrollY)).toBe(scrolled);
 
 	await earnToken(page, 2);
-	await expect(page.locator('.balance')).toHaveText('2 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('2 unlock tokens');
 	const before = await finishState(page);
 	const refractor = itemsForTier('gem').find(item => item.film === 'refractor')!;
 	await page.getByRole('button', { name: 'Holo patterns', exact: true }).click();
 	await page.getByRole('button', { name: 'Refractor, 1 token', exact: true }).click();
 	await sheet.getByRole('button', { name: 'Unlock Refractor, 1 token', exact: true }).click();
-	await expect(page.locator('.balance')).toHaveText('1 unlock token');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('1 unlock token');
 	await expect(sheet.getByRole('link', { name: 'Card factory', exact: true })).toBeVisible();
 	await expect(sheet.getByRole('button', { name: /^Unlock / })).toHaveCount(0);
 	const purchased = { ...before, owned: [{ item_id: refractor.id }] };
@@ -57,7 +57,7 @@ test('shop unlocks a finish type once without equipping, then factory applies it
 	await sheet.getByRole('button', { name: 'Close finish' }).click();
 
 	await page.reload();
-	await expect(page.locator('.balance')).toHaveText('1 unlock token');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('1 unlock token');
 	await page.getByRole('button', { name: 'Holo patterns', exact: true }).click();
 	await page.getByRole('button', { name: 'Refractor, Owned', exact: true }).click();
 	await expect.poll(() => finishState(page)).toEqual(purchased);
@@ -66,7 +66,7 @@ test('shop unlocks a finish type once without equipping, then factory applies it
 	await page.locator('.tray').getByRole('button', { name: 'Refractor, Owned', exact: true }).click();
 	await expect.poll(() => finishState(page)).toEqual(purchased);
 	await page.getByRole('button', { name: 'Apply to 1980s cards', exact: true }).click();
-	await expect(page.locator('.balance')).toHaveText('1 unlock token');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('1 unlock token');
 	const applied = { ...purchased, eras: [{ tier: 'gem', era: '1980s', item_id: refractor.id, colorway: null }] };
 	await expect.poll(() => finishState(page)).toEqual(applied);
 	await page.goto('/factory');
@@ -93,7 +93,7 @@ test('one shop foil unlock is reusable free in factory for independent era and t
 	await page.getByRole('button', { name: `${finishName(plate)}, 1 token`, exact: true }).click();
 	const detail = page.locator('.side');
 	await detail.getByRole('button', { name: `Unlock ${finishName(plate)}, 1 token`, exact: true }).click();
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 	const purchased = { ...before, owned: [{ item_id: plate.id }] };
 	await expect.poll(() => finishState(page)).toEqual(purchased);
 	await detail.getByRole('button', { name: 'Gold emboss cards', exact: true }).click();
@@ -116,7 +116,7 @@ test('one shop foil unlock is reusable free in factory for independent era and t
 	await page.getByRole('link', { name: /^1990s,/ }).click();
 	await page.locator('.tray').getByRole('button', { name: `${finishName(plate)}, Owned`, exact: true }).click();
 	await page.getByRole('button', { name: 'Apply to 1990s cards', exact: true }).click();
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 	const applied = { ...purchased, eras: [{ tier: 'emboss', era: '1990s', item_id: plate.id, colorway: null }, silver] };
 	await expect.poll(() => finishState(page)).toEqual(applied);
 	await page.goto('/factory');
@@ -124,7 +124,7 @@ test('one shop foil unlock is reusable free in factory for independent era and t
 	await expect(page.getByRole('link', { name: `1980s, ${finishName(plate)}`, exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Gold emboss', exact: true }).click();
 	await expect(page.getByRole('link', { name: `1990s, ${finishName(plate)}`, exact: true })).toBeVisible();
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 	expect(await finishState(page)).toEqual(applied);
 });
 

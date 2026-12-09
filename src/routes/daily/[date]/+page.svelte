@@ -143,14 +143,13 @@
 <main class="board-page" class:monthly-wide={monthly}>
 	<header>
 		{#if backToResults}<a class="back desktop-back" href="/daily"><span aria-hidden="true">‹</span> Back to results</a>{/if}
-		{#if monthly}<h1><span>{monthLabel(month)}</span> Ball Knower</h1>
-		{:else}<h1>Daily <span>{label}</span> leaderboard</h1>{/if}
+		<h1>{monthly ? 'Ball Knower' : 'Daily leaderboard'}</h1>
 		<nav class="tabs" aria-label="Board">
 			<a href={`/daily/${data.date}`} aria-current={monthly ? undefined : 'page'}>{label}</a>
 			<a href={`/daily/${data.date}?board=month`} aria-current={monthly ? 'page' : undefined}>{monthLabel(month, true)} · Ball Knower</a>
 		</nav>
 		{#if monthly}
-			{#if monthView}<p class="lede">{monthView.total === 0 ? 'No one has played yet.' : monthView.preliminary ? `No one ranked yet; ${count(monthView.total)} ${monthView.total === 1 ? 'player' : 'players'} so far.` : `${count(monthView.total)} ranked${monthView.final ? '' : ' so far'}.`} The month's best daily players.</p>{/if}
+			{#if monthView}<p class="lede">{monthView.total === 0 ? 'No one has played yet.' : monthView.preliminary ? `${count(monthView.total)} ${monthView.total === 1 ? 'player' : 'players'} so far.` : `${count(monthView.total)} ranked${monthView.final ? '' : ' so far'}.`}</p>{/if}
 		{:else if view}
 			<p class="lede">{view.total === 0 ? 'No runs yet.' : `${count(view.total)} daily ${view.total === 1 ? 'run' : 'runs'}${view.final ? '' : ' so far'}.`} Entries appear once verified automatically.</p>
 		{/if}
@@ -173,13 +172,9 @@
 	{:else}
 		{#if view.total > 1}
 			<section class="stand-card" aria-label="How every run finished">
-				<div class="stand-head">
-					{#if myDailyRow}
-						<span class="stand-rank">You: <em>#{myDailyIndex + 1}</em> of {count(view.total)} · {myDailyRow.wins}–{myDailyRow.losses}</span>
-					{:else}
-						<span class="stand-rank">{count(view.total)} daily runs</span>
-					{/if}
-				</div>
+				{#if myDailyRow}
+					<div class="stand-head"><span class="stand-rank">You: <em>#{myDailyIndex + 1}</em> · {myDailyRow.wins}–{myDailyRow.losses}</span></div>
+				{/if}
 				<WinChart distribution={view.distribution} wins={myDailyRow?.wins ?? null} subject="Daily runs" />
 			</section>
 		{/if}
@@ -219,7 +214,7 @@
 			</ol>
 			{#if reportError}<p class="error" role="alert">{reportError}</p>{/if}
 		{:else}
-			<p class="muted">{view.total ? 'Checking today’s top runs — entries appear here once verified.' : 'Nobody has finished this daily yet.'}</p>
+			<p class="muted">{view.total ? 'Checking today’s top runs.' : 'Nobody has finished this daily yet.'}</p>
 		{/if}
 		<p class="rules muted">Names follow the <a href="/conduct">board name rules</a>.</p>
 	{/if}
@@ -255,7 +250,6 @@
 	.board-page.monthly-wide { width: min(100%, 68rem); }
 	.back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2.75rem; margin-bottom: var(--space-2); font-weight: 700; }
 	h1 { margin: 0; font-size: clamp(var(--text-2xl), 7vw, var(--text-3xl)); }
-	h1 span { color: var(--accent); }
 	.lede { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); }
 	.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin-top: var(--space-3); border-bottom: 1px solid var(--border); }
 	.tabs a { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 var(--space-2); color: var(--muted); font-size: var(--text-sm); font-weight: 650; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; text-align: center; white-space: nowrap; }

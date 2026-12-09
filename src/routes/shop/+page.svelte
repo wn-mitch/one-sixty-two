@@ -3,7 +3,6 @@
 	import ScreenLoading from '#lib/components/ScreenLoading.svelte';
 	import FinishShop from '#lib/components/FinishShop.svelte';
 	import ShareStyleShop from '#lib/components/ShareStyleShop.svelte';
-	import TokenAmount from '#lib/components/TokenAmount.svelte';
 	import SupportOffers from '#lib/components/SupportOffers.svelte';
 	import { supportAvailable } from '#lib/cosmetics/support.ts';
 	import type { CardViewModel } from '#lib/cards/view-model.ts';
@@ -126,10 +125,7 @@
 		<h1>Shop</h1>
 		<div class="shop-tools">
 			<a class="button secondary factory-link" href="/factory">Card factory</a>
-			<div class="wallet">
-				<p class="balance" aria-live="polite"><TokenAmount amount={balance} /></p>
-				{#if balance === 0}<a class="earn" href="/">Play to earn</a>{/if}
-			</div>
+			{#if balance === 0}<a class="earn" href="/">Play to earn</a>{/if}
 		</div>
 	</header>
 	{#if shopState.notice}<div class="storage-notice"><p class="notice" role="status">{shopState.notice}</p><button type="button" onclick={() => void refreshShop()}>Retry storage</button></div>{/if}
@@ -156,10 +152,8 @@
 	.shop-intro { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-right: var(--clear-top-right, 0px); }
 	.shop-tools { display: flex; align-items: center; gap: var(--space-6); }
 	.factory-link { font-size: var(--text-sm); }
-	.wallet { display: grid; justify-items: end; gap: var(--space-1); }
 	.earn { font-size: var(--text-xs); }
 	h1 { margin: 0; font-size: var(--text-2xl); }
-	.balance { margin: 0; color: var(--text); font-size: var(--text-xl); }
 	.storage-notice { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 	.storage-notice p { margin: 0; }
 	.earning { margin-top: var(--space-4); border-top: 1px solid var(--border); color: var(--muted); }

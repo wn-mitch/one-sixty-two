@@ -47,7 +47,7 @@ const fakeStore = (page: Page) => page.evaluate(() => (window as unknown as { fa
 
 test('the website never offers support purchases', async ({ page }) => {
 	await page.goto('/shop');
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 	await expect(page.getByRole('heading', { name: 'Support 162-0' })).toHaveCount(0);
 });
 
@@ -63,14 +63,14 @@ test('the iOS app sells token packs at App Store prices and credits each purchas
 	expect((await fakeStore(page)).requests).not.toContain('purchase');
 
 	await packs.nth(1).click();
-	await expect(page.locator('.balance')).toHaveText('20 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('20 unlock tokens');
 	await expect.poll(async () => (await fakeStore(page)).finished).toEqual(['1000']);
 
 	// StoreKit keeps reporting history (a reinstall, another launch); the ledger credits it once.
 	await page.reload();
-	await expect(page.locator('.balance')).toHaveText('20 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('20 unlock tokens');
 	await page.evaluate(() => window.dispatchEvent(new Event('162-store-transactions')));
-	await expect(page.locator('.balance')).toHaveText('20 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('20 unlock tokens');
 });
 
 test('a pending purchase credits nothing until the App Store delivers it', async ({ page }) => {
@@ -79,19 +79,19 @@ test('a pending purchase credits nothing until the App Store delivers it', async
 	await page.evaluate(() => { (window as unknown as { fakeStore: FakeStore }).fakeStore.next = 'pending'; });
 	await page.getByRole('region', { name: 'Support 162-0' }).getByRole('button').first().click();
 	await expect(page.getByText('Waiting for approval.')).toBeVisible();
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 	// Ask to Buy approves later; the host announces the delivered transaction.
 	await page.evaluate(() => {
 		const store = (window as unknown as { fakeStore: FakeStore }).fakeStore;
 		store.transactions.push({ id: '2000', productId: 'coins.4', purchasedAt: '2026-10-21T13:00:00Z', revokedAt: null });
 		window.dispatchEvent(new Event('162-store-transactions'));
 	});
-	await expect(page.locator('.balance')).toHaveText('4 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('4 unlock tokens');
 	// A refund takes the unspent tokens back.
 	await page.evaluate(() => {
 		const store = (window as unknown as { fakeStore: FakeStore }).fakeStore;
 		store.transactions[0].revokedAt = '2026-10-22T00:00:00Z';
 		window.dispatchEvent(new Event('162-store-transactions'));
 	});
-	await expect(page.locator('.balance')).toHaveText('0 unlock tokens');
+	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
 });

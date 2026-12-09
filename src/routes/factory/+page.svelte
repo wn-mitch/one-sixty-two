@@ -2,7 +2,6 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import TokenAmount from '#lib/components/TokenAmount.svelte';
 	import CardBrowser from '#lib/components/CardBrowser.svelte';
 	import FactoryRack from '#lib/components/factory/FactoryRack.svelte';
 	import FactoryEditor from '#lib/components/factory/FactoryEditor.svelte';
@@ -95,12 +94,7 @@
 <main class="factory">
 	<header class="intro">
 		<a class="back" href={origin}>← {ORIGINS[origin]}</a>
-		<div class="title-row">
-			<h1>Card factory</h1>
-			<div class="wallet">
-				<p class="balance" aria-live="polite"><TokenAmount amount={snapshot?.balance ?? null} /></p>
-			</div>
-		</div>
+		<h1>Card factory</h1>
 	</header>
 	{#if shopState.notice}<p class="notice" role="status">{shopState.notice}</p>{/if}
 	{#if !snapshot && !shopState.notice}<p class="loading" role="status">Loading finishes…</p>{/if}
@@ -126,12 +120,8 @@
 <style>
 	.factory { display: grid; gap: var(--space-5); width: min(100%, 84rem); min-width: 0; padding-block: var(--space-5) var(--space-8); }
 	.intro { display: grid; gap: var(--space-2); }
-	.intro p { margin: 0; }
 	.back { justify-self: start; min-height: 2.75rem; display: inline-flex; align-items: center; color: var(--muted); font-weight: 650; text-decoration: none; }
-	.title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 	h1 { font-size: var(--text-2xl); }
-	.wallet { display: grid; justify-items: end; gap: 2px; }
-	.balance { font-size: var(--text-xl); }
 	/* Holds the rack's place, so the help and footer do not jump down when the finishes arrive. */
 	.loading { min-height: min(100svh, 60rem); }
 	.factory-help { border-top: 1px solid var(--border); color: var(--muted); font-size: var(--text-sm); }
