@@ -53,7 +53,7 @@ test('grade grouping toggles without changing selection and sorts within each gr
  const manifest = await currentManifest(request);
  const draft = completeDraft(manifest, 1, 0);
  const library = [
-  { ...entry(manifest, draft, 'recent-a', 139, 'Recent A'), savedAt: new Date(4).toISOString() },
+  { ...entry(manifest, draft, 'recent-a', 143, 'Recent A'), savedAt: new Date(4).toISOString() },
   { ...entry(manifest, draft, 'strong-a', 144, 'Strong A'), savedAt: new Date(3).toISOString() },
   { ...entry(manifest, draft, 's-club', 151, 'S club'), savedAt: new Date(2).toISOString(), dataVersion: '0'.repeat(64) },
   { ...entry(manifest, draft, 'ungraded', 3, 'Partial club'), savedAt: new Date(1).toISOString(), record: { wins: 3, losses: 4 } }
@@ -356,7 +356,7 @@ test('head-to-head from a shared result carries that team into setup and asks on
  const heading = page.locator('#results-heading');
  await expect(heading).toBeVisible({ timeout: 120_000 });
  const record = (await heading.getAttribute('aria-label'))!.match(/(\d+) wins and (\d+) losses/)!;
- await page.getByRole('link', { name: 'Head-to-head with this team' }).click();
+ await page.getByRole('link', { name: 'Head-to-head', exact: true }).click();
  await expect(page.getByRole('heading', { name: 'Head-to-head', level: 2 })).toBeVisible();
  await expect(page.getByRole('heading', { level: 2, name: `${record[1]}–${record[2]} team` })).toBeVisible({ timeout: 60_000 });
  await expect(page.getByRole('region', { name: `${record[1]}–${record[2]} team roster` }).getByRole('button', { name: /Inspect/ })).toHaveCount(16);

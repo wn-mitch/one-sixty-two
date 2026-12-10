@@ -342,6 +342,8 @@ export function exampleDraftCardTable({ manifest, profiles, rankings }: Pick<Exa
   salary: candidates.map(() => 5),
   finish: candidates.map(() => 'base'),
   valueRuns: candidates.map(candidate => Math.round(war(candidate.seasonId) * 100) / 10),
-  pricedSlot: candidates.map(candidate => candidate.eligibleSlots[0] as Slot)
+  pricedSlot: candidates.map(candidate => candidate.eligibleSlots[0] as Slot),
+  battingWAR162: candidates.map(candidate => rankings.seasons[candidate.seasonId]?.battingWAR162 ?? null),
+  pitchingWAR162: candidates.map(candidate => rankings.seasons[candidate.seasonId]?.pitchingWAR162 ?? null)
  };
 }

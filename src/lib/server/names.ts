@@ -9,7 +9,7 @@ export const NAME_MAX = 20;
  */
 const EXTRA_TERMS = [
 	'nazi', 'hitler', 'heil', 'kkk', 'klan', 'isis', 'jihad', 'whitepower', 'whitepride', 'siegheil', 'aryan', 'reich', 'genocide',
-	'holocaust', 'lynch', 'rapist', 'rape', 'pedo', 'pedophile', 'molest', 'nigga', 'nigger', 'niger', 'negro', 'chink', 'gook',
+	'holocaust', 'lynch', 'rapist', 'rape', 'pedo', 'pedophile', 'molest', 'nigga', 'nigger', 'niger', 'nicker', 'negro', 'chink', 'gook',
 	'kike', 'spic', 'wetback', 'tranny', 'faggot', 'retard', 'killyourself', 'kys', 'suicide', 'shooter', 'terrorist', 'cocaine',
 	'heroin', 'meth', 'fentanyl', 'weed', 'stoner', 'porn', 'onlyfans', 'nsfw', 'hentai', 'horny', 'boob', 'penis', 'vagina',
 	'dick', 'cock', 'pussy', 'bitch', 'shit', 'fuck', 'cunt', 'whore', 'slut', 'twat', 'wank', 'piss', 'crap', 'damn',

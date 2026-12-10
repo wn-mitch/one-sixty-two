@@ -119,11 +119,9 @@
 						</span>
 					</button>
 					<div class="callout-copy">
-						<span class="kicker find">{scouting.bestFind.edge >= 4 ? 'Best find' : 'Best pick'} · Pick #{scouting.bestFind.pickNumber}</span>
+						<span class="kicker find">Best pick · Pick #{scouting.bestFind.pickNumber}</span>
 						<h4>{labelFor(scouting.bestFind.seasonId)}</h4>
-						{#if scouting.bestFind.edge >= 4}
-							<p class="delta pos">+{scouting.bestFind.edge} runs over the obvious WAR pick</p>
-						{:else if scouting.bestFind.margin > 0}
+						{#if scouting.bestFind.margin > 0}
 							<p class="delta pos">+{scouting.bestFind.margin} runs clear of the next-best option</p>
 						{:else}
 							<p class="delta pos">+{scouting.bestFind.valueRuns} runs above replacement · Top pack value</p>

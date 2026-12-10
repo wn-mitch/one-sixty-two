@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { WarRankings } from '../rankings/types.ts';
 import { syntheticStadiumSummaries } from '../sim/fixtures.ts';
-import { addPack, availableCandidates, choosePack, commitPick, createDraft, legalSlots, replayInput, rollDraft, selectHomeStadium } from './draft.ts';
-import { obviousCard, SCOUTING_BANDS, scoutingLabel, scoutingReport } from './scouting.ts';
-import { SLOTS, type Candidate, type Draft, type Manifest, type Slot } from './types.ts';
+import { availableCandidates, commitPick, createDraft, replayInput, rollDraft, selectHomeStadium } from './draft.ts';
+import { SCOUTING_BANDS, scoutingLabel, scoutingReport } from './scouting.ts';
+import { compareId, SLOTS, type Candidate, type Draft, type Manifest, type Slot } from './types.ts';
 
-// Twenty clubs, each with a star (higher WAR/162) and a sleeper (more runs above replacement) at every slot.
+// Twenty clubs, each with a star and a stronger sleeper at every slot.
 const candidates: Candidate[] = Array.from({ length: 20 }, (_, club) => SLOTS.flatMap((slot, index) => (['star', 'sleeper'] as const).map(kind => ({
 	seasonId: `${kind}${club}x${index}:1985:AL:T${club}`,
 	playerId: `${kind}${club}x${index}`,
@@ -25,69 +24,45 @@ const manifest = {
 
 const club = (candidate: Candidate) => Number(candidate.franchiseId.slice(1));
 const star = (candidate: Candidate) => candidate.seasonId.startsWith('star');
-// Values and WAR differ by club too, so a pick from the wrong pack shows up in the edge.
-const values = new Map(candidates.map(candidate => [candidate.seasonId, (star(candidate) ? 10 : 25) + club(candidate)]));
-const war = (candidate: Candidate) => (star(candidate) ? 4 : 1) + club(candidate) / 100;
-const rankings = {
-	seasons: Object.fromEntries(candidates.map(candidate => [candidate.seasonId, { battingWAR162: war(candidate), pitchingWAR162: war(candidate) }]))
-} as unknown as WarRankings;
+// Values differ by club too, so a draft that drifts onto other packs shows up in the edge.
+const values = new Map(candidates.map(candidate => [candidate.seasonId, { valueRuns: (star(candidate) ? 10 : 25) + club(candidate), pricedSlot: candidate.eligibleSlots[0] as Slot }]));
 
-/** Drafts a full roster, letting `choose` pick a card for the first open slot the table can fill. */
-function draftWith(seed: number, choose: (offered: Candidate[], slot: Slot) => Candidate, extraPack = false): { draft: Draft; chalk: number; edge: number } {
+/** Drafts through the public draft API, taking from each roll the card `choose` names, in its only slot. */
+function draftWith(seed: number, choose: (offered: Candidate[]) => Candidate): Draft {
 	let draft = selectHomeStadium(createDraft(manifest, seed), manifest, manifest.stadiums[0].ref.id);
-	let chalk = 0, edge = 0;
 	while (draft.picks.length < SLOTS.length) {
 		draft = rollDraft(draft, manifest);
-		if (extraPack && draft.picks.length === 0) draft = addPack(draft, manifest);
-		const table = draft.packs;
-		const slot = SLOTS.find(open => !draft.picks.some(pick => pick.slot === open)
-			&& table.some(pack => availableCandidates(draft, manifest, pack).some(candidate => legalSlots(draft, candidate, manifest).includes(open))))!;
-		const offered = table.flatMap(pack => availableCandidates(draft, manifest, pack)).filter(candidate => legalSlots(draft, candidate, manifest).includes(slot));
-		const taken = choose(offered, slot);
-		const top = offered.reduce((best, candidate) => war(candidate) > war(best) ? candidate : best);
-		chalk += Number(taken === top);
-		edge += values.get(taken.seasonId)! - values.get(top.seasonId)!;
-		if (table.length > 1) draft = choosePack(draft, table.findIndex(pack => availableCandidates(draft, manifest, pack).includes(taken)));
-		draft = commitPick(draft, manifest, taken.seasonId, slot);
+		const taken = choose(availableCandidates(draft, manifest));
+		draft = commitPick(draft, manifest, taken.seasonId, taken.eligibleSlots[0] as Slot);
 	}
-	return { draft, chalk, edge };
+	return draft;
 }
 
+const value = (candidate: Candidate) => values.get(candidate.seasonId)!.valueRuns;
+const highest = (offered: Candidate[]) => offered.reduce((best, candidate) =>
+	value(candidate) > value(best) || (value(candidate) === value(best) && compareId(candidate.seasonId, best.seasonId) < 0) ? candidate : best);
+
 describe('scouting grade', () => {
-	it('counts every pick of the list’s first card as chalk with no edge', () => {
-		const { draft } = draftWith(3, (offered, slot) => obviousCard(offered, slot, rankings));
-		expect(scoutingReport(replayInput(draft), manifest, values, rankings)).toMatchObject({ chalk: 16, edge: 0 });
+	it('grades a draft that took the best card in every pack as even with greedy', () => {
+		const report = scoutingReport(replayInput(draftWith(3, highest)), manifest, values);
+		expect(report.edge).toBe(0);
+		expect(report.label).toBe('By the book');
 	});
 
-	it('rebuilds each pick’s offer from the replay exactly as the draft saw it', () => {
-		const sleeper = (offered: Candidate[]) => offered.find(candidate => !star(candidate)) ?? offered[0];
-		const live = draftWith(8, sleeper);
-		const report = scoutingReport(replayInput(live.draft), manifest, values, rankings);
-		expect(live.edge).toBeGreaterThan(0);
-		expect(report).toMatchObject({ chalk: live.chalk, edge: live.edge });
+	it('charges every run a draft leaves behind against the greedy draft of its seed', () => {
+		// The same slots in the same packs keep the rolls identical, so each star taken over its club's sleeper costs 15 runs.
+		const starOf = (offered: Candidate[]) => offered.find(candidate => star(candidate) && candidate.eligibleSlots[0] === highest(offered).eligibleSlots[0])!;
+		const report = scoutingReport(replayInput(draftWith(8, starOf)), manifest, values);
+		expect(report.edge).toBe(-15 * SLOTS.length);
+		expect(report.label).toBe('Off the board');
 	});
 
-	it('measures a pick against the best card in a pack the player passed up', () => {
-		// The first pick takes the weaker club's star, so the stronger club's star in the other pack is the obvious card.
-		const weakerStar = (offered: Candidate[]) => offered.filter(star).reduce((low, candidate) => club(candidate) < club(low) ? candidate : low);
-		const live = draftWith(11, weakerStar, true);
-		const report = scoutingReport(replayInput(live.draft), manifest, values, rankings);
-		expect(live.chalk).toBe(15);
-		expect(live.edge).toBeLessThan(0);
-		expect(report).toMatchObject({ chalk: live.chalk, edge: live.edge });
-	});
-
-	it('ranks unranked cards last and breaks WAR ties by season id', () => {
-		const [a, b, c] = candidates.slice(0, 3);
-		const tied = { seasons: { [a.seasonId]: { battingWAR162: 2, pitchingWAR162: null }, [b.seasonId]: { battingWAR162: 2, pitchingWAR162: null } } } as unknown as WarRankings;
-		expect(obviousCard([c, b, a], 'C', tied)).toBe(a);
-		expect(obviousCard([c, b], 'SP1', tied)).toBe(b);
-	});
-
-	it('takes the first matching band', () => {
-		expect(scoutingLabel(16, SCOUTING_BANDS.scoutEdge)).toBe('Talent scout');
-		expect(scoutingLabel(16, SCOUTING_BANDS.offEdge)).toBe('Off the board');
-		expect(scoutingLabel(SCOUTING_BANDS.bookChalk, (SCOUTING_BANDS.scoutEdge + SCOUTING_BANDS.offEdge) / 2)).toBe('By the book');
-		expect(scoutingLabel(SCOUTING_BANDS.bookChalk - 1, (SCOUTING_BANDS.scoutEdge + SCOUTING_BANDS.offEdge) / 2)).toBe('Sharp eye');
+	it('labels the edge by its band', () => {
+		expect(scoutingLabel(SCOUTING_BANDS.scoutEdge)).toBe('Talent scout');
+		expect(scoutingLabel(SCOUTING_BANDS.scoutEdge - 1)).toBe('Sharp eye');
+		expect(scoutingLabel(SCOUTING_BANDS.sharpEdge)).toBe('Sharp eye');
+		expect(scoutingLabel(SCOUTING_BANDS.sharpEdge - 1)).toBe('By the book');
+		expect(scoutingLabel(SCOUTING_BANDS.offEdge + 1)).toBe('By the book');
+		expect(scoutingLabel(SCOUTING_BANDS.offEdge)).toBe('Off the board');
 	});
 });

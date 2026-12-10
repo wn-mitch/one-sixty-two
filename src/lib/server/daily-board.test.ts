@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDailyDraft } from '../game/draft.ts';
 import type { Draft, Replay } from '../game/types.ts';
-import { approveName, BOARD_SIZE, dailyBoard, reportName, verifyBoard } from './daily-board.ts';
+import { approveName, banName, BOARD_SIZE, dailyBoard, reportName, verifyBoard } from './daily-board.ts';
 import { submitDaily, type DailyBindings, type DailyRecord } from './daily-standings.ts';
 import { complete, DATE, manifest, NOON, record, setup, stored, token } from './daily-test-fixtures.ts';
 
@@ -131,6 +131,24 @@ describe('daily board', () => {
 		await approveName(bindings, DATE, entry);
 		expect(state()).toBe('hidden');
 		await expect(approveName(bindings, DATE, 'nothex')).rejects.toMatchObject({ status: 400 });
+	});
+
+	it('bans a name by hiding it, clearing reports, and blocking future submissions without banning the device', async () => {
+		const { sqlite, bindings } = setup();
+		const replay = await honest(bindings, 120);
+		const { entry } = await submit(bindings, replay, 1, 120, { name: 'BadName' });
+		for (const n of [2, 3, 4]) await submit(bindings, replay, n, 120);
+		for (const n of [2, 3, 4]) await reportName(bindings, DATE, { entry, token: token(n) }, NOON);
+
+		await banName(bindings, DATE, entry);
+		expect(sqlite.prepare('SELECT name_state FROM daily_submissions WHERE entry = ?').get(entry)).toEqual({ name_state: 'hidden' });
+		expect(sqlite.prepare('SELECT COUNT(*) AS n FROM name_reports').get()).toEqual({ n: 0 });
+		expect(sqlite.prepare('SELECT term, kind FROM name_rules').all()).toEqual([{ term: 'badname', kind: 'block' }]);
+		expect(sqlite.prepare('SELECT COUNT(*) AS n FROM devices WHERE banned_at IS NOT NULL').get()).toEqual({ n: 0 });
+
+		// Future submissions using the banned name or a leetspeak variant are refused as Anonymous.
+		expect(await submit(bindings, replay, 5, 120, { name: 'B4dN4me' })).toMatchObject({ name: null, nameAccepted: false, nameRefusal: 'blocked' });
+		await expect(banName(bindings, DATE, 'nothex')).rejects.toMatchObject({ status: 400 });
 	});
 
 	it('takes a refused name as Anonymous and lets the device try another that day, but keeps an accepted one', async () => {

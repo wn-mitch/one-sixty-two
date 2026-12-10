@@ -2,23 +2,24 @@
 //! first open slot the roll can (at random, or by the best-looking line), `vorp` takes the highest
 //! runs above replacement on the table, `packs` also adds packs while that pick sits below a
 //! quantile of its slot, and `chalk` fills the first open slot with the list's top card by WAR/162.
-//! Every draft also reports its scouting grade inputs (see `design/daily/README.md`).
+//! `scarce` places the card furthest above its slot's median and holds out like `packs`. `vorp` is also the greedy
+//! draft the scouting grade measures every roster against (see `design/daily/README.md`).
 use super::rules::{Draft, Pool, Roll, Rules, SLOTS};
 use engine::random::{random_stream, Mulberry32};
 use engine::types::Profile;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Policy { Random, Best, Vorp, Packs, Chalk }
+pub enum Policy { Random, Best, Vorp, Packs, Chalk, Scarce }
 
 impl Policy {
     pub fn parse(name: &str) -> Result<Self, String> {
         match name {
-            "random" => Ok(Self::Random), "best" => Ok(Self::Best), "vorp" => Ok(Self::Vorp), "packs" => Ok(Self::Packs), "chalk" => Ok(Self::Chalk),
-            _ => Err(format!("Unknown policy {name}; use random, best, vorp, packs or chalk")),
+            "random" => Ok(Self::Random), "best" => Ok(Self::Best), "vorp" => Ok(Self::Vorp), "packs" => Ok(Self::Packs), "chalk" => Ok(Self::Chalk), "scarce" => Ok(Self::Scarce),
+            _ => Err(format!("Unknown policy {name}; use random, best, vorp, packs, chalk or scarce")),
         }
     }
     pub fn name(self) -> &'static str {
-        match self { Self::Random => "random", Self::Best => "best", Self::Vorp => "vorp", Self::Packs => "packs", Self::Chalk => "chalk" }
+        match self { Self::Random => "random", Self::Best => "best", Self::Vorp => "vorp", Self::Packs => "packs", Self::Chalk => "chalk", Self::Scarce => "scarce" }
     }
 }
 
@@ -48,6 +49,22 @@ fn valued_pick(draft: &mut Draft, pool: &Pool, pack: usize) -> (usize, usize, f6
     best.expect("a legal pack has a selectable card")
 }
 
+/// The placement that rises furthest above what its slot usually offers (the slot's median card), so a
+/// deep slot waits for later packs; also holds out with extra packs like `packs`.
+fn scarce_pick(draft: &mut Draft, pool: &Pool, pack: usize, slot_values: &[Vec<f64>]) -> (usize, usize, f64) {
+    let roll = draft.packs[pack].clone();
+    let mut best: Option<(usize, usize, f64)> = None;
+    for card in draft.available(pool, Some(&roll)) {
+        for slot in draft.legal_slots(pool, card) {
+            let sorted = &slot_values[match slot { 10 | 11 => 9, 13..=15 => 12, _ => slot }];
+            let typical = if sorted.is_empty() { 0.0 } else { sorted[sorted.len() / 2] };
+            let score = pool.cards[card].value - typical;
+            if best.is_none_or(|(_, _, top)| score > top) { best = Some((card, slot, score)); }
+        }
+    }
+    best.expect("a legal pack has a selectable card")
+}
+
 /// The card the candidate list shows first for `slot` among every pack on the table: the highest
 /// WAR/162 for the slot's role, unranked cards last, ties to the lower season id.
 pub fn obvious(draft: &mut Draft, pool: &Pool, packs: &[Roll], slot: usize) -> usize {
@@ -68,11 +85,6 @@ pub fn obvious(draft: &mut Draft, pool: &Pool, packs: &[Roll], slot: usize) -> u
     top.expect("a filled slot had a legal card on the table")
 }
 
-/// Scouting grade inputs for one draft: picks that took the obvious card, and the summed
-/// `valueRuns` gained (or lost) against it.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Scouting { pub chalk: u32, pub edge: f64 }
-
 /// (slot, card, from a jackpot) for each pick, in pick order.
 pub type Picks = Vec<(usize, usize, bool)>;
 
@@ -84,31 +96,24 @@ pub fn slot_values(pool: &Pool) -> Vec<Vec<f64>> {
     values
 }
 
-/// Drafts one complete roster; returns (slot, card, from a jackpot) in pick order and its scouting inputs.
-pub fn draft(pool: &Pool, profiles: &[&Profile], rules: &Rules, policy: Policy, seed: u32, add_below: f64, slot_values: &[Vec<f64>]) -> (Picks, Scouting) {
+/// Drafts one complete roster; returns (slot, card, from a jackpot) in pick order.
+pub fn draft(pool: &Pool, profiles: &[&Profile], rules: &Rules, policy: Policy, seed: u32, add_below: f64, slot_values: &[Vec<f64>]) -> Picks {
     let mut draft = Draft::new(seed, rules);
     let mut random: Mulberry32 = random_stream(seed, "verification-policy");
-    let mut scouting = Scouting::default();
-    let mut scout = |draft: &mut Draft, packs: &[Roll], card: usize, slot: usize| {
-        let top = obvious(draft, pool, packs, slot);
-        scouting.chalk += u32::from(card == top);
-        scouting.edge += pool.cards[card].value - pool.cards[top].value;
-    };
     while draft.picks.len() < SLOTS.len() {
         draft.roll(pool, rules);
-        if matches!(policy, Policy::Vorp | Policy::Packs) {
-            let best = |draft: &mut Draft| (0..draft.packs.len()).map(|pack| (pack, valued_pick(draft, pool, pack)))
+        if matches!(policy, Policy::Vorp | Policy::Packs | Policy::Scarce) {
+            let best = |draft: &mut Draft| (0..draft.packs.len()).map(|pack| (pack, if policy == Policy::Scarce { scarce_pick(draft, pool, pack, slot_values) } else { valued_pick(draft, pool, pack) }))
                 .reduce(|left, right| if right.1 .2 > left.1 .2 { right } else { left }).unwrap();
             let mut top = best(&mut draft);
-            while policy == Policy::Packs && draft.extras_left(rules) > 0 && {
+            while matches!(policy, Policy::Packs | Policy::Scarce) && draft.extras_left(rules) > 0 && {
                 let sorted = &slot_values[top.1 .1];
-                !sorted.is_empty() && top.1 .2 < sorted[((add_below * sorted.len() as f64) as usize).min(sorted.len() - 1)]
+                let value = pool.cards[top.1 .0].value;
+                !sorted.is_empty() && value < sorted[((add_below * sorted.len() as f64) as usize).min(sorted.len() - 1)]
             } {
                 draft.add_pack(pool, rules);
                 top = best(&mut draft);
             }
-            let offered = draft.packs.clone();
-            scout(&mut draft, &offered, top.1 .0, top.1 .1);
             if draft.packs.len() > 1 { draft.choose_pack(top.0); }
             draft.commit(pool, top.1 .0, top.1 .1);
             continue;
@@ -132,8 +137,7 @@ pub fn draft(pool: &Pool, profiles: &[&Profile], rules: &Rules, policy: Policy, 
             });
             choices[0]
         };
-        scout(&mut draft, &offered, card, slot);
         draft.commit(pool, card, slot);
     }
-    (draft.picks, scouting)
+    draft.picks
 }

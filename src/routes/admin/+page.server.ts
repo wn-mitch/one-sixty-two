@@ -4,7 +4,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { ADMIN_COOKIE, adminCookieValue, adminSecret, isAdminCookieValid, verifyAdminToken } from '#lib/server/admin-auth.ts';
 import { loadAdminDashboard, type AdminDashboardData } from '#lib/server/admin-bi.ts';
 import { uploadAllowed } from '#lib/server/rate-limit.ts';
-import { approveName } from '#lib/server/daily-board.ts';
+import { approveName, banName } from '#lib/server/daily-board.ts';
 import { DailyRequestError } from '#lib/server/daily-standings.ts';
 
 export type AdminPageData =
@@ -69,6 +69,20 @@ export const actions: Actions = {
 			throw caught;
 		}
 		return { approved: true };
+	},
+	banName: async ({ request, cookies }) => {
+		const secret = adminSecret(env);
+		if (!secret || !(await isAdminCookieValid(cookies.get(ADMIN_COOKIE), secret))) {
+			return fail(401, { error: 'Sign in again to moderate names.' });
+		}
+		const form = await request.formData();
+		try {
+			await banName(env, String(form.get('date') ?? ''), String(form.get('entry') ?? ''));
+		} catch (caught) {
+			if (caught instanceof DailyRequestError) return fail(caught.status, { error: caught.message });
+			throw caught;
+		}
+		return { banned: true };
 	},
 	logout: async ({ cookies }) => {
 		cookies.delete(ADMIN_COOKIE, { path: '/admin' });

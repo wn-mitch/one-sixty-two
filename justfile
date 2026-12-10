@@ -74,6 +74,7 @@ draft-feasibility *args:
     npm run draft:feasibility -- {{args}}
 
 deploy:
+    node scripts/check-deploy-schema.ts
     npm run build
     npx wrangler deploy
 

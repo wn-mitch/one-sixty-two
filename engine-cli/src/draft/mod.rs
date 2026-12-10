@@ -1,5 +1,6 @@
 //! `draft-spread`: drafts Classic rosters natively with calibration policies and plays each over many
-//! seasons, all in parallel. Prints one `{label, valueRuns, jackpots, chalk, edge, wins}` line per roster.
+//! seasons, all in parallel. Prints one `{label, valueRuns, jackpots, edge, wins}` line per roster; `edge` is its
+//! `valueRuns` over the greedy (`vorp`) draft of the same seed, the scouting grade's measure.
 mod anatomy;
 mod policy;
 mod rules;
@@ -19,7 +20,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::Path;
 
-const USAGE: &str = "Usage: engine draft-spread --policy random,best,vorp,packs,chalk --from N --to N [--seasons N] [--seed N] [--jackpots guaranteed,chance] [--add-below Q]";
+const USAGE: &str = "Usage: engine draft-spread --policy random,best,vorp,packs,chalk,scarce --from N --to N [--seasons N] [--seed N] [--jackpots guaranteed,chance] [--add-below Q]";
 const RULES_VERSION: &str = "classic-v9";
 
 fn read_json(path: &Path) -> Result<Value, String> {
@@ -118,8 +119,11 @@ pub fn draft_spread(arguments: &[String]) -> Result<(), String> {
     // Seed-major, so a partial run covers every policy evenly.
     let jobs: Vec<(Policy, u32)> = (from..=to).flat_map(|seed| policies.iter().map(move |&policy| (policy, seed))).collect();
     eprintln!("[draft-spread] drafting {} rosters from {} cards", jobs.len(), pool.cards.len());
-    let drafted: Vec<(policy::Picks, policy::Scouting)> = jobs.par_iter().map(|&(policy, seed)| policy::draft(&pool, &refs, &rules, policy, seed, add_below, &slot_values)).collect();
-    let requests: Vec<SeasonRequest> = drafted.iter().map(|(picks, _)| request(picks, &pool, &profiles, &park)).collect();
+    let drafted: Vec<policy::Picks> = jobs.par_iter().map(|&(policy, seed)| policy::draft(&pool, &refs, &rules, policy, seed, add_below, &slot_values)).collect();
+    let value = |picks: &policy::Picks| picks.iter().map(|&(_, card, _)| pool.cards[card].value).sum::<f64>();
+    let greedy: HashMap<u32, f64> = (from..=to).collect::<Vec<u32>>().par_iter()
+        .map(|&seed| (seed, value(&policy::draft(&pool, &refs, &rules, Policy::Vorp, seed, add_below, &slot_values)))).collect();
+    let requests: Vec<SeasonRequest> = drafted.iter().map(|picks| request(picks, &pool, &profiles, &park)).collect();
     eprintln!("[draft-spread] playing {seasons} seasons each for {} rosters", requests.len());
     // Rosters play in batches; each batch's lines are written and flushed as soon as it finishes,
     // so an interrupted run keeps every finished roster and the log shows progress.
@@ -130,10 +134,10 @@ pub fn draft_spread(arguments: &[String]) -> Result<(), String> {
         let end = (start + batch).min(requests.len());
         let wins = play(&engine, &requests[start..end], seasons, base)?;
         for (index, wins) in (start..end).zip(wins) {
-            let ((policy, seed), (picks, scouting)) = (jobs[index], &drafted[index]);
-            let value_runs: f64 = picks.iter().map(|&(_, card, _)| pool.cards[card].value).sum();
+            let ((policy, seed), picks) = (jobs[index], &drafted[index]);
+            let value_runs = value(picks);
             let jackpots = picks.iter().filter(|pick| pick.2).count();
-            writeln!(output, "{}", serde_json::json!({ "label": format!("{}:{seed}", policy.name()), "valueRuns": value_runs, "jackpots": jackpots, "chalk": scouting.chalk, "edge": scouting.edge, "wins": wins })).map_err(|error| error.to_string())?;
+            writeln!(output, "{}", serde_json::json!({ "label": format!("{}:{seed}", policy.name()), "valueRuns": value_runs, "jackpots": jackpots, "edge": value_runs - greedy[&seed], "wins": wins })).map_err(|error| error.to_string())?;
         }
         output.flush().map_err(|error| error.to_string())?;
         let (done, total) = (end, requests.len());
@@ -155,11 +159,9 @@ mod tests {
         let (pool, profiles, _) = load(root).expect("prepared data (run `npm run data:prepare`)");
         let (rules, refs, values) = (Rules::default(), profiles.iter().collect::<Vec<_>>(), policy::slot_values(&pool));
         let mut jackpots = 0;
-        for policy in [Policy::Random, Policy::Best, Policy::Vorp, Policy::Packs, Policy::Chalk] {
+        for policy in [Policy::Random, Policy::Best, Policy::Vorp, Policy::Packs, Policy::Chalk, Policy::Scarce] {
             for seed in 1..=4 {
-                let (picks, scouting) = policy::draft(&pool, &refs, &rules, policy, seed, 0.85, &values);
-                assert!(scouting.chalk as usize <= SLOTS.len() && scouting.edge.is_finite());
-                if policy == Policy::Chalk { assert_eq!(scouting, policy::Scouting { chalk: 16, edge: 0.0 }, "chalk takes the obvious card every pick"); }
+                let picks = policy::draft(&pool, &refs, &rules, policy, seed, 0.85, &values);
                 assert_eq!(picks.len(), SLOTS.len());
                 let mut slots: Vec<usize> = picks.iter().map(|pick| pick.0).collect();
                 slots.sort_unstable();

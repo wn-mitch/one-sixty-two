@@ -21,7 +21,9 @@ export const SALARY_METHOD = Object.freeze({
   * Season runs the sim delivers per priced run above replacement, by role, measured by `engine card-value`
   * against the daily leaderboard teams, so a card's value is what it adds in a season.
   */
- roleScale: Object.freeze({ hitter: 1.14, SP: 0.71, CL: 0.97 })
+ roleScale: Object.freeze({ hitter: 1.14, SP: 0.71, CL: 0.97 }),
+ /** Season runs per win when a card's sim value prints as its WAR/162. */
+ runsPerWin: 10
 });
 
 /** Replacement levels group the three rotation slots, and the closer with the named relievers. */
@@ -43,6 +45,8 @@ export interface DraftCardTable {
   market: Record<FinishRole, MarketLine>;
   /** Season runs at each role's replacement percentile. */
   replacement: Partial<Record<PricingRole, number>>;
+  /** Wins added to each printed role's sim wins so the average card prints what its published WAR/162 averages. */
+  warOffset: Record<FinishRole, number>;
  };
  /** Columns aligned to the draftable manifest candidates (`draftableCandidates`). */
  seasonId: string[];
@@ -52,6 +56,12 @@ export interface DraftCardTable {
  /** Modeled runs above replacement, rounded to 0.1: the engine's value, never shown to the player. */
  valueRuns: number[];
  pricedSlot: Slot[];
+ /**
+  * The WAR/162 each card prints: its sim value at its best hitter role, and at SP (else CL), in wins, so a card is
+  * worth what it says. Null where the card has no such role.
+  */
+ battingWAR162: (number | null)[];
+ pitchingWAR162: (number | null)[];
 }
 
 export interface CardWar { battingWAR162: number | null; pitchingWAR162: number | null }
@@ -165,25 +175,46 @@ export function buildDraftCardTable(candidates: readonly Profile[], environment:
   if (values.length) replacement[role] = percentile(values, SALARY_METHOD.replacementPercentile);
  }
 
+ const scaled = (role: PricingRole, runs: number) => (runs - replacement[role]!) * SALARY_METHOD.roleScale[role === 'SP' || role === 'CL' ? role : 'hitter'];
  const valued = candidates.map((profile, index) => {
   let best: { role: PricingRole; value: number } | null = null;
+  let batting: number | null = null;
   for (const [role, runs] of seasonRuns[index]) {
-   const value = (runs - replacement[role]!) * SALARY_METHOD.roleScale[role === 'SP' || role === 'CL' ? role : 'hitter'];
+   const value = scaled(role, runs);
+   if (role !== 'SP' && role !== 'CL') batting = Math.max(batting ?? -Infinity, value);
    if (!best || value > best.value || (value === best.value && PRICING_ROLES.indexOf(role) < PRICING_ROLES.indexOf(best.role))) best = { role, value };
   }
+  const pitcherRole = seasonRuns[index].has('SP') ? 'SP' : seasonRuns[index].has('CL') ? 'CL' : null;
+  const pitching = pitcherRole ? scaled(pitcherRole, seasonRuns[index].get(pitcherRole)!) : null;
   const slot = roleSlot(best!.role);
   const cardWar = war(profile.seasonId);
-  return { profile, slot, cardWar, valueRuns: Math.round(best!.value * 10) / 10, publicWar: roleWar(slot, cardWar) };
+  return {
+   profile, slot, cardWar, valueRuns: Math.round(best!.value * 10) / 10, publicWar: roleWar(slot, cardWar),
+   simWins: {
+    batting: batting === null ? null : batting / SALARY_METHOD.runsPerWin,
+    pitching: pitching === null ? null : pitching / SALARY_METHOD.runsPerWin,
+    pitchingRole: (pitcherRole === 'SP' ? 'starter' : 'closer') as FinishRole
+   }
+  };
  });
+ // Each printed role keeps its published average, so the numbers read on the familiar scale; order and gaps are the sim's.
+ const offsetPairs: Record<FinishRole, [number, number][]> = { hitter: [], starter: [], closer: [], bullpen: [] };
+ for (const { simWins, cardWar } of valued) {
+  if (simWins.batting !== null && typeof cardWar?.battingWAR162 === 'number') offsetPairs.hitter.push([simWins.batting, cardWar.battingWAR162]);
+  if (simWins.pitching !== null && typeof cardWar?.pitchingWAR162 === 'number') offsetPairs[simWins.pitchingRole].push([simWins.pitching, cardWar.pitchingWAR162]);
+ }
+ const warOffset = Object.fromEntries(Object.entries(offsetPairs).map(([role, pairs]) =>
+  [role, pairs.length ? Math.round(1000 * pairs.reduce((sum, [ours, published]) => sum + published - ours, 0) / pairs.length) / 1000 : 0])) as Record<FinishRole, number>;
+ const printed = (wins: number | null, role: FinishRole) => wins === null ? null : Math.round(100 * (wins + warOffset[role])) / 100;
  const market = Object.fromEntries((['hitter', 'starter', 'closer'] as const).map(role => [role, marketLine(valued.flatMap(card =>
   finishRole(card.slot) === role && card.publicWar !== null ? [{ war: card.publicWar, runs: card.valueRuns }] : []))])) as Record<FinishRole, MarketLine>;
 
  const table: DraftCardTable = {
   schemaVersion: 1, salaryVersion: SALARY_VERSION, provisional: true,
-  method: { ...SALARY_METHOD, hitterPlateAppearances, market, replacement },
-  seasonId: [], year: [], salary: [], finish: [], valueRuns: [], pricedSlot: []
+  method: { ...SALARY_METHOD, hitterPlateAppearances, market, replacement, warOffset },
+  seasonId: [], year: [], salary: [], finish: [], valueRuns: [], pricedSlot: [], battingWAR162: [], pitchingWAR162: []
  };
- for (const { profile, slot, cardWar, valueRuns, publicWar } of valued) {
+ for (const { profile, slot, valueRuns, publicWar, simWins } of valued) {
   const line = market[finishRole(slot)];
   const expected = line.intercept + line.slope * (publicWar ?? 0);
   table.seasonId.push(profile.seasonId);
@@ -191,7 +222,11 @@ export function buildDraftCardTable(candidates: readonly Profile[], environment:
   table.valueRuns.push(valueRuns);
   table.pricedSlot.push(slot);
   table.salary.push(SALARY_METHOD.minSalary + Math.round(SALARY_METHOD.pricePerRun * Math.max(0, expected)));
-  table.finish.push(finishFor(finishRole(slot), cardWar?.battingWAR162, cardWar?.pitchingWAR162));
+  const battingWAR162 = printed(simWins.batting, 'hitter');
+  const pitchingWAR162 = printed(simWins.pitching, simWins.pitchingRole);
+  table.battingWAR162.push(battingWAR162);
+  table.pitchingWAR162.push(pitchingWAR162);
+  table.finish.push(finishFor(finishRole(slot), battingWAR162, pitchingWAR162));
  }
  return table;
 }

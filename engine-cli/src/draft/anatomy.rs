@@ -280,7 +280,7 @@ pub fn season_anatomy(arguments: &[String]) -> Result<(), String> {
     let league = engine.data.environment.league_rates;
     for policy in policies {
         let tally = (from..=to).into_par_iter().map(|seed| {
-            let (picks, _) = policy::draft(&pool, &refs, &rules, policy, seed, 0.85, &slot_values);
+            let picks = policy::draft(&pool, &refs, &rules, policy, seed, 0.85, &slot_values);
             let request = request(&picks, &pool, &profiles, &park);
             let challenge = draft_team(&request, &engine.data.bullpen, "challenge", "Your team")?;
             let matchups = engine.season_matchups(&challenge)?;

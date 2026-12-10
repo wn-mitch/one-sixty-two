@@ -3,6 +3,7 @@ import { MODEL_VERSION, RULES_VERSION, type Draft } from './types.ts';
 import type { SeasonResult } from '../sim/types.ts';
 import type { SharePublication, ShareRenderModel } from '../share/types.ts';
 import {
+	challengeUrl,
 	ShareCapabilityError,
 	beginCopyPublishedImage,
 	copyShareLink,
@@ -230,11 +231,11 @@ describe('Session share orchestration', () => {
 		}));
 		const session = sessionWithResult();
 
-		const first = session.share('copy-link', 'field', model);
+		const first = session.share('challenge', 'field', model);
 		expect(session.shareLink).toBe('');
 		await first;
-		expect(session.shareLink).toBe(publication().replayUrl);
-		expect(session.shareStatus).toBe('Replay link copied.');
+		expect(session.shareLink).toBe(challengeUrl(publication()));
+		expect(session.shareStatus).toBe('Challenge link copied.');
 		// Copying a link never waits on, or starts, the images.
 		expect(requests).toEqual([`${origin}/api/replays`]);
 		const imageAction = session.share('copy-image', 'field', model);
@@ -243,7 +244,7 @@ describe('Session share orchestration', () => {
 		releasePublication();
 		await imageAction;
 		expect(session.publication).toEqual(publication());
-		await session.share('copy-link', 'field', model);
+		await session.share('challenge', 'field', model);
 		await session.share('copy-image', 'field', model);
 
 		expect(requests).toEqual([
@@ -266,8 +267,8 @@ describe('Session share orchestration', () => {
 		vi.stubGlobal('fetch', fetcher);
 		const session = sessionWithResult();
 
-		const first = session.share('copy-link', 'field', model);
-		const duplicate = session.share('copy-link', 'field', model);
+		const first = session.share('challenge', 'field', model);
+		const duplicate = session.share('challenge', 'field', model);
 		await duplicate;
 		expect(fetcher).toHaveBeenCalledTimes(1);
 		releaseStore(Response.json({ id: replayId }, { status: 201 }));
@@ -298,8 +299,8 @@ describe('Session share orchestration', () => {
 		await session.share('copy-image', 'field', model);
 		expect(session.shareStatus).toMatch(/^Capture unavailable\./);
 		// A failed publication never costs the player the link.
-		await session.share('copy-link', 'field', model);
-		expect(session.shareStatus).toBe('Replay link copied.');
+		await session.share('challenge', 'field', model);
+		expect(session.shareStatus).toBe('Challenge link copied.');
 		expect(session.publication).toBeNull();
 		await session.share('copy-image', 'field', model);
 		expect(session.publication).toEqual(publication());
@@ -376,9 +377,9 @@ describe('Session share orchestration', () => {
 			: Response.json(publication())));
 		const session = sessionWithResult();
 
-		await session.share('copy-link', 'field', model);
+		await session.share('challenge', 'field', model);
 		expect(session.textCopyFallback).toBe(true);
-		expect(session.shareLink).toBe(publication().replayUrl);
+		expect(session.shareLink).toBe(challengeUrl(publication()));
 		expect(session.shareStatus).toContain('Select and copy');
 	});
 
@@ -428,7 +429,7 @@ describe('Session share orchestration', () => {
 		vi.stubGlobal('fetch', vi.fn(async () => Response.json({ message: 'Replay is incompatible with this dataset.' }, { status: 409 })));
 		const session = sessionWithResult();
 
-		await session.share('copy-link', 'field', model);
+		await session.share('challenge', 'field', model);
 		expect(session.incompatible).toBe(true);
 		expect(session.shareLink).toBe('');
 	});

@@ -139,7 +139,6 @@
 	<div class="actions">
 		<button class="primary" type="button" disabled={sharing} onclick={() => onShare('challenge', format)}>Challenge a friend</button>
 		<div class="action-group" role="group" aria-label="More ways to share">
-			<button type="button" disabled={sharing} onclick={() => onShare('copy-link', format)}>Copy link</button>
 			<button type="button" disabled={sharing} onclick={() => onShare('download', format)}>Download PNG</button>
 			<button type="button" disabled={sharing} onclick={() => onShare('copy-image', format)}>Copy image</button>
 			<button type="button" onclick={() => void copyAltText()}>Copy alt text</button>
@@ -154,16 +153,6 @@
 			type="url"
 			readonly
 			value={challengeUrl(publication)}
-			onfocus={selectLink}
-			onclick={selectLink}
-		/>
-		<label for="published-share-link">Replay link</label>
-		<input
-			id="published-share-link"
-			class="share-link"
-			type="url"
-			readonly
-			value={publication.replayUrl}
 			onfocus={selectLink}
 			onclick={selectLink}
 		/>
@@ -233,7 +222,7 @@
 	.actions .primary { min-height: 3rem; }
 	.action-group {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 		overflow: hidden;
@@ -251,9 +240,7 @@
 		white-space: nowrap;
 	}
 	.action-group button { padding-inline: var(--space-2); }
-	/* Two by two: a rule between the columns and between the rows. */
-	.action-group button:nth-child(even) { border-left: 1px solid var(--border); }
-	.action-group button:nth-child(n + 3) { border-top: 1px solid var(--border); }
+	.action-group button + button { border-left: 1px solid var(--border); }
 	.action-group button:hover:not(:disabled) { background: var(--surface-raised); }
 	.share-panel button:disabled { cursor: wait; opacity: .58; }
 	label {

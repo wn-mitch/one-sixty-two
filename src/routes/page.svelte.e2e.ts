@@ -209,18 +209,18 @@ test('resumes its exact roll, finishes a roster, and recomputes every shared sco
 	const scores = await gameLabels(games);
 	await games.locator(SEASON_GAME).first().click();
 	await expect(page.locator('#season-game-detail').getByRole('table').first()).toBeVisible();
-	await page.getByRole('button', { name: 'Copy link', exact: true }).first().click();
 	const [uploaded, published] = await Promise.all([uploadResponse, publicationResponse]);
 	expect(uploaded.status()).toBe(201);
 	expect(published.status()).toBe(200);
 	const publication = await published.json() as SharePublication;
-	const field = page.getByRole('textbox', { name: 'Replay link', exact: true });
-	await expect(field).toHaveValue(/\/r\/[A-Za-z0-9_-]{22}$/);
+	// The season shares one link: its challenge page, which links on to the replay.
+	const field = page.getByRole('textbox', { name: 'Challenge link', exact: true });
+	await expect(field).toHaveValue(new RegExp(`/c/${publication.replayId}$`));
 	const url = await field.inputValue();
 	const origin = new URL(page.url()).origin;
 	expect(new URL(url).origin).toBe(origin);
 	expect(url.length).toBeLessThan(100);
-	expect(publication.replayUrl).toBe(url);
+	await expect(page.getByRole('textbox', { name: 'Replay link', exact: true })).toHaveCount(0);
 	await expect(page.getByText(`Published PNG · ${SHARE_DIMENSIONS.field.width}×${SHARE_DIMENSIONS.field.height}`, { exact: true })).toBeVisible();
 	await verifyPublication(request, page, publication, testInfo);
 	const cachedPublication = await request.get(`/api/replays/${publication.replayId}/share`);
@@ -267,7 +267,7 @@ test('resumes its exact roll, finishes a roster, and recomputes every shared sco
 	const stored = await page.request.get(`/api/replays/${publication.replayId}`);
 	expect(stored.status()).toBe(200);
 	const replay = await context.newPage();
-	await replay.goto(url);
+	await replay.goto(publication.replayUrl);
 	await expect(replay.locator('#results-heading')).toBeVisible({ timeout: 30_000 });
 	// Real profile chunks carry every drafted card's value, so the roster is graded too.
 	await expect(replay.locator('.draft-grade')).toContainText(/^.*Draft (S\+|S|AA|A|B|C|D|F) · built for about \d+ wins$/);
@@ -412,6 +412,20 @@ test('permits in-memory play when storage is blocked', async ({ page }) => {
 	await expect(page.locator('.player-card').first()).toBeVisible();
 });
 
+test('asks for a reload, not unblocked storage, when saves come from a newer release', async ({ page }) => {
+	await page.goto('/');
+	await page.waitForFunction(() => (window as unknown as { __deviceDb?: unknown }).__deviceDb);
+	// A device that a newer release already migrated, opened by an older one (Dec 13 2026 outage).
+	await page.evaluate(async () => {
+		const db = (window as unknown as { __deviceDb: { all(sql: string): Promise<{ user_version: number }[]>; run(statements: { sql: string }[]): Promise<void> } }).__deviceDb;
+		const [{ user_version: version }] = await db.all('PRAGMA user_version');
+		await db.run([{ sql: `PRAGMA user_version = ${version + 1}` }]);
+	});
+	await page.reload();
+	await expect(page.getByText('Your saves are from a newer version of 162-0. Reload the page to update.').first()).toBeVisible();
+	await expect(page.getByText(/storage is blocked/)).toHaveCount(0);
+});
+
 test('reports a missing replay link instead of an unhandled failure', async ({ page }) => {
 	await page.goto('/r/aaaaaaaaaaaaaaaaaaaaaa');
 	await expect(page.getByRole('alert')).toContainText('Replay not found');
@@ -446,6 +460,8 @@ for (const invalid of ['empty', 'wrong-roll']) {
 }
 
 test('route teardown cancels resumed hydration without overwriting an unfinished save', async ({ page, request }) => {
+	// The draft rolls a random seed, so a first-season tip could cover the card it picks; this test is not about the guide.
+	await page.addInitScript(() => localStorage.setItem('162-zero:guide:v2', JSON.stringify({ skipped: true, done: [], bonusPack: false })));
 	await page.goto('/');
 	await page.getByRole('button', { name: /Play now: draft your team/ }).click();
 	await chooseStadium(page);

@@ -1,6 +1,7 @@
 import { isDailyDate, type DailyKind } from '../game/daily.ts';
 import { boardTeam, boardVersions, COUNTED, DailyRequestError, database, deviceHash, validToken, type DailyBindings, type DailyDatabase } from './daily-standings.ts';
 import { InvalidReplayError, recomputeReplay } from './daily-verify.ts';
+import { normalizeName } from './names.ts';
 import { loadCurrentDataVersion, loadReplay, ReplayIncompatibleError, ReplayNotFoundError } from './replays.ts';
 
 /** Rows on a day's named board. */
@@ -137,5 +138,21 @@ export async function approveName(bindings: Pick<DailyBindings, 'DAILY'>, date: 
 	await db.batch([
 		db.prepare('DELETE FROM name_reports WHERE date = ? AND entry = ?').bind(date, entry),
 		db.prepare("UPDATE daily_submissions SET name_state = 'shown' WHERE date = ? AND entry = ? AND name_state = 'held'").bind(date, entry)
+	]);
+}
+
+/** Hides a board name, clears its reports, and adds the name to the `name_rules` blocklist without banning the device. */
+export async function banName(bindings: Pick<DailyBindings, 'DAILY'>, date: string, entry: string): Promise<void> {
+	if (!isDailyDate(date) || !/^[0-9a-f]{16}$/.test(entry)) throw new DailyRequestError(400, 'The entry is invalid.');
+	const db = await database(bindings as DailyBindings);
+	const row = await db.prepare('SELECT name FROM daily_submissions WHERE date = ? AND entry = ?')
+		.bind(date, entry).first<{ name: string | null }>();
+	const term = row?.name ? normalizeName(row.name).toLowerCase() : '';
+	await db.batch([
+		db.prepare('DELETE FROM name_reports WHERE date = ? AND entry = ?').bind(date, entry),
+		db.prepare("UPDATE daily_submissions SET name_state = 'hidden' WHERE date = ? AND entry = ?").bind(date, entry),
+		...(term ? [
+			db.prepare("INSERT INTO name_rules (term, kind) VALUES (?, 'block') ON CONFLICT (term) DO UPDATE SET kind = 'block'").bind(term)
+		] : [])
 	]);
 }

@@ -99,7 +99,11 @@ function pitchingEligible(profile: Profile): boolean {
 	return profile.eligibleSlots.some(slot => ['SP1', 'SP2', 'SP3', 'CL'].includes(slot));
 }
 
-export function compileRankings(dataVersion: string, warRows: CsvRow[], tables: Tables): RankingCompilation {
+/**
+ * Cards print `printed`, the sim's own WAR/162 from the draft card table, so a card is worth what it says; the
+ * published rows only feed the source diagnostics.
+ */
+export function compileRankings(dataVersion: string, warRows: CsvRow[], tables: Tables, printed: ReadonlyMap<string, WarAggregation>): RankingCompilation {
 	if (!/^[a-f0-9]{64}$/.test(dataVersion)) throw new Error(`Invalid core data version: ${dataVersion}`);
 	const profiles = compileProfiles(tables).candidates.filter(profile => !profile.eligibleSlots.includes('BP')).sort((a, b) => compareId(a.seasonId, b.seasonId));
 	const aggregation = aggregateWarRows(warRows, { people: tables.People, teams: tables.Teams });
@@ -118,7 +122,7 @@ export function compileRankings(dataVersion: string, warRows: CsvRow[], tables: 
 		const pitching = pitchingEligible(profile);
 		if (batting) expectedBatting++;
 		if (pitching) expectedPitching++;
-		const value = aggregation.values.get(profile.seasonId);
+		const value = printed.get(profile.seasonId);
 		const ranking: WarSeasonRanking = {
 			battingWAR162: batting ? value?.battingWAR162 ?? null : null,
 			pitchingWAR162: pitching ? value?.pitchingWAR162 ?? null : null

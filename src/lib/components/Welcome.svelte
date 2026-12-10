@@ -250,7 +250,33 @@
  .daily p { margin: 0; }
  .daily-park { font-size: var(--text-base); }
  .daily-rules, .daily-next { color: var(--muted); font-size: var(--text-sm); }
- .daily-start { max-width: none; margin-top: var(--space-2); }
+ .daily-start { position: relative; isolation: isolate; overflow: hidden; max-width: none; margin-top: var(--space-2); }
+ /* Every few seconds a sheen crosses the daily button and its arrow nudges, so the card reads as one tap. */
+ .daily-start:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  inset: -20% auto -20% 0;
+  z-index: -1;
+  width: 45%;
+  background: linear-gradient(100deg, transparent 10%, oklch(100% 0 0 / .38) 50%, transparent 90%);
+  transform: translateX(-120%) skewX(-18deg);
+  animation: daily-sheen 3.6s cubic-bezier(.45, 0, .25, 1) 1.2s infinite;
+  pointer-events: none;
+ }
+ .daily-start span { display: inline-block; }
+ .daily-start:not(:disabled) span { animation: daily-nudge 3.6s var(--ease-out, ease-out) 1.2s infinite; }
+ @keyframes daily-sheen {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  40%, 100% { transform: translateX(260%) skewX(-18deg); }
+ }
+ @keyframes daily-nudge {
+  0%, 44%, 100% { transform: none; }
+  26% { transform: translate(3px, -3px); }
+ }
+ @media (prefers-reduced-motion: reduce) {
+  .daily-start::after { display: none; }
+  .daily-start span { animation: none; }
+ }
  .daily-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); }
  .daily-head .daily-next { font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
  .daily-result { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }

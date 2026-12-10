@@ -483,11 +483,18 @@
 											<td class="mono" title={row.entry}>{row.entry.slice(0, 8)}</td>
 											<td>{row.name ?? 'Anonymous'}</td>
 											<td>
-												<form method="POST" action="?/approveName" use:enhance>
-													<input type="hidden" name="date" value={row.date} />
-													<input type="hidden" name="entry" value={row.entry} />
-													<button type="submit" class="secondary approve" title="Name is fine: clear its reports and show it">Approve</button>
-												</form>
+												<div class="mod-actions">
+													<form method="POST" action="?/approveName" use:enhance>
+														<input type="hidden" name="date" value={row.date} />
+														<input type="hidden" name="entry" value={row.entry} />
+														<button type="submit" class="secondary mod-btn" title="Name is fine: clear its reports and show it">Approve</button>
+													</form>
+													<form method="POST" action="?/banName" use:enhance>
+														<input type="hidden" name="date" value={row.date} />
+														<input type="hidden" name="entry" value={row.entry} />
+														<button type="submit" class="secondary mod-btn ban" title="Hide this name, clear its reports, and add it to the name blocklist">Ban &amp; filter</button>
+													</form>
+												</div>
 											</td>
 										</tr>
 									{/each}
@@ -523,11 +530,18 @@
 											<td class="muted">{row.nameState ?? 'n/a'}</td>
 											<td>{row.reportCount}</td>
 											<td>
-												<form method="POST" action="?/approveName" use:enhance>
-													<input type="hidden" name="date" value={row.date} />
-													<input type="hidden" name="entry" value={row.entry} />
-													<button type="submit" class="secondary approve" title="Name is fine: clear its reports and show it">Approve</button>
-												</form>
+												<div class="mod-actions">
+													<form method="POST" action="?/approveName" use:enhance>
+														<input type="hidden" name="date" value={row.date} />
+														<input type="hidden" name="entry" value={row.entry} />
+														<button type="submit" class="secondary mod-btn" title="Name is fine: clear its reports and show it">Approve</button>
+													</form>
+													<form method="POST" action="?/banName" use:enhance>
+														<input type="hidden" name="date" value={row.date} />
+														<input type="hidden" name="entry" value={row.entry} />
+														<button type="submit" class="secondary mod-btn ban" title="Hide this name, clear its reports, and add it to the name blocklist">Ban &amp; filter</button>
+													</form>
+												</div>
 											</td>
 										</tr>
 									{/each}
@@ -888,11 +902,27 @@
 
 	.mod-grid .label-col { white-space: nowrap; }
 
-	.approve {
+	.mod-actions {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.mod-btn {
 		min-height: 2rem;
 		padding: var(--space-1) var(--space-3);
 		font-size: var(--text-xs);
 		white-space: nowrap;
+	}
+
+	.mod-btn.ban {
+		color: var(--error);
+		border-color: color-mix(in oklch, var(--error) 45%, var(--border));
+	}
+
+	.mod-btn.ban:hover:not(:disabled) {
+		background: color-mix(in oklch, var(--error) 12%, var(--background));
+		border-color: var(--error);
 	}
 
 	.mod-grid h3 {
