@@ -238,8 +238,7 @@ test('keeps the two-way finish and both readable stat families through ordinary 
 		const battingTier = ranking.battingWAR162 >= 6 ? 'gem' : ranking.battingWAR162 >= 4 ? 'emboss' : ranking.battingWAR162 >= 2 ? 'foil' : 'base';
 		const pitchingTier = ranking.pitchingWAR162 >= 6 ? 'gem' : ranking.pitchingWAR162 >= 4 ? 'emboss' : ranking.pitchingWAR162 >= 2 ? 'foil' : 'base';
 		return !!profile.batting && !!profile.pitching
-			&& candidate.eligibleSlots.some(isHitter)
-			&& ranking.pitchingWAR162 > ranking.battingWAR162 && pitchingTier !== battingTier;
+			&& candidate.eligibleSlots.some(isHitter) && pitchingTier !== battingTier;
 	});
 	const hitterSlot = legalSlots(scenario.draft, scenario.candidate, manifest)
 		.find(isHitter);
@@ -251,7 +250,9 @@ test('keeps the two-way finish and both readable stat families through ordinary 
 	await expect(page.getByText('Loading composite WAR/162')).toHaveCount(0);
 	await expect(card.locator('[data-layer="stat.primary.label"]')).toContainText('BAT WAR/162');
 	await expect(card.locator('[data-layer="stat.primary.value"]')).toHaveText(ranking.battingWAR162!.toFixed(2));
-	const expectedFinish = ranking.pitchingWAR162! >= 6 ? 'gem' : ranking.pitchingWAR162! >= 4 ? 'emboss' : ranking.pitchingWAR162! >= 2 ? 'foil' : 'base';
+	// A two-way card takes the finish of its stronger role, whichever slot it fills.
+	const top = Math.max(ranking.battingWAR162!, ranking.pitchingWAR162!);
+	const expectedFinish = top >= 6 ? 'gem' : top >= 4 ? 'emboss' : top >= 2 ? 'foil' : 'base';
 	await expect(card.locator('[data-card][data-face="front"]').first()).toHaveAttribute('data-finish', expectedFinish);
 	const saved = await confirmNarrowPick(page, hitterScenario);
 	expect(saved.picks.at(-1)?.seasonId).toBe(scenario.candidate.seasonId);
@@ -337,11 +338,11 @@ test('fits complete candidate names after phone and desktop resizing with reduce
 	const manifest = await currentManifest(request);
 	await openSavedDraft(page, rollDraft(selectHomeStadium(createDraft(manifest, 13), manifest, manifest.stadiums[0].ref.id), manifest));
 	await page.locator('.candidate-card').first().scrollIntoViewIfNeeded();
-	await expect(page.locator('.candidates [data-layer="name.family"]').first()).toBeVisible();
+	await expect(page.locator('.candidates [data-surface="name"][data-fit]').first()).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);
 	for (const width of [374, 320, 1280]) {
 		await page.setViewportSize({ width, height: 900 });
-		await expect.poll(() => page.locator('.candidates [data-layer="name.family"]').evaluateAll(nodes =>
+		await expect.poll(() => page.locator('.candidates [data-surface="name"][data-fit]').evaluateAll(nodes =>
 			nodes.filter(node => !node.closest('[inert]')).map(node => {
 				const element = node as HTMLElement;
 				const range = document.createRange();

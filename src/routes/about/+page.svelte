@@ -90,11 +90,11 @@
 		<p class="section-number" aria-hidden="true">05</p>
 		<div>
 			<h2>How the season list is ranked</h2>
-			<p>By default the draft list sorts by a composite wins-above-replacement rate called JEFFBAGWELL, taken from Neil Paine’s pinned historical WAR dataset. It averages Baseball-Reference and FanGraphs WAR, and for pitchers it also averages a runs-allowed-based estimate, then expresses every season per 162 team games. Hitters rank by its batting value and pitchers by its pitching value, so the two groups are never compared against each other on one scale. You can switch the list back to the batting and pitching metrics the simulator uses for matchup rates.</p>
+			<p>By default the draft list sorts by the WAR/162 printed on each card: what that season is worth in 162-0’s own simulation, as a full-time starter over a full season, in wins above replacement at ten runs per win. A card that prints more wins more games here. Each role is set so its average card matches the average of JEFFBAGWELL, Neil Paine’s published blend of Baseball-Reference and FanGraphs WAR, so the numbers read on a familiar scale, but the order and the gaps are the simulation’s. Hitters rank by their batting value and pitchers by their pitching value. You can switch the list back to the batting and pitching metrics the simulator uses for matchup rates.</p>
 			<p>A collected team bullpen card has no individual WAR; its included and excluded pitcher-seasons remain visible in its card details.</p>
 
 			<h3>What the ranking is not</h3>
-			<p>WAR/162 is for sorting and comparing cards — it also sets each card’s visual finish (Base, Foil, Emboss, or Gem), but it never boosts a player during a game. Fielding strength comes separately from position-specific defensive stats (<code>fld162</code>). Shortened seasons are not extrapolated, missing values show as unavailable rather than zero, and incomplete latest-year data is left out.</p>
+			<p>WAR/162 describes a card; it never boosts a player during a game. It also sets each card’s visual finish (Base, Foil, Emboss, or Gem). Fielding strength comes separately from position-specific defensive stats (<code>fld162</code>). Shortened seasons are not extrapolated, missing values show as unavailable rather than zero, and incomplete latest-year data is left out.</p>
 
 			<div class="ranking-source">
 				<dl>
@@ -103,7 +103,7 @@
 					<div><dt>Licence</dt><dd><a href="https://github.com/Neil-Paine-1/MLB-WAR-data-historical/blob/master/LICENSE.txt" rel="license">MIT</a></dd></div>
 					<div><dt>Source</dt><dd><a href="https://github.com/Neil-Paine-1/MLB-WAR-data-historical">github.com/Neil-Paine-1/MLB-WAR-data-historical</a></dd></div>
 				</dl>
-				<p class="muted">The historical WAR/162 scalar stays separate from simulated statistics and from the app’s realized <code>sim-war-v2</code> estimate. Most event and fielding counts come from the Lahman data described on <a href="/credits">Data and image credits</a>; the separately joined <code>fld162</code> column helps set the bounded aggregate defensive budget. Baseball-Reference and FanGraphs each publish their own WAR definition; JEFFBAGWELL is a third-party average and is labelled as such everywhere it appears.</p>
+				<p class="muted">The published WAR anchors each role’s average and stays separate from simulated statistics and from the app’s realized <code>sim-war-v2</code> estimate. Most event and fielding counts come from the Lahman data described on <a href="/credits">Data and image credits</a>; the separately joined <code>fld162</code> column helps set the bounded aggregate defensive budget. Baseball-Reference and FanGraphs each publish their own WAR definition; JEFFBAGWELL is a third-party average and is labelled as such everywhere it appears.</p>
 			</div>
 		</div>
 	</section>

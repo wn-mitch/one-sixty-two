@@ -83,7 +83,7 @@
 	}
 
 	function share(action: ShareAction, _format: ShareFormat): void {
-		if (action === 'copy-link' || action === 'challenge') {
+		if (action === 'challenge') {
 			publication = createExamplePublication(result, EXAMPLE_PUBLICATION);
 			shareStatus = 'Example link only. No upload performed.';
 			return;

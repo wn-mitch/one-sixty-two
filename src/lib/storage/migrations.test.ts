@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readLibrary, type LibraryEntry } from '../game/library.ts';
 import { loadSeriesHistory } from '../game/series-history.ts';
-import { collectionStatements } from '../collection/collection.ts';
+import { collectionStatements, loadCollection } from '../collection/collection.ts';
 import { seasonStatements } from './season-rows.ts';
 import { completionReward, readShop } from '../cosmetics/ledger.ts';
 import { NO_LEGACY } from './legacy.ts';
@@ -49,6 +49,20 @@ describe('device database migrations', () => {
   expect(await loadSeriesHistory(db)).toEqual([series]);
   // Re-running is a no-op: the import belongs to migration 1 only.
   migrate(raw, { ...legacy, draft: '{"other":1}' });
+  expect(await db.all('SELECT json FROM draft')).toEqual([{ json: '{"saved":"run"}' }]);
+ });
+
+ // A device can come back at any schema it ever reached. Its seasons, series, collection, wallet and draft must all
+ // still load after the upgrade; one that fails makes the home page report blocked storage.
+ it.each(MIGRATIONS.slice(0, -1).map(step => step.version))('upgrades a played device from schema %i and loads every save', async version => {
+  const series = { id: 's1', playedAt: '2026-01-02', link: '/h2h#a', championKey: 'k1', teams: [{ libraryKey: 'k1', name: 'A', seed: 1, wins: 3 }, { libraryKey: 'k2', name: 'B', seed: 2, wins: 1 }] };
+  const legacy = { ...NO_LEGACY, draft: '{"saved":"run"}', library: JSON.stringify([entry('k1', 120, { nickname: 'Machine' })]), series: JSON.stringify([series]) };
+  const { db, raw } = await memoryDb(legacy, MIGRATIONS.filter(step => step.version <= version));
+  expect(migrate(raw, legacy)).toEqual({ from: version, to: SCHEMA_VERSION });
+  expect(await readLibrary(db)).toEqual([entry('k1', 120, { nickname: 'Machine' })]);
+  expect(await loadSeriesHistory(db)).toEqual([series]);
+  expect((await loadCollection(db)).map(card => card.seasonId).sort()).toEqual(['b:2001:NL:SFN', 'p:1999:AL:BOS']);
+  await expect(readShop(db)).resolves.toMatchObject({ owned: [] });
   expect(await db.all('SELECT json FROM draft')).toEqual([{ json: '{"saved":"run"}' }]);
  });
 

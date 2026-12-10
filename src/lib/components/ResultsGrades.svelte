@@ -1,14 +1,13 @@
 <script lang="ts">
 	import { backOut } from 'svelte/easing';
 	import { gradeRange, type SeasonGrade } from '../game/grade.ts';
-	import { scoutEfficiencyText, type ScoutingReport } from '../game/scouting.ts';
+	import { scoutEdgeText, type ScoutingReport } from '../game/scouting.ts';
 	import { appSettings } from '../game/settings.svelte.ts';
 	import GradeBadge from './GradeBadge.svelte';
 
 	/**
 	 * The season's grades beside the record: what the season earned, what the roster was built for
-	 * with the gap between them as the season's luck, and how the draft's picks compare with the
-	 * card the list showed first. Each grade stamps down like a sticker pressed onto the scoreboard.
+	 * with the gap between them as the season's luck, and how the draft compares with taking each pack's best card. Each grade stamps down like a sticker pressed onto the scoreboard.
 	 */
 	let { wins, grade, rosterGrade, expected, scouting = null }: {
 		wins: number; grade: SeasonGrade | null; rosterGrade: SeasonGrade | null; expected: number | null; scouting?: ScoutingReport | null;
@@ -47,10 +46,10 @@
 			</p>
 		{/if}
 		{#if scouting}
-			<p class="grade scouting" title={`Captured ${scouting.efficiency}% of the positional VORP available in your 16 offered packs (${scouting.nailed} of 16 optimal value picks; ${scouting.leftOnTable} runs left on the table).`}>
-				<span class="badge scout-name" in:stamp|global={{ order: 2, swell: .3 }}>{scouting.phrase}</span>
+			<p class="grade scouting" title="Your roster’s value against a draft that takes the best card in every pack and never opens an extra one. Saving deep positions for later and holding out for better packs beat it.">
+				<span class="badge scout-name" in:stamp|global={{ order: 2, swell: .3 }}>{scouting.label}</span>
 				<span class="label" aria-hidden="true">Scouting</span>
-				<span class="detail">{scoutEfficiencyText(scouting)}</span>
+				<span class="detail">{scoutEdgeText(scouting.edge)}</span>
 			</p>
 		{/if}
 	</div>

@@ -511,6 +511,22 @@ function replayChronology(input: Replay, manifest: Manifest, onPick?: PickObserv
  return replayActions(input, manifest, onPick);
 }
 
+/**
+ * Plays a draft from `start` to a full roster, letting `choose` take one card from each single-pack roll. It carries
+ * the seeded stream forward instead of replaying the history at every step, so a whole draft costs one pass.
+ */
+export function autoDraft(start: Replay, manifest: Manifest, choose: (draft: Draft) => { seasonId: string; slot: Slot }): Draft {
+ let { draft, random, shown } = replayChronology(start, manifest);
+ const policy = requireCurrentRules(draft);
+ while (draft.picks.length < policy.slots.length) {
+  draft = applyRoll(draft, manifest, random, true, shown);
+  for (const playerId of jackpotPlayers(draft.packs.at(-1), manifest)) shown.add(playerId);
+  const { seasonId, slot } = choose(draft);
+  draft = commitPickWithPolicy(draft, manifest, seasonId, slot, policy, true);
+ }
+ return draft;
+}
+
 export function rollDraft(draft: Draft, manifest: Manifest): Draft {
  const policy = requireCurrentRules(draft);
  if (draft.packs.length) return draft;

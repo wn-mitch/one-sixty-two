@@ -111,15 +111,14 @@
 		? result.wins > challenge.wins ? 'You beat their record.' : result.wins === challenge.wins ? 'You matched their record.' : 'You fell short of their record.'
 		: '');
 
-	// The scouting grade needs WAR rankings and every offered card's value; it appears once both arrive.
+	// The scouting grade needs every offered card's value; it appears once they arrive.
 	let scouting = $state.raw<ScoutingReport | null>(null);
 	$effect(() => {
-		const [source, ranked, data] = [draft, rankings, manifest];
+		const [source, data] = [draft, manifest];
 		scouting = null;
-		if (!ranked) return;
 		let current = true;
 		void loadCardValues(data)
-			.then(values => { if (current) scouting = scoutingReport(replayInput(source), data, values, ranked); })
+			.then(values => { if (current) scouting = scoutingReport(replayInput(source), data, values); })
 			.catch(() => undefined);
 		return () => { current = false; };
 	});
@@ -290,7 +289,6 @@
 			<div class="share-shortcuts">
 				<div class="dock-chips">
 					<button class="primary" type="button" disabled={sharing} onclick={() => onShare('challenge', quickFormat, shareModel)}>{sharing ? 'Preparing…' : 'Challenge a friend'}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 11l6-6M6 5h5v5"></path></svg></button>
-					<button class="secondary" type="button" title="Copy link" disabled={sharing} onclick={() => onShare('copy-link', quickFormat, shareModel)}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"></path></svg><span class="action-label">{sharing ? 'Preparing…' : 'Copy link'}</span></button>
 					<a class="button secondary dock-h2h" href={headToHeadHref}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 5.5h9l-2.5-2.5M13 10.5H4l2.5 2.5"></path></svg><span>Head-to-head</span></a>
 				</div>
 				<button class="dock-new-draft" type="button" onclick={onNew}><span>New draft</span><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button>
@@ -433,7 +431,7 @@
 		text-transform: uppercase;
 	}
 	.daily-stamp span { color: var(--text); }
-	.share-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+	.share-shortcuts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 	.dock-chips { display: contents; }
 	.share-shortcuts .dock-h2h, .share-shortcuts .dock-new-draft { display: none; }
 	.share-shortcuts button { min-height: 3rem; }
@@ -519,10 +517,7 @@
 		.hand-step { top: calc((100% - 9rem) / 2); }
 	}
 	@media (min-width: 48rem) {
-		.share-shortcuts { grid-template-columns: minmax(0, 1fr) auto; }
 		.share-shortcuts button { min-height: 2.75rem; }
-		.share-shortcuts .secondary { width: 2.75rem; padding: 0; }
-		.share-shortcuts .secondary .action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	}
 	@media (max-width: 40rem) {
 		/* The fixed thumb dock never covers the last item; the site footer keeps its own clearance. */
@@ -557,7 +552,7 @@
 		}
 		.dock-chips {
 			display: grid;
-			grid-template-columns: 1.25fr 1fr 1fr;
+			grid-template-columns: 1.25fr 1fr;
 			gap: 6px;
 		}
 		.dock-chips :is(button, .button) {

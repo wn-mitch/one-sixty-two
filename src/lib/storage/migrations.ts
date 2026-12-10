@@ -2,6 +2,7 @@ import { parseLegacyLibrary, parseLegacySeries, type LegacySaves } from './legac
 import { collectionStatements } from '../collection/collection.ts';
 import { seasonEntries, seasonStatements, type CardRow, type SeasonRow } from './season-rows.ts';
 import { json, query, type RawDb } from './sql.ts';
+import { NEWER_SAVES_ERROR } from './protocol.ts';
 
 /**
  * One device-schema step. Steps run in order inside their own transaction together with the
@@ -570,7 +571,7 @@ export function migrate(db: RawDb, legacy: LegacySaves, migrations: readonly Mig
  exec(db, 'PRAGMA foreign_keys = ON');
  const from = Number(db.selectValue('PRAGMA user_version'));
  const newest = migrations.at(-1)?.version ?? 0;
- if (from > newest) throw new Error(`Device data is from a newer version of the game (schema ${from}); reload to update.`);
+ if (from > newest) throw new Error(`${NEWER_SAVES_ERROR} (schema ${from}); reload to update.`);
  for (const migration of migrations) {
   if (migration.version <= from) continue;
   db.transaction(inner => {

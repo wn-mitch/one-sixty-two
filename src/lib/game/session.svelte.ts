@@ -13,7 +13,7 @@ import { submitStadiumRun, type StadiumStandingsView } from './stadium-standings
 import { clearCompletedDraft, DAILY_STORAGE_NOTICE, persistDraft, restoreDaily, restoreDraft, RESUME_NOTICE, type DailyRun, type Restore, type SavedPhase } from './persistence.ts';
 import { dailyDate, dailyKind, dailyLabel, dailyStadium, type DailyKind } from './daily.ts';
 import { THEMES, type ThemeId } from './themes.ts';
-import { deviceDb } from '../storage/db.ts';
+import { deviceDb, storageNotice } from '../storage/db.ts';
 import { newSeed } from './random.ts';
 import { challengeFor, claimChallenge, type Challenge } from './challenge.ts';
 import {
@@ -42,13 +42,13 @@ import { loadMedia } from '../media/client.ts';
 import type { MediaManifest } from '../media/types.ts';
 import { loadRankings } from '../rankings/client.ts';
 import type { WarRankings } from '../rankings/types.ts';
-import { loadCardValues, scoutingReport, type ScoutingLabel } from './scouting.ts';
+import { loadCardValues, scoutingReport, type CardValue, type ScoutingLabel } from './scouting.ts';
 
 export type Phase = 'start' | 'stadium' | 'ready' | 'revealing' | 'choosing' | 'lineup' | 'simulating' | 'results';
 
 /** The label Results shows for the draft's scouting, or null when a value is missing so the image goes without it. */
-function scoutingLabelOf(draft: Draft, manifest: Manifest, values: ReadonlyMap<string, number>, rankings: WarRankings): ScoutingLabel | null {
- try { return scoutingReport(replayInput(draft), manifest, values, rankings).label; }
+function scoutingLabelOf(draft: Draft, manifest: Manifest, values: ReadonlyMap<string, CardValue>): ScoutingLabel | null {
+ try { return scoutingReport(replayInput(draft), manifest, values).label; }
  catch { return null; }
 }
 
@@ -209,7 +209,7 @@ export class Session {
    loadMedia().catch(() => null),
    loadRankings(draft.dataVersion).catch(() => null),
    loadCardValues(manifest).catch(() => null)
-  ]).then(([media, rankings, values]) => ({ media, rankings, scouting: rankings && values ? scoutingLabelOf(draft, manifest, values, rankings) : null }));
+  ]).then(([media, rankings, values]) => ({ media, rankings, scouting: values ? scoutingLabelOf(draft, manifest, values) : null }));
   this.shareAssets = { epoch: this.epoch, assets };
   void assets.then(({ media, rankings }) => warmShareCapture(shareImageUrls({ draft, profiles, manifest, media, rankings,
    style: resolveShareStyle(shopState.snapshot?.shareStyle, shopState.snapshot?.tagName, media) }))).catch(() => undefined);
@@ -295,7 +295,7 @@ export class Session {
     const device = await deviceDb();
     if (device.notice) this.storageNotice = device.notice;
     saved = await restoreDraft(device.db, manifest);
-   } catch { saved = { kind: 'unavailable', message: RESUME_NOTICE }; }
+   } catch (error) { saved = { kind: 'unavailable', message: storageNotice(error, RESUME_NOTICE) }; }
    if (epoch !== this.epoch) return;
    if (saved.kind === 'valid') {
     this.savedDraft = saved.draft;
@@ -355,7 +355,7 @@ export class Session {
     }
    }
   }
-  catch { notice = 'Your season library is unavailable: browser storage is blocked or full.'; }
+  catch (error) { notice = storageNotice(error, 'Your season library is unavailable: browser storage is blocked or full.'); }
   if (notice && epoch === this.epoch) this.storageNotice = notice;
  }
  private save(phase: SavedPhase): void {
@@ -372,7 +372,7 @@ export class Session {
   this.savePending = this.savePending.then(async () => {
    const notice = await deviceDb()
     .then(device => persistDraft(device.db, draft, phase).then(failure => failure ?? device.notice))
-    .catch(() => RESUME_NOTICE);
+    .catch(error => storageNotice(error, RESUME_NOTICE));
    if (epoch === this.epoch) this.storageNotice = notice ?? '';
   });
  }
@@ -425,7 +425,7 @@ export class Session {
   for (const kind of ['classic', 'event'] as const) {
    let run: DailyRun;
    try { run = await restoreDaily((await deviceDb()).db, manifest, date, kind); }
-   catch { run = { kind: 'unavailable', message: DAILY_STORAGE_NOTICE }; }
+   catch (error) { run = { kind: 'unavailable', message: storageNotice(error, DAILY_STORAGE_NOTICE) }; }
    if (manifest !== this.manifest) return;
    // The run on screen is newer than any write still queued for it.
    if (this.draft?.daily === date && dailyKind(this.draft) === kind && this.phase !== 'start') continue;
@@ -863,7 +863,7 @@ export class Session {
   this.imageDownloadFallback = false;
   this.textCopyFallback = false;
   try {
-   if (action === 'challenge' || action === 'copy-link') await this.shareLinkAction(action, draft, model, request, epoch);
+   if (action === 'challenge') await this.shareChallenge(draft, model, request, epoch);
    else await this.shareImageAction(action, format, draft, model, request, epoch);
   } catch (error) {
    if (!this.shareIsCurrent(request, epoch)) return;
@@ -880,26 +880,18 @@ export class Session {
   }
  }
 
- /** Challenge and replay links need only the stored replay; the images publish while the season plays back (`publishSeason`). */
- private async shareLinkAction(action: 'challenge' | 'copy-link', draft: Draft, model: ShareRenderModel, request: number, epoch: number): Promise<void> {
+ /**
+  * The season's one link: its challenge page shows the share image and links on to the replay. It needs only the stored
+  * replay; the images publish while the season plays back (`publishSeason`).
+  */
+ private async shareChallenge(draft: Draft, model: ShareRenderModel, request: number, epoch: number): Promise<void> {
   const stored = this.shareReplayId !== null;
   if (!stored) this.shareStatus = 'Preparing your link…';
   const replay = await this.replayLink(draft);
   if (!this.shareIsCurrent(request, epoch)) return;
   const link = { ...replay, record: model.record };
-  this.shareLink = action === 'challenge' ? challengeUrl(link) : link.replayUrl;
+  this.shareLink = challengeUrl(link);
   this.nativeShareReady = true;
-  if (action === 'copy-link') {
-   try {
-    await copyShareLink(link.replayUrl);
-    if (this.shareIsCurrent(request, epoch)) this.shareStatus = 'Replay link copied.';
-   } catch {
-    if (!this.shareIsCurrent(request, epoch)) return;
-    this.textCopyFallback = true;
-    this.shareStatus = 'Clipboard unavailable. Select and copy the replay link below.';
-   }
-   return;
-  }
   if (typeof navigator.share === 'function') {
    // Browsers open the share sheet only inside the tap itself, so a link that had to be fetched waits for the next tap.
    if (!stored) {

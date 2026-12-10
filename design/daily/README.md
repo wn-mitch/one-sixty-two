@@ -6,11 +6,11 @@ This document specifies the daily run's shared standings and the scouting grade.
 
 - Every player who finishes a daily learns where the run stands among that day's runs: "Top 7% of 1,240 daily runs", with the day's spread of records drawn as a curve that marks the player's run.
 - A short named board shows the day's best runs. Every run on it has been recomputed on the server.
-- Every season, Classic or daily, gets a scouting grade that separates taking the obvious card from finding value lower on the list.
+- Every season, Classic or daily, gets a scouting grade that measures how far the draft beat taking the best card in every pack.
 
 Non-goals: accounts, prizes beyond cosmetic honours, and protection against a determined cheater on the percentile. The percentile trusts the client; the boards show verified runs only.
 
-The one cross-day ladder is the monthly Ball Knower board: total wins over each device's best 10 verified dailies of the calendar month, ties broken on runs scored, then fewest allowed, ranked once a device has 10 counted days. Until anyone has 10, a preliminary board ranks every device on its totals so far. A finished month's top 25 earn a dated honour plaque for their share images. To keep it honest every run is checked while its day is live, not only the day's top N. [Themed dailies](themes.md) add a second, themed daily each day with its own board; Ball Knower keeps counting the classic daily only.
+The one cross-day ladder is the monthly Ball Knower board: total wins over each device's best 10 verified dailies of the calendar month, ties broken on runs scored, then fewest allowed, ranked once a device has 10 counted days. Until anyone has 10, a preliminary board ranks every device on its totals so far. A finished month's top 25 earn a dated honour plaque for their share images. To keep it honest every run is checked while its day is live, not only the day's top N. The proposed [themed dailies](themes.md) add a second, themed daily each day with its own board; Ball Knower keeps counting the classic daily only.
 
 ## Trust model
 
@@ -123,40 +123,24 @@ Percentile and distribution queries join `devices` to exclude banned rows. They 
 
 ## Scouting grade (every run, on the device)
 
-The grade asks whether the player took the card the list put first or found more value lower down. It is computed in the browser from the replay, so it works for Classic and daily runs, needs no server, and does not change.
+The grade asks whether the player drafted better than taking the best card in every pack. Cards print their sim value as WAR/162, so the best card in a pack is always the obvious single pick; what still takes skill is choosing which slot to fill while deeper positions can wait, and spending the extra packs to hold out for value. It is computed in the browser from the replay, so it works for Classic and daily runs, needs no server, and does not change.
 
-**Offered set.** Replay the draft actions from the seed (the same chronology `replayChronology` reconstructs). For pick *i*, the offered set *O_i* is every legal card in every pack open at the moment of the pick. Before a `choose-pack`, that is all packs on the table. Restrict it to cards eligible for the slot the player filled, so the grade judges which card, not which slot.
+**Greedy baseline.** From the replay's seed and home park, a greedy drafter rolls, takes the roll's highest `valueRuns` card in its priced slot (or its first legal slot), and never adds a pack (`greedyRuns` in `src/lib/game/scouting.ts`, through `autoDraft`). Once its picks differ from the player's, so do its later packs, as they would for the player.
 
-**Obvious card.** *T_i* is the card in *O_i* with the highest composite WAR/162 (batting WAR for hitter slots, pitching WAR for pitcher slots). This is the default `war` sort of `CandidateList`, so it is what the list shows first. Ties go to the lower season ID, the list's stable order.
-
-**Value.** `valueRuns` is the card's modeled runs above replacement, which already drives the draft grade (`grade.ts`). `draft-cards.json` holds it for every card in one columnar file, so the browser does not need each pack's profile chunk. `valueRuns` is priced at the card's best slot, not necessarily the slot it filled; that approximation is accepted.
-
-Per pick, with *P_i* the card taken:
-
-- `obvious_i = (P_i == T_i)`
-- `edge_i = valueRuns(P_i) − valueRuns(T_i)`, which is 0 when obvious
-
-Per run:
-
-- **Chalk rate** `C = count(obvious_i) / 16`
-- **Scout edge** `E = Σ edge_i` (runs gained or lost by leaving the list's top card)
-
-The first matching row sets the label:
+**Scout edge** `E = Σ valueRuns(roster) − Σ valueRuns(greedy roster)`, in runs.
 
 | Label | Condition |
 | --- | --- |
-| Talent scout | `E ≥ E_scout` |
-| Off the board | `E ≤ E_off` (went off-list and lost value) |
-| By the book | `C ≥ C_book` |
-| Sharp eye | any other run: off-list often, without a large gain or loss |
+| Talent scout | `E ≥ 40` |
+| Sharp eye | `10 ≤ E < 40` |
+| By the book | `−40 < E < 10` |
+| Off the board | `E ≤ −40` |
 
-The thresholds come from 300 native calibration drafts per policy:
+The bands come from 300 native drafts per policy over 10 seasons each (`just draft-spread vorp,packs,scarce,best 1 300 --seasons 10`), where `E` predicted the win gap over greedy with r = 0.88, about 0.45 wins per 10 runs. `vorp` is the greedy draft and always scores 0. `scarce` places the card furthest above its slot's median and holds out with extra packs: its median `E` is +39 and 48% of its drafts are talent scouts. `packs` holds out only, and reaches sharp eye or better in a quarter of its drafts. `best`, which drafts by OPS or ERA, lands off the board in 96% of its drafts.
 
-- `E_scout = +38`: the 25th percentile of `E` for the `vorp` policy, which drafts by `valueRuns` and is the scout baseline. 38 runs is about two wins.
-- `E_off = −38`: the mirror of `E_scout`. Every `random` draft falls below it; 2.7% of `best` drafts do.
-- `C_book = 13`: the 90th percentile of `C` for the `vorp` policy. The obvious-card policy itself always scores 16, so its own distribution cannot set the band.
+`just draft-spread` reports `edge` against the greedy draft of the same seed for every roster. `SCOUTING_BANDS` in `src/lib/game/scouting.ts` holds the bands; refit them when card values or draft rules change.
 
-`just draft-spread` reports `chalk` and `edge` for every draft. Its `chalk` policy takes `T_i` for the first open slot; `best` picks by line value (OPS for hitters, ERA for pitchers), not WAR/162, and lands a talent scout in about 40% of its drafts. `SCOUTING_BANDS` in `src/lib/game/scouting.ts` holds the bands; refit them when card values, rankings or draft rules change.
+The pack-efficiency line (share of each pick's best available value captured, runs left on the table) and the best-pick, left-on-the-table and extra-pack callouts stay per pick.
 
 Rejected: **field ownership**, the share of the day's runs that rostered each card. Only the first roll of a daily is identical for everyone, so ownership mostly measures pack luck rather than choice, and it needs a minimum sample before it means anything. The pack-relative scouting grade measures choice alone.
 
@@ -164,7 +148,7 @@ Rejected: **a shared daily deck** that deals every player the same franchise ord
 
 ## Surfaces
 
-- **Daily Results**: the record, "Top X% of N daily runs so far", the distribution curve with the run marked, the scouting label with `E` (for example "+38 runs over the obvious cards"), the run's board place once verified (or the top-25 waiting note), an optional board name field while the run has no accepted name, and a link to the board. There is no per-pick breakdown: showing which card was the obvious one and how much value each pick gave up would teach the value model and make drafting more solvable.
+- **Daily Results**: the record, "Top X% of N daily runs so far", the distribution curve with the run marked, the scouting label with `E` (for example "+38 runs vs. best-card drafting"), the run's board place once verified (or the top-25 waiting note), an optional board name field while the run has no accepted name, and a link to the board. There is no per-pick breakdown: showing which card was the obvious one and how much value each pick gave up would teach the value model and make drafting more solvable.
 - **Classic Results**: the scouting label only.
 - **Home daily tile**: after completion, today's percentile, a link to the board and the countdown to the next daily. Before completion, the current number of runs.
 - **Board page** (`/daily/{date}`): the day's curve and the named board (place, name or Anonymous, record and run differential, copies of the roster, replay link), for today and earlier retained dates. The device's own row is marked; a device with its own counted run sees Report on other named rows while the day is live.
@@ -174,7 +158,7 @@ Rejected: **a shared daily deck** that deals every player the same franchise ord
 
 | Step | Usable result | Gate |
 | --- | --- | --- |
-| L01: Scouting grade | Label and scout edge on all Results | `chalk` policy and calibrated thresholds |
+| L01: Scouting grade | Label and scout edge on all Results | Greedy baseline and calibrated thresholds |
 | L02: Daily percentile | Submission, D1, device token migration, percentile and curve on Results and Home | `/privacy` update |
 | L03: Verified board | On-demand verification, named board, name filtering, reports, ban commands | Measured wasm season and manifest cost in workerd; conduct page |
 

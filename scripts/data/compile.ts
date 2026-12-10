@@ -144,8 +144,7 @@ function compareShowcaseOption(a: ShowcaseOption, b: ShowcaseOption): number {
   || compareId(a.role, b.role);
 }
 
-function buildShowcase(candidates: Profile[], source: GroupedWarRows): ShowcaseCard[] {
- const war = showcaseWar(source);
+function buildShowcase(candidates: Profile[], war: ReadonlyMap<string, ShowcaseWar>): ShowcaseCard[] {
  const tiers: readonly Finish[] = ['base', 'foil', 'emboss', 'gem'];
  const preferredRoles: readonly ShowcaseRole[] = ['hitter', 'pitcher', 'hitter', 'pitcher'];
  const showcase: ShowcaseCard[] = [];
@@ -237,9 +236,12 @@ export function compileData(tables: Tables, attribution: Attribution, sourceComm
   if (profile.battingRates || profile.pitchingRates) profile.contact = contactRecord(profile);
  }
  const contactFits = contactFitDiagnostics(candidates, defenseEnvironment);
- const cardWar = showcaseWar(joinedWar);
+ const publishedWar = showcaseWar(joinedWar);
  const draftable = draftableCandidates(candidates);
- const draftCards = buildDraftCardTable(draftable, defenseEnvironment, seasonId => cardWar.get(seasonId));
+ const draftCards = buildDraftCardTable(draftable, defenseEnvironment, seasonId => publishedWar.get(seasonId));
+ // Cards print the sim's WAR/162 (`draftCards`), so their finishes, jackpots and showcase follow it too.
+ const cardWar = new Map<string, ShowcaseWar>(draftCards.seasonId.map((seasonId, index) =>
+  [seasonId, { battingWAR162: draftCards.battingWAR162[index], pitchingWAR162: draftCards.pitchingWAR162[index] }]));
  const parkFits = buildParkFits(draftable, defenseEnvironment, stadiums.configs, draftCards, cachedParkBasis);
  const simulationBase = {
   schemaVersion: 1 as const,
@@ -284,7 +286,7 @@ export function compileData(tables: Tables, attribution: Attribution, sourceComm
   estimatedProfiles: candidates.filter(profile => profile.estimatedFields.length > 0).length
  };
  const diagnostics = { ...diagnosticCounts, defense: defenseDiagnostics, contactFits, messages: compiled.diagnostics };
- const showcase = buildShowcase(candidates, joinedWar);
+ const showcase = buildShowcase(candidates, cardWar);
  const jackpot = jackpotSeasons(draftable, cardWar, valueRuns);
  const gallery = buildGallery(chunks);
  const payload = { schemaVersion: 1, sourceCommit, chunks, gallery, showcase, simulation: simulationBase, draftCards, parkFits, jackpot, franchises, coverage, attribution, defensiveMethod: DEFENSE_METHOD, approximations: APPROXIMATIONS, diagnostics };

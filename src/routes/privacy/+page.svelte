@@ -24,7 +24,7 @@
 
 	<section aria-labelledby="public-sharing">
 		<h2 id="public-sharing">Replay links and shared images</h2>
-		<p>When you finish your own Classic season, the game automatically prepares and uploads replay data, the season record, and card or field images so sharing is ready. This can happen before you press a Share or Copy link button. Publishing a saved season’s link also uploads its replay if needed.</p>
+		<p>When you finish your own Classic season, the game automatically prepares and uploads replay data, the season record, and card or field images so sharing is ready. This can happen before you press Challenge a friend. Publishing a saved season’s link also uploads its replay if needed.</p>
 		<p>Replay data includes the game seed, roster selections, draft actions, lineup, stadium, and game/data versions. Shared artwork contains the simulated roster and results. These publications are not linked to a player account. Anyone with a replay, challenge, or image URL can view and redistribute it; an unlisted link is not private storage.</p>
 		<p>Using Copy link in the foil lab can upload the design settings to create a short link. Head-to-head links encode the information needed to open a series without storing a separate series record on our server.</p>
 		<p>Published replays and saved lab links have no automatic expiry. Share images and their publication records are scheduled for deletion after 90 days. Copies downloaded, cached, or reposted by others may remain available after our copy is removed.</p>

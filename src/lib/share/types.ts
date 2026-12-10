@@ -22,7 +22,7 @@ export const SHARE_DIMENSIONS = {
 	og: { width: 1200, height: 630 }
 } as const satisfies Record<PublishedFormat, { width: number; height: number }>;
 
-export type ShareAction = 'challenge' | 'copy-link' | 'download' | 'copy-image';
+export type ShareAction = 'challenge' | 'download' | 'copy-image';
 
 export interface ShareRecord {
 	wins: number;

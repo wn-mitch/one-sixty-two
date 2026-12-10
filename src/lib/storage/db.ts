@@ -1,5 +1,5 @@
 import { LEGACY_KEYS, NO_LEGACY, readLegacy, type LegacySaves } from './legacy.ts';
-import type { DbRequest, DbResponse, OpenResult } from './protocol.ts';
+import { NEWER_SAVES_ERROR, type DbRequest, type DbResponse, type OpenResult } from './protocol.ts';
 import type { Db, Row, SqlValue, Statement } from './sql.ts';
 
 export interface DeviceDb {
@@ -9,6 +9,13 @@ export interface DeviceDb {
 }
 
 export const MEMORY_NOTICE = 'Saves are off in this tab: another tab has 162-0 open, or this browser cannot keep device data.';
+
+export const NEWER_SAVES_NOTICE = 'Your saves are from a newer version of 162-0. Reload the page to update.';
+
+/** The notice for a failed device-database call: saves from a newer release need a reload, not a storage fix. */
+export function storageNotice(error: unknown, fallback: string): string {
+ return error instanceof Error && error.message.startsWith(NEWER_SAVES_ERROR) ? NEWER_SAVES_NOTICE : fallback;
+}
 
 type Distribute<T> = T extends unknown ? Omit<T, 'id'> : never;
 

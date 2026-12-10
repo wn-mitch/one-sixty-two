@@ -124,7 +124,9 @@ async function prepare(): Promise<void> {
 	if (!warRows) throw new Error(`Pinned rankings source ${RANKINGS_SOURCE_FILE} was not parsed.`);
 	const hash = await compilerHash(dataVersion);
 	if (await reusePrepared(hash, dataVersion)) return;
-	const compilation = compileRankings(dataVersion, warRows, tables);
+	const cards = JSON.parse(await readFile(join('static/data', dataVersion, 'draft-cards.json'), 'utf8')) as { seasonId: string[]; battingWAR162: (number | null)[]; pitchingWAR162: (number | null)[] };
+	const printed = new Map(cards.seasonId.map((seasonId, index) => [seasonId, { battingWAR162: cards.battingWAR162[index], pitchingWAR162: cards.pitchingWAR162[index] }]));
+	const compilation = compileRankings(dataVersion, warRows, tables, printed);
 	const { rankings, diagnostics } = compilation;
 	const directory = join(outputDir, rankings.rankingVersion);
 	await mkdir(directory, { recursive: true });
