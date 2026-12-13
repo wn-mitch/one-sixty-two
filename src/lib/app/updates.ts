@@ -12,6 +12,21 @@ export interface UpdateEntry {
 
 export const UPDATES: readonly UpdateEntry[] = [
 	{
+		id: '2026-12-war-means-war',
+		date: 'December 2026',
+		title: 'WAR/162 means what it says',
+		items: [
+			{
+				heading: 'Cards play like their stats',
+				body: 'A card’s WAR/162 now matches what it is worth in the sim. Great gloves, base stealers and monster seasons play at full strength with nothing capped, and scouting notes rank cards the way the season plays them.'
+			},
+			{
+				heading: 'Sorry about this morning',
+				body: 'Last night’s update stopped returning phones from opening their saves, so the home page said browser storage was blocked. Everything saved before it is safe, and 4 tokens are in your balance as an apology.'
+			}
+		]
+	},
+	{
 		id: '2026-12-rep-your-team',
 		date: 'December 2026',
 		title: 'Rep your team',
@@ -23,10 +38,6 @@ export const UPDATES: readonly UpdateEntry[] = [
 			{
 				heading: 'Games behind',
 				body: 'The daily and monthly boards now show how far each run sits behind the leader.'
-			},
-			{
-				heading: 'Cards play like their stats',
-				body: 'Great gloves, base stealers and monster seasons now play at full strength, and scouting notes value cards the way the season plays them.'
 			}
 		]
 	},

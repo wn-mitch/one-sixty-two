@@ -522,6 +522,15 @@ export const MIGRATIONS: readonly Migration[] = [
      BEGIN SELECT RAISE(ABORT, 'Unlock this share style before using it.'); END`);
    }
   }
+ },
+ {
+  version: 23,
+  up(db) {
+   // An apology for the Dec 13 2026 release that left out version 22 and locked returning devices out of their saves:
+   // 4 tokens, once, to every device that has finished a season. Its transaction id matches no App Store purchase.
+   exec(db, `INSERT INTO shop_purchases (transaction_id, product_id, coins, purchased_at)
+    SELECT 'gift:2026-12-13-saves', 'gift', 4, strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE EXISTS (SELECT 1 FROM shop_completions)`);
+  }
  }
 ];
 

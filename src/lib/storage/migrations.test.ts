@@ -286,18 +286,18 @@ describe('device database migrations', () => {
    { key: 'draft:complete', credit: 0 }
   ]);
   migrate(raw, NO_LEGACY);
-  expect(await readShop(db)).toMatchObject({ balance: 0, owned: [], equipped: {} });
+  expect(await readShop(db)).toMatchObject({ balance: 4, owned: [], equipped: {} });
   await db.run([
    ...completionReward('classic:deleted', 'later'),
    ...completionReward('classic:kept', 'later'),
    ...completionReward('classic:rostered-only', 'later'),
    ...completionReward('draft:complete', 'later')
   ]);
-  expect((await readShop(db)).balance).toBe(0);
+  expect((await readShop(db)).balance).toBe(4);
   await db.run(completionReward('draft:incomplete', 'later'));
-  expect((await readShop(db)).balance).toBe(1);
+  expect((await readShop(db)).balance).toBe(5);
   expect(migrate(raw, NO_LEGACY)).toEqual({ from: SCHEMA_VERSION, to: SCHEMA_VERSION });
-  expect((await readShop(db)).balance).toBe(1);
+  expect((await readShop(db)).balance).toBe(5);
  });
 
  it('leaves the database at the last good version when a migration fails', async () => {
@@ -333,9 +333,19 @@ describe('device database migrations', () => {
   ]);
   expect(migrate(raw, NO_LEGACY)).toEqual({ from: 19, to: SCHEMA_VERSION });
   const shop = await readShop(db);
-  expect(shop.balance).toBe(1);
+  expect(shop.balance).toBe(1 + 4);
   expect(shop.owned).toEqual(['colorway:aurora']);
   expect(shop.equipped.gem).toBeUndefined();
   expect(shop.eras.gem?.['1980s']).toEqual({ itemId: null, colorway: 'aurora' });
+ });
+ it('gives a device that has finished a season the 4-token apology once, and a new device nothing', async () => {
+  const played = await memoryDb(NO_LEGACY, MIGRATIONS.filter(step => step.version <= 22));
+  await played.db.run(completionReward('classic:before', 't1'));
+  expect(migrate(played.raw, NO_LEGACY)).toEqual({ from: 22, to: SCHEMA_VERSION });
+  expect((await readShop(played.db)).balance).toBe(1 + 4);
+  migrate(played.raw, NO_LEGACY);
+  expect((await readShop(played.db)).balance).toBe(1 + 4);
+  const fresh = await memoryDb();
+  expect((await readShop(fresh.db)).balance).toBe(0);
  });
 });
