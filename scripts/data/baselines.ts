@@ -7,7 +7,7 @@ export interface League {
  stealAttempt: number; stealSuccess: number; doublePlay: number;
 }
 export interface Baselines {
- leagues: Map<string, League>; target: Rates;
+ leagues: Map<string, League>; target: Rates; targetStealSuccess: number;
  batters: Map<string, { group: Group; counts: BattingCounts }>;
  pitchers: Map<string, { group: Group; counts: PitchingCounts }>;
  diagnostics: string[];
@@ -20,6 +20,9 @@ export function buildBaselines(tables: Tables): Baselines {
  const pitchers: Baselines['pitchers'] = new Map();
  const diagnostics: string[] = [];
  const totals = new Map<string, { events: Rates; sb: number; cs: number; onBase: number; gidp: number; outs: number }>();
+ // A pitcher-batter (more than half his games pitching) stays out of the league batting baseline.
+ const pitchedMost = new Set<string>();
+ for (const row of tables.Appearances ?? []) if (Number(row.G_p) > Number(row.G_all) / 2) pitchedMost.add(`${row.playerID}:${row.yearID}:${row.teamID}`);
  for (const [id, group] of groupCounts(tables.Batting, battingColumns)) {
   try {
    const counts = battingCounts(group);
@@ -28,7 +31,7 @@ export function buildBaselines(tables: Tables): Baselines {
    batters.set(id, { group, counts });
    const key = leagueKey(group.row);
    const total = totals.get(key) ?? { events: zero(), sb: 0, cs: 0, onBase: 0, gidp: 0, outs: 0 };
-   add(total.events, events);
+   if (!pitchedMost.has(`${group.row.playerID}:${group.row.yearID}:${group.row.teamID}`)) add(total.events, events);
    if (!group.missing.has('SB') && !group.missing.has('CS')) {
     total.sb += counts.SB; total.cs += counts.CS;
     total.onBase += counts.H + counts.BB + counts.HBP;
@@ -39,12 +42,13 @@ export function buildBaselines(tables: Tables): Baselines {
  }
  const leagues = new Map<string, League>();
  const targetEvents = zero();
+ let targetSb = 0, targetCs = 0;
  for (const [key, total] of totals) {
   const batting = normalize(total.events);
   if (batting.some(value => value <= 0)) throw new Error(`Zero batting league event rate: ${key}`);
   const hits = total.events[3] + total.events[4] + total.events[5];
   leagues.set(key, { batting, pitching: zero(), hitShares: [total.events[3] / hits, total.events[4] / hits, total.events[5] / hits], stealAttempt: (total.sb + total.cs) / Math.max(1, total.onBase), stealSuccess: total.sb / Math.max(1, total.sb + total.cs), doublePlay: Math.min(0.4, 4 * total.gidp / Math.max(1, total.outs)) });
-  if (key.startsWith('2025:')) add(targetEvents, total.events);
+  if (key.startsWith('2025:')) { add(targetEvents, total.events); targetSb += total.sb; targetCs += total.cs; }
  }
  const pitchingTotals = new Map<string, Rates>();
  for (const [id, group] of groupCounts(tables.Pitching, pitchingColumns)) {
@@ -70,5 +74,5 @@ export function buildBaselines(tables: Tables): Baselines {
   league.pitching = normalize(total);
   if (league.pitching.some(value => value <= 0)) throw new Error(`Zero pitching league event rate: ${key}`);
  }
- return { leagues, target: normalize(targetEvents), batters, pitchers, diagnostics };
+ return { leagues, target: normalize(targetEvents), targetStealSuccess: targetSb / (targetSb + targetCs), batters, pitchers, diagnostics };
 }

@@ -161,7 +161,8 @@ function aggregateBudget(profile: Profile, sourceRows: CsvRow[] | undefined, fie
   exposure += generic.counts.InnOuts;
  }
  if (exposure <= 0) return { budget: null, exposure: 0, reason: 'Non-pitcher defensive innings exposure is zero.' };
- return { budget: clamp(4374 * accumulatedRuns / (exposure + 2700), -15, 15), exposure };
+ // Short exposures shrink toward average, fading out by 3,000 fielding outs; full seasons play their source runs.
+ return { budget: 4374 * accumulatedRuns / (exposure + 2700 * Math.max(0, 1 - exposure / 3000)), exposure };
 }
 
 function positionSkills(profile: Profile, position: Position, fielding: FieldingData): { skills: DefensiveSkills; evidence: Record<DefensiveSkillName, DefensiveEvidence> } {

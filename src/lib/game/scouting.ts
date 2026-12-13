@@ -68,12 +68,12 @@ export function efficiencyPhrase(efficiency: number): EfficiencyPhrase {
 /**
  * Bands from native calibration drafts (`just draft-spread random,best,vorp,packs,chalk 1 1000`).
  * A talent scout gains at least the 25th-percentile edge of drafting by runs above replacement
- * (+44 runs, about two wins); off the board loses as much, which every random draft and almost no
+ * (+38 runs, about two wins); off the board loses as much, which every random draft and almost no
  * draft by OPS or ERA does; by the book takes the list's first card at least as often as the
- * busiest tenth of runs-above-replacement drafts (12 of 16). Refit when card values, rankings or
+ * busiest tenth of runs-above-replacement drafts (13 of 16). Refit when card values, rankings or
  * draft rules change.
  */
-export const SCOUTING_BANDS = { scoutEdge: 44, offEdge: -44, bookChalk: 12 } as const;
+export const SCOUTING_BANDS = { scoutEdge: 38, offEdge: -38, bookChalk: 13 } as const;
 
 /** The first matching band sets the label. */
 export function scoutingLabel(chalk: number, edge: number): ScoutingLabel {

@@ -4,11 +4,13 @@ mod anatomy;
 mod policy;
 mod rules;
 pub mod sample;
+mod value;
 
 use crate::spread::{play, simulation_path};
 use engine::types::{ParkRef, Profile, RosterPick, SeasonRequest};
 use engine::Engine;
 pub use anatomy::season_anatomy;
+pub use value::card_value;
 use policy::Policy;
 use rayon::prelude::*;
 use rules::{Card, Pool, Rules, SLOTS};

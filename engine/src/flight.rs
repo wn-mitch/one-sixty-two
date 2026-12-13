@@ -292,11 +292,26 @@ fn record_first(trace: &mut FlightTrace, kind: u8) {
     if trace.first_event == EVENT_NONE { trace.first_event = kind; }
 }
 
+// Drag scales with (speed / reference)^-0.4 · speed = reference · x^0.6. The portable `pow` dominated season
+// time, so x^0.6 comes from a table filled once with it and read by linear interpolation (relative error
+// under 1e-7 above walking pace); speeds beyond the table use `pow` directly.
+const DRAG_TABLE_MAX: f64 = 3.0;
+const DRAG_TABLE_CELLS: usize = 8192;
+fn drag_power(x: f64) -> f64 {
+    static TABLE: std::sync::OnceLock<Vec<f64>> = std::sync::OnceLock::new();
+    if x >= DRAG_TABLE_MAX { return math::pow(x, 1.0 + DRAG_SPEED_EXPONENT); }
+    let table = TABLE.get_or_init(|| (0..=DRAG_TABLE_CELLS).map(|i| math::pow(i as f64 * DRAG_TABLE_MAX / DRAG_TABLE_CELLS as f64, 1.0 + DRAG_SPEED_EXPONENT)).collect());
+    let position = x * (DRAG_TABLE_CELLS as f64 / DRAG_TABLE_MAX);
+    let index = position as usize;
+    let fraction = position - index as f64;
+    table[index] + (table[index + 1] - table[index]) * fraction
+}
+
 fn accelerate(stadium: &StadiumConfig, ball: &Ball, v: &[f64; 3]) -> [f64; 3] {
     let [wx, wy, wz] = stadium.wind_mps;
     let (rx, ry, rz) = (v[0] - wx, v[1] - wy, v[2] - wz);
     let speed = (rx * rx + ry * ry + rz * rz).sqrt();
-    let drag = -DRAG_COEFFICIENT * ball.drag_scale * stadium.air_density_kg_m3 * math::pow(speed / DRAG_REFERENCE_MPS, DRAG_SPEED_EXPONENT) * speed;
+    let drag = -DRAG_COEFFICIENT * ball.drag_scale * stadium.air_density_kg_m3 * DRAG_REFERENCE_MPS * drag_power(speed / DRAG_REFERENCE_MPS);
     let mut output = [drag * rx, drag * ry, drag * rz - GRAVITY_MPS2];
     let horizontal = planar_distance(rx, ry);
     if ball.lift == 0.0 || horizontal == 0.0 { return output; }

@@ -1,6 +1,6 @@
 import { dailyDate } from '../game/daily.ts';
 import { isMonth, monthDates, MONTH_BEST, MONTHLY_BOARD_SIZE, type MonthlyBoardView, type MonthlyHonour, type MonthlyRow, type MonthlyRun, type MonthlyStanding, type MonthlyView } from '../game/monthly.ts';
-import { DailyRequestError, database, deviceHash, isFinal, liveDates, validToken, type DailyBindings, type DailyDatabase } from './daily-standings.ts';
+import { boardTeam, DailyRequestError, database, deviceHash, isFinal, liveDates, validToken, type DailyBindings, type DailyDatabase } from './daily-standings.ts';
 
 /**
  * Every device's verified dailies in the month (`?1` to `?2`), totalled over its best `MONTH_BEST` days (most wins,
@@ -23,7 +23,7 @@ const QUALIFIED = `WITH runs AS (
 			MAX(CASE WHEN latest = 1 THEN entry END) AS entry,
 			(SELECT CASE WHEN named.name_state = 'shown' THEN named.name END FROM runs named
 				WHERE named.device = runs.device AND named.name IS NOT NULL ORDER BY named.date DESC LIMIT 1) AS name,
-			(SELECT team FROM devices WHERE devices.device = runs.device) AS team
+			${boardTeam('runs.device', '(SELECT team FROM devices WHERE devices.device = runs.device)')} AS team
 		FROM runs GROUP BY device),
 	qualified AS (SELECT *, RANK() OVER (ORDER BY ${ORDER}) AS place FROM totals WHERE days >= ${MONTH_BEST}),
 	preliminary AS (SELECT *, RANK() OVER (ORDER BY ${ORDER}) AS place FROM totals)`;

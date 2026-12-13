@@ -1,5 +1,5 @@
 import { isDailyDate } from '../game/daily.ts';
-import { boardVersions, COUNTED, DailyRequestError, database, deviceHash, validToken, type DailyBindings, type DailyDatabase } from './daily-standings.ts';
+import { boardTeam, boardVersions, COUNTED, DailyRequestError, database, deviceHash, validToken, type DailyBindings, type DailyDatabase } from './daily-standings.ts';
 import { InvalidReplayError, recomputeReplay } from './daily-verify.ts';
 import { loadCurrentDataVersion, loadReplay, ReplayIncompatibleError, ReplayNotFoundError } from './replays.ts';
 
@@ -14,7 +14,7 @@ export interface BoardRow {
 	entry: string;
 	/** Null shows as Anonymous: no name, or a held or hidden one. */
 	name: string | null;
-	/** Chosen share-theme club id ('ATL', etc.), or null before the player picks one in the Shop. */
+	/** Chosen share-theme club id ('ATL', etc.), the developer's '162-0', or null before the player picks one in the Shop. */
 	team: string | null;
 	wins: number;
 	losses: number;
@@ -94,7 +94,7 @@ export async function dailyBoard(bindings: DailyBindings, date: string): Promise
 	const { results } = await db.prepare(`WITH verified AS (SELECT * FROM daily_submissions WHERE ${COUNTED} AND status = 'verified'),
 		grouped AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY roster_key ORDER BY submitted_at, device) AS position,
 			COUNT(*) OVER (PARTITION BY roster_key) AS copies FROM verified)
-		SELECT grouped.entry, CASE WHEN grouped.name_state = 'shown' THEN grouped.name END AS name, devices.team AS team,
+		SELECT grouped.entry, CASE WHEN grouped.name_state = 'shown' THEN grouped.name END AS name, ${boardTeam('grouped.device', 'devices.team')} AS team,
 			grouped.wins, grouped.losses, grouped.runs_for - grouped.runs_against AS run_diff, grouped.replay_id, grouped.copies
 		FROM grouped LEFT JOIN devices ON devices.device = grouped.device
 		WHERE grouped.position = 1 ORDER BY grouped.wins DESC, run_diff DESC, grouped.submitted_at ASC LIMIT ${BOARD_SIZE}`)

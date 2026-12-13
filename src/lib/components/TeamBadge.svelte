@@ -1,17 +1,22 @@
 <script lang="ts">
 	import type { MediaManifest } from '../media/types.ts';
+	import favicon from '#lib/assets/favicon.svg';
 	import { THEME_FRANCHISES } from '../share/style.ts';
 
 	/**
 	 * A player's chosen club emblem beside their leaderboard name. Players without a team theme yet
-	 * wear a `?` badge as a quiet nudge toward the Shop.
+	 * wear a `?` badge as a quiet nudge toward the Shop; the developer's rows wear the 162-0 mark.
 	 */
 	let { team = null, media = null }: { team?: string | null; media?: MediaManifest | null } = $props();
 	const club = $derived(team ? THEME_FRANCHISES.find(([id]) => id === team) ?? null : null);
 	const logo = $derived(club ? media?.teams[club[0]]?.logo?.url ?? null : null);
 </script>
 
-{#if club && logo}
+{#if team === '162-0'}
+	<span class="team-badge dev" title="162-0 developer" aria-label="162-0 developer">
+		<img src={favicon} alt="" width="22" height="22" />
+	</span>
+{:else if club && logo}
 	<span
 		class="team-badge has-club"
 		title={club[1]}
@@ -50,6 +55,11 @@
 		background: color-mix(in oklch, var(--club-ground) 72%, var(--background));
 		border: 1px solid color-mix(in oklch, var(--club-accent) 55%, var(--border));
 		box-shadow: inset 0 1px 0 color-mix(in oklch, white 12%, transparent);
+	}
+	.team-badge.dev img {
+		width: 22px;
+		height: 22px;
+		border-radius: 6px;
 	}
 	.team-badge img {
 		width: 15px;

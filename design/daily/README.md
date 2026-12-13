@@ -150,13 +150,13 @@ The first matching row sets the label:
 | By the book | `C ≥ C_book` |
 | Sharp eye | any other run: off-list often, without a large gain or loss |
 
-The thresholds come from 1,000 native calibration drafts per policy:
+The thresholds come from 300 native calibration drafts per policy:
 
-- `E_scout = +44`: the 25th percentile of `E` for the `vorp` policy, which drafts by `valueRuns` and is the scout baseline. 44 runs is about two wins.
-- `E_off = −44`: the mirror of `E_scout`. Every `random` draft falls below it; 0.5% of `best` drafts do.
-- `C_book = 12`: the 90th percentile of `C` for the `vorp` policy. The obvious-card policy itself always scores 16, so its own distribution cannot set the band.
+- `E_scout = +38`: the 25th percentile of `E` for the `vorp` policy, which drafts by `valueRuns` and is the scout baseline. 38 runs is about two wins.
+- `E_off = −38`: the mirror of `E_scout`. Every `random` draft falls below it; 2.7% of `best` drafts do.
+- `C_book = 13`: the 90th percentile of `C` for the `vorp` policy. The obvious-card policy itself always scores 16, so its own distribution cannot set the band.
 
-`just draft-spread` reports `chalk` and `edge` for every draft. Its `chalk` policy takes `T_i` for the first open slot; `best` picks by line value (OPS for hitters, ERA for pitchers), not WAR/162, and lands a talent scout in about half its drafts. `SCOUTING_BANDS` in `src/lib/game/scouting.ts` holds the bands; refit them when card values, rankings or draft rules change.
+`just draft-spread` reports `chalk` and `edge` for every draft. Its `chalk` policy takes `T_i` for the first open slot; `best` picks by line value (OPS for hitters, ERA for pitchers), not WAR/162, and lands a talent scout in about 40% of its drafts. `SCOUTING_BANDS` in `src/lib/game/scouting.ts` holds the bands; refit them when card values, rankings or draft rules change.
 
 Rejected: **field ownership**, the share of the day's runs that rostered each card. Only the first roll of a daily is identical for everyone, so ownership mostly measures pack luck rather than choice, and it needs a minimum sample before it means anything. The pack-relative scouting grade measures choice alone.
 

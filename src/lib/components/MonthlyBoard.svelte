@@ -204,7 +204,7 @@
 						<span class="score" aria-label={`${row.wins} wins, ${row.runsFor} runs scored, ${row.runsAgainst} allowed, ${row.days} ${view.preliminary ? `of ${MONTH_BEST} ` : ''}days played`}>
 							<b class="sc-wins">{row.wins.toLocaleString('en-US')} <small>W</small></b>
 							<small class="sc-runs">{row.runsFor.toLocaleString('en-US')} R · {row.runsAgainst.toLocaleString('en-US')} RA</small>
-							<small class="sc-days">{view.preliminary ? `${row.days}/${MONTH_BEST}` : row.days} {row.days === 1 && !view.preliminary ? 'day' : 'days'}</small>
+							<small class="sc-days">{view.preliminary ? `${row.days}/${MONTH_BEST}` : row.days} {row.days === 1 && !view.preliminary ? 'day' : 'days'}{#if view.board[0].wins > row.wins}<span class="gb">· {(view.board[0].wins - row.wins).toLocaleString('en-US')} GB</span>{/if}</small>
 						</span>
 					</li>
 				{/each}
@@ -519,4 +519,5 @@
 	@media (min-width: 40.0625rem) {
 		.sticky-you { bottom: var(--space-4); }
 	}
+	.sc-days .gb { margin-left: 0.35em; }
 </style>

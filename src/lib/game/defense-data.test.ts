@@ -101,7 +101,8 @@ describe('canonical defensive source compilation', () => {
   expect(expectedRuns).not.toBeNull();
   expect(Number.isFinite(expectedRuns!)).toBe(true);
   expect(defense.residualClamped).toBe(false);
-  expect(expectedRuns!).toBeCloseTo(4374 * 5 / (4374 + 2700), 8);
+  // A full season (3,000 or more fielding outs) plays its source fielding runs unshrunk.
+  expect(expectedRuns!).toBeCloseTo(5, 8);
   expect(defense.evidence.hitPrevention).toMatchObject({ status: 'exact', exposure: 4374 });
   expect(defense.evidence.errorAvoidance).toMatchObject({ status: 'exact', exposure: 1220 });
   expect(defense.evidence.doublePlay).toMatchObject({ status: 'exact', exposure: 4374 });

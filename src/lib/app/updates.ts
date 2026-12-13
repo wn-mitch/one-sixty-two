@@ -12,6 +12,25 @@ export interface UpdateEntry {
 
 export const UPDATES: readonly UpdateEntry[] = [
 	{
+		id: '2026-12-rep-your-team',
+		date: 'December 2026',
+		title: 'Rep your team',
+		items: [
+			{
+				heading: 'Your club on the leaderboards',
+				body: 'Pick a team theme for your share images in the Shop (10 tokens) and its emblem shows beside your name on the daily and monthly boards.'
+			},
+			{
+				heading: 'Games behind',
+				body: 'The daily and monthly boards now show how far each run sits behind the leader.'
+			},
+			{
+				heading: 'Cards play like their stats',
+				body: 'Great gloves, base stealers and monster seasons now play at full strength, and scouting notes value cards the way the season plays them.'
+			}
+		]
+	},
+	{
 		id: '2026-12-share-looks',
 		date: 'December 2026',
 		title: 'Share looks',

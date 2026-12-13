@@ -233,6 +233,12 @@ export function validToken(value: unknown): value is string {
 const VALID_TEAMS = new Set<string>(THEME_FRANCHISES.map(([id]) => id));
 
 /** Validates an optional club icon id (`'ATL'`, etc., or `null` to clear). */
+/** The developer's devices wear the 162-0 mark on the boards in place of a club; players cannot choose it. */
+export const DEV_TEAM = '162-0';
+const DEV_DEVICES = ['535fd2c4c65a84934055a7d27bd70936db6a48e19b579811aab963f2e29674cf', '37498abc9c3ca0212e07197fe5733461509a8b020634afd62b4e52ec9754df20'];
+/** SQL for a board row's badge: the dev mark for the developer's `device`, else the chosen club `team`. */
+export const boardTeam = (device: string, team: string): string => `CASE WHEN ${device} IN (${DEV_DEVICES.map(id => `'${id}'`).join(', ')}) THEN '${DEV_TEAM}' ELSE ${team} END`;
+
 export function parseTeam(value: unknown): string | null | undefined {
 	if (value === undefined) return undefined;
 	if (value === null || value === '') return null;

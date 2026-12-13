@@ -24,13 +24,11 @@ describe('draft grade', () => {
 	const roster = (valueRuns: number) => SLOTS.map(() => ({ valueRuns }));
 
 	it('maps summed card value to the fitted expected wins', () => {
-		// Casual drafts sum about 1,050 runs above replacement and average about 136 wins; the best
-		// possible roster sums about 1,645 and averages about 155.
-		const casual = roster(1051 / SLOTS.length);
-		expect(expectedWins(casual)).toBeCloseTo(135.5, 0);
-		const best = roster(1645 / SLOTS.length);
-		expect(expectedWins(best)).toBeCloseTo(154.7, 0);
-		expect(expectedWins(best)).toBeLessThan(162);
+		// Native calibration drafts: OPS/ERA drafts sum about 1,072 runs above replacement and average
+		// 134.4 wins; runs-above-replacement drafts sum about 1,243 and average 142.6.
+		expect(expectedWins(roster(1072 / SLOTS.length))).toBeCloseTo(134.4, 0);
+		expect(expectedWins(roster(1243 / SLOTS.length))).toBeCloseTo(142.6, 0);
+		expect(expectedWins(roster(3000 / SLOTS.length))).toBeLessThan(162);
 	});
 
 	it('needs a value for every one of the sixteen picks', () => {

@@ -31,10 +31,10 @@ export function gradeRange(grade: SeasonGrade): string {
 /**
  * Logistic fit of mean season wins on a roster's summed card `valueRuns`, from `just draft-spread`
  * over random, casual, runs-above-replacement and extra-pack drafts with jackpots. It lands within
- * about a win of each group's measured mean and puts the best possible roster near 155; refit when
+ * about a win of each group's measured mean (300 drafts each, 10 seasons apiece); refit when
  * card values, jackpot rules or the engine change.
  */
-const DRAFT_FIT = { intercept: -0.8824, slope: 0.002391 } as const;
+const DRAFT_FIT = { intercept: -1.0602, slope: 0.002465 } as const;
 
 /** Mean wins a full roster earns over many seasons, or null unless every card has a value. */
 export function expectedWins(roster: readonly { valueRuns?: number }[]): number | null {

@@ -1,6 +1,6 @@
 import { compareId, HITTER_SLOTS, POSITIONS, RELIEF_SLOTS, type Franchise, type Position, type Profile, type Slot } from '../../src/lib/game/types.ts';
 import { contactRecord } from '../../src/lib/sim/contact-profile.ts';
-import { battingEvents, pitchingEvents, prepareRates } from '../../src/lib/sim/rates.ts';
+import { battingEvents, pitchingEvents, prepareRates, translateBatting } from '../../src/lib/sim/rates.ts';
 import { buildBaselines, type Baselines } from './baselines.ts';
 import { inEra, leagueKey, numberField, teamKey, type Row, type Tables } from './counts.ts';
 import { applyFielding, buildFielding, type FieldingData } from './fielding.ts';
@@ -58,8 +58,8 @@ export function compileProfiles(tables: Tables): CompiledProfiles {
   applyFielding(profile, fielding);
   if (batter) {
    profile.batting = { ...batter.counts };
-   const park = parkFactor(team, 'BPF', profile);
-   profile.battingRates = prepareRates(battingEvents(batter.counts), league.batting, baselines.target, park);
+   const park = Math.sqrt(parkFactor(team, 'BPF', profile));
+   profile.battingRates = translateBatting(battingEvents(batter.counts), league.batting, baselines.target, park);
    const missing = batter.group.missing;
    // Before 1954 the sacrifice fly was not a scoring category: a run-scoring fly counted as an at-bat,
    // so zero is the season's real count and OBP and OPS are measured, not estimated.
@@ -70,8 +70,10 @@ export function compileProfiles(tables: Tables): CompiledProfiles {
     profile.batting.SB = opportunities * league.stealAttempt * league.stealSuccess;
     profile.batting.CS = opportunities * league.stealAttempt * (1 - league.stealSuccess);
    } else {
-    profile.stealAttempt = clamp((batter.counts.SB + batter.counts.CS) / Math.max(1, batter.counts.H + batter.counts.BB + batter.counts.HBP), 0, 0.25);
-    profile.stealSuccess = (batter.counts.SB + 10 * league.stealSuccess) / (batter.counts.SB + batter.counts.CS + 10);
+    const singles = batter.counts.H - batter.counts.doubles - batter.counts.triples - batter.counts.HR;
+    profile.stealAttempt = stealChance((batter.counts.SB + batter.counts.CS) / Math.max(1, singles + batter.counts.BB + batter.counts.HBP));
+    const success = (batter.counts.SB + 10 * league.stealSuccess) / (batter.counts.SB + batter.counts.CS + 10);
+    profile.stealSuccess = Math.min(0.95, odds(success) * odds(baselines.targetStealSuccess) / odds(league.stealSuccess) / (1 + odds(success) * odds(baselines.targetStealSuccess) / odds(league.stealSuccess)));
    }
    if (missing.has('GIDP')) profile.estimatedFields.push('doublePlay.league');
    else {
@@ -110,6 +112,18 @@ export function compileProfiles(tables: Tables): CompiledProfiles {
  const candidates = profiles.filter(profile => profile.eligibleSlots.length > 0);
  const franchises = currentTeams.map(team => ({ id: team.franchID, name: team.name, decades: [...new Set(candidates.filter(profile => profile.franchiseId === team.franchID).map(profile => Math.floor(profile.year / 10) * 10))].sort((a, b) => a - b) }));
  return { profiles, candidates, franchises, currentTeams, baselines, fielding, diagnostics };
+}
+
+const odds = (p: number): number => p / (1 - p);
+// Attempts per time reaching first by single, walk or hit batter -> the engine's per-plate-appearance chance a
+// runner on first goes, measured in native seasons (standard rules steal only second).
+const STEAL_CURVE: [number, number][] = [[0, 0], [0.1, 0.096], [0.25, 0.21], [0.4, 0.33], [0.6, 0.47], [0.95, 0.59]];
+function stealChance(perReach: number): number {
+ for (let i = 1; i < STEAL_CURVE.length; i++) {
+  const [p0, a0] = STEAL_CURVE[i - 1], [p1, a1] = STEAL_CURVE[i];
+  if (perReach <= a1) return p0 + (p1 - p0) * (perReach - a0) / (a1 - a0);
+ }
+ return 0.95;
 }
 
 function parkFactor(team: Row, column: string, profile: Profile): number {

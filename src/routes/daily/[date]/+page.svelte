@@ -190,9 +190,9 @@
 										<TeamBadge team={row.team} {media} /><span class="name" class:anonymous={!row.name}>{row.name ?? 'Anonymous'}</span>{#if row.entry === mine}<span class="you">You</span>{/if}
 									</span>
 								</span>
-								<span class="record" aria-label={`${row.wins} wins, ${row.losses} losses, run difference ${signed(row.runDiff)}`}>
+								<span class="record" aria-label={`${row.wins} wins, ${row.losses} losses, run difference ${signed(row.runDiff)}${index > 0 && view.board[0].wins > row.wins ? `, ${view.board[0].wins - row.wins} games behind` : ''}`}>
 									<b>{row.wins}–{row.losses}</b>
-									<small class:pos={row.runDiff > 0} class:neg={row.runDiff < 0}>{signed(row.runDiff)}</small>
+									<small><span class:pos={row.runDiff > 0} class:neg={row.runDiff < 0}>{signed(row.runDiff)}</span>{#if view.board[0].wins > row.wins}<span class="gb">· {view.board[0].wins - row.wins} GB</span>{/if}</small>
 								</span>
 								<span class="row-chev" aria-hidden="true">›</span>
 							</summary>
@@ -317,8 +317,9 @@
 	.record { display: grid; justify-items: end; gap: 1px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.record b { font-weight: 800; font-size: var(--text-base); line-height: 1.2; }
 	.record small { color: var(--muted); font-size: var(--text-xs); font-weight: 650; }
-	.record small.pos { color: var(--success); }
-	.record small.neg { color: var(--error); }
+	.record small .pos { color: var(--success); }
+	.record small .neg { color: var(--error); }
+	.record .gb { margin-left: 0.35em; }
 
 	.row-actions {
 		display: flex;

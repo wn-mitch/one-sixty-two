@@ -16,7 +16,12 @@ export const SALARY_METHOD = Object.freeze({
  closerOutsCap: 195,
  leagueStarterOuts: 18,
  teamOuts: 162 * 27,
- omitted: Object.freeze(['baserunning', 'park fit', 'platoon'])
+ omitted: Object.freeze(['baserunning', 'park fit', 'platoon']),
+ /**
+  * Season runs the sim delivers per priced run above replacement, by role, measured by `engine card-value`
+  * against the daily leaderboard teams, so a card's value is what it adds in a season.
+  */
+ roleScale: Object.freeze({ hitter: 1.14, SP: 0.71, CL: 0.97 })
 });
 
 /** Replacement levels group the three rotation slots, and the closer with the named relievers. */
@@ -163,7 +168,7 @@ export function buildDraftCardTable(candidates: readonly Profile[], environment:
  const valued = candidates.map((profile, index) => {
   let best: { role: PricingRole; value: number } | null = null;
   for (const [role, runs] of seasonRuns[index]) {
-   const value = runs - replacement[role]!;
+   const value = (runs - replacement[role]!) * SALARY_METHOD.roleScale[role === 'SP' || role === 'CL' ? role : 'hitter'];
    if (!best || value > best.value || (value === best.value && PRICING_ROLES.indexOf(role) < PRICING_ROLES.indexOf(best.role))) best = { role, value };
   }
   const slot = roleSlot(best!.role);

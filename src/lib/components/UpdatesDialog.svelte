@@ -4,7 +4,7 @@
 	import { shopState } from '#lib/cosmetics/store.svelte.ts';
 
 	/**
-	 * What's new. It opens by itself once per release with notes, for players who have finished a season;
+	 * What's new. It opens by itself on the home page once per release with notes, for players who have finished a season;
 	 * a new device just records the notes as seen, since everything is new to it. Automated browsers never
 	 * get it uninvited, so it cannot cover a test's page. The site menu reopens it.
 	 */
@@ -26,10 +26,11 @@
 		const snapshot = shopState.snapshot;
 		if (decided || !snapshot || !dialog) return;
 		if (!dialog.parentElement || dialog.parentElement.getClientRects().length === 0) return;
+		if (navigator.webdriver || page.url.pathname !== '/') return;
 		decided = true;
 		if (seenUpdate() === latest.id) return;
 		if (snapshot.firstSeasonBonus) markUpdatesSeen();
-		else if (!navigator.webdriver && !/^\/(og|og-image|lab|card-audit)(\/|$)/.test(page.url.pathname)) open();
+		else open();
 	});
 </script>
 

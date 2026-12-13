@@ -40,6 +40,21 @@ export function prepareRates(events: Rates, source: Rates, target: Rates, park =
  return normalize(weights);
 }
 
+/**
+ * A hitter's rates in the common environment: each park-neutral event rate keeps its difference from his
+ * league's, added to the target. Short seasons shrink toward the league, fading out by 300 plate appearances.
+ */
+export function translateBatting(events: Rates, source: Rates, target: Rates, park = 1): Rates {
+ if (!Number.isFinite(park) || park <= 0 || source.some(value => value <= 0) || target.some(value => value <= 0)) throw new Error('Invalid league rates or park factor');
+ const denominator = events.reduce((a, b) => a + b, 0);
+ assertEvents(events, denominator);
+ const prior = 100 * Math.max(0, 1 - denominator / 300);
+ const rates = events.map((value, index) => (value + prior * source[index]) / (denominator + prior));
+ for (const index of HIT_INDICES) rates[index] /= park;
+ const neutral = normalize(rates);
+ return normalize(neutral.map((value, index) => Math.max(0.05 * target[index], target[index] + value - source[index])));
+}
+
 /** Neutral categorical matchup; gameplay adds platoon, and venues act through batted-ball flight. */
 export function matchupRates(batter: Rates, pitcher: Rates, league: Rates): Rates {
  if (league.some(value => value <= 0)) throw new Error('Invalid matchup league rates');
