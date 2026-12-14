@@ -1,4 +1,4 @@
-import { dailyDate, dailySeed, isDailyDate } from '../game/daily.ts';
+import { dailyDate, dailyKind, dailySeed, isDailyDate, type DailyKind } from '../game/daily.ts';
 import { THEME_FRANCHISES } from '../share/style.ts';
 import { loadCurrentDataVersion, loadReplay, REPLAY_ID_PATTERN, ReplayIncompatibleError, ReplayNotFoundError, type ReplayAssets, type ReplayBucket } from './replays.ts';
 import type { Replay } from '../game/types.ts';
@@ -164,6 +164,44 @@ const SCHEMA: readonly { version: number; statements: readonly string[] }[] = [
 			// Chosen share-theme franchise id ('ATL', etc.) shown beside the player's name on leaderboards.
 			'ALTER TABLE devices ADD COLUMN team TEXT'
 		]
+	},
+	{
+		version: 6,
+		statements: [
+			// Each day has two dailies, the classic run and the themed event, each counted once per device. Every existing
+			// row is a classic run; the table is rebuilt because its primary key gains the kind.
+			`CREATE TABLE daily_submissions_by_kind (
+				date TEXT NOT NULL,
+				kind TEXT NOT NULL DEFAULT 'classic' CHECK (kind IN ('classic', 'event')),
+				device TEXT NOT NULL,
+				replay_id TEXT NOT NULL,
+				data_version TEXT NOT NULL,
+				model_version TEXT NOT NULL,
+				rules_version TEXT NOT NULL,
+				wins INTEGER NOT NULL,
+				losses INTEGER NOT NULL,
+				runs_for INTEGER NOT NULL,
+				runs_against INTEGER NOT NULL,
+				name TEXT,
+				name_state TEXT NOT NULL DEFAULT 'shown' CHECK (name_state IN ('shown', 'held', 'hidden')),
+				status TEXT NOT NULL DEFAULT 'unverified' CHECK (status IN ('unverified', 'verified', 'rejected', 'retired')),
+				submitted_at TEXT NOT NULL,
+				verifying_at TEXT,
+				verified_at TEXT,
+				entry TEXT,
+				roster_key TEXT,
+				PRIMARY KEY (date, kind, device)
+			)`,
+			`INSERT INTO daily_submissions_by_kind (date, kind, device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against,
+				name, name_state, status, submitted_at, verifying_at, verified_at, entry, roster_key)
+				SELECT date, 'classic', device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against,
+				name, name_state, status, submitted_at, verifying_at, verified_at, entry, roster_key FROM daily_submissions`,
+			'DROP TABLE daily_submissions',
+			'ALTER TABLE daily_submissions_by_kind RENAME TO daily_submissions',
+			'CREATE INDEX daily_board ON daily_submissions (date, kind, data_version, model_version, rules_version, wins DESC)',
+			// Entries stay unique across a day's two boards, so a report or review by entry finds one run.
+			'CREATE UNIQUE INDEX daily_entry ON daily_submissions (date, entry)'
+		]
 	}
 ];
 
@@ -265,7 +303,7 @@ async function nameRules(db: DailyDatabase): Promise<NameRules> {
 }
 
 /** Rows that count toward a board: its versions, not rejected or retired, from devices not banned. */
-export const COUNTED = `date = ?1 AND data_version = ?2 AND model_version = ?3 AND rules_version = ?4
+export const COUNTED = `date = ?1 AND kind = ?2 AND data_version = ?3 AND model_version = ?4 AND rules_version = ?5
 	AND status NOT IN ('rejected', 'retired')
 	AND device NOT IN (SELECT device FROM devices WHERE banned_at IS NOT NULL)`;
 
@@ -277,7 +315,7 @@ export function standing(rank: number, total: number): DailyStanding {
  * Records a device's daily season from its stored replay. Everything but the record comes from the
  * replay, and only the device's first submission for a day counts; a repeat returns that first standing.
  */
-export async function submitDaily(bindings: DailyBindings, date: string, body: unknown, now = new Date()): Promise<DailySubmission> {
+export async function submitDaily(bindings: DailyBindings, date: string, body: unknown, now = new Date(), kind: DailyKind = 'classic'): Promise<DailySubmission> {
 	if (!isDailyDate(date)) throw new DailyRequestError(404, 'That daily does not exist.');
 	if (!liveDates(now).includes(date)) throw new DailyRequestError(410, 'That daily is closed.');
 	const input = body as Record<string, unknown> | null;
@@ -295,7 +333,7 @@ export async function submitDaily(bindings: DailyBindings, date: string, body: u
 		if (error instanceof ReplayIncompatibleError) throw new DailyRequestError(409, error.message);
 		throw error;
 	}
-	if (replay.daily !== date || replay.seed !== dailySeed(date)) throw new DailyRequestError(409, 'That replay is not this daily’s run.');
+	if (replay.daily !== date || dailyKind(replay) !== kind || replay.seed !== dailySeed(date, kind)) throw new DailyRequestError(409, 'That replay is not this daily’s run.');
 	const db = await database(bindings);
 	const device = await deviceHash(input.token);
 	const cutoff = dailyDate(new Date(now.getTime() - RETENTION_DAYS * 86_400_000));
@@ -304,12 +342,12 @@ export async function submitDaily(bindings: DailyBindings, date: string, body: u
 	const entry = [...crypto.getRandomValues(new Uint8Array(8))].map(byte => byte.toString(16).padStart(2, '0')).join('');
 	await db.batch([
 		db.prepare(`INSERT INTO daily_submissions
-			(date, device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against, submitted_at, entry, name)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (date, device) DO NOTHING`)
-			.bind(date, device, input.replayId, replay.dataVersion, replay.modelVersion, replay.rulesVersion, record.wins, record.losses, record.runsFor, record.runsAgainst, now.toISOString(), entry, name),
+			(date, kind, device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against, submitted_at, entry, name)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (date, kind, device) DO NOTHING`)
+			.bind(date, kind, device, input.replayId, replay.dataVersion, replay.modelVersion, replay.rulesVersion, record.wins, record.losses, record.runsFor, record.runsAgainst, now.toISOString(), entry, name),
 		// A device that had no accepted name may name its entry later the same day; an accepted name stays.
-		db.prepare('UPDATE daily_submissions SET name = ? WHERE date = ? AND device = ? AND name IS NULL').bind(name, date, device),
+		db.prepare('UPDATE daily_submissions SET name = ? WHERE date = ? AND kind = ? AND device = ? AND name IS NULL').bind(name, date, kind, device),
 		...(team === undefined ? [] : [
 			db.prepare('INSERT INTO devices (device, team) VALUES (?, ?) ON CONFLICT (device) DO UPDATE SET team = excluded.team').bind(device, team)
 		]),
@@ -318,11 +356,11 @@ export async function submitDaily(bindings: DailyBindings, date: string, body: u
 	]);
 	const mine = await db.prepare(`SELECT wins, losses, runs_for, runs_against, data_version, model_version, rules_version, status, entry, name,
 		EXISTS (SELECT 1 FROM devices WHERE devices.device = daily_submissions.device AND banned_at IS NOT NULL) AS banned
-		FROM daily_submissions WHERE date = ? AND device = ?`).bind(date, device)
+		FROM daily_submissions WHERE date = ? AND kind = ? AND device = ?`).bind(date, kind, device)
 		.first<{ wins: number; losses: number; runs_for: number; runs_against: number; data_version: string; model_version: string; rules_version: string; status: string; entry: string; name: string | null; banned: number }>();
 	if (!mine) throw new DailyRequestError(503, 'Daily standings are unavailable.');
-	const versions = [date, mine.data_version, mine.model_version, mine.rules_version];
-	const counts = await db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(wins > ?5), 0) AS better FROM daily_submissions WHERE ${COUNTED}`)
+	const versions = [date, kind, mine.data_version, mine.model_version, mine.rules_version];
+	const counts = await db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(wins > ?6), 0) AS better FROM daily_submissions WHERE ${COUNTED}`)
 		.bind(...versions, mine.wins).first<{ total: number; better: number }>();
 	// A banned or rejected device still sees where its own run would stand.
 	const counted = !mine.banned && mine.status !== 'rejected' && mine.status !== 'retired';
@@ -341,19 +379,19 @@ export async function submitDaily(bindings: DailyBindings, date: string, body: u
  * The `COUNTED` bindings for a day's board on the deployed data version: the model and rules of its latest
  * submission, since a deploy that changes either starts a new board. Null before the day's first run.
  */
-export async function boardVersions(db: DailyDatabase, date: string, dataVersion: string): Promise<[string, string, string, string] | null> {
-	const latest = await db.prepare('SELECT model_version, rules_version FROM daily_submissions WHERE date = ? AND data_version = ? ORDER BY submitted_at DESC LIMIT 1')
-		.bind(date, dataVersion).first<{ model_version: string; rules_version: string }>();
-	return latest ? [date, dataVersion, latest.model_version, latest.rules_version] : null;
+export async function boardVersions(db: DailyDatabase, date: string, dataVersion: string, kind: DailyKind = 'classic'): Promise<[string, DailyKind, string, string, string] | null> {
+	const latest = await db.prepare('SELECT model_version, rules_version FROM daily_submissions WHERE date = ? AND kind = ? AND data_version = ? ORDER BY submitted_at DESC LIMIT 1')
+		.bind(date, kind, dataVersion).first<{ model_version: string; rules_version: string }>();
+	return latest ? [date, kind, dataVersion, latest.model_version, latest.rules_version] : null;
 }
 
 /** A day's counted runs on the current versions, with the standing of `wins` when given. */
-export async function dailyStandings(bindings: DailyBindings, date: string, wins: number | null, now = new Date()): Promise<DailyStandings> {
+export async function dailyStandings(bindings: DailyBindings, date: string, wins: number | null, now = new Date(), kind: DailyKind = 'classic'): Promise<DailyStandings> {
 	if (!isDailyDate(date) || date > dailyDate(now)) throw new DailyRequestError(404, 'That daily does not exist.');
 	if (wins !== null && (!Number.isInteger(wins) || wins < 0 || wins > 162)) throw new DailyRequestError(400, 'The win total is invalid.');
 	const dataVersion = await loadCurrentDataVersion(bindings.ASSETS);
 	const db = await database(bindings);
-	const versions = await boardVersions(db, date, dataVersion);
+	const versions = await boardVersions(db, date, dataVersion, kind);
 	const final = isFinal(date, now);
 	if (!versions) return { date, total: 0, distribution: [], ...(wins === null ? {} : { standing: standing(1, 1) }), final };
 	const { results } = await db.prepare(`SELECT wins, COUNT(*) AS count FROM daily_submissions WHERE ${COUNTED} GROUP BY wins ORDER BY wins DESC`)

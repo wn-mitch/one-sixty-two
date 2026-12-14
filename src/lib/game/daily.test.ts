@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdown, dailyDate, dailySeed, dailyStadium, isDailyDate, nextDailyAt } from './daily.ts';
+import { countdown, dailyDate, dailySeed, dailyStadium, eventTheme, isDailyDate, nextDailyAt } from './daily.ts';
 import { availableCandidates, commitPick, createDailyDraft, createDraft, legalSlots, replayInput, rollDraft, selectHomeStadium, validateDraft, validateReplay } from './draft.ts';
 import { deleteSeason, loadLibrary, saveSeason } from './library.ts';
 import { persistDraft, restoreDaily, restoreDraft } from './persistence.ts';
@@ -23,11 +23,11 @@ const manifest = {
  attribution: { title: '', credit: '', sourceUrl: '', license: '', licenseUrl: '', sourceCommit: '', changes: '', fullNotice: '' }
 } as Manifest;
 
-function finish(draft: Draft): Draft {
+function finish(draft: Draft, data = manifest): Draft {
  while (draft.picks.length < SLOTS.length) {
-  draft = rollDraft(draft, manifest);
-  const candidate = availableCandidates(draft, manifest)[0];
-  draft = commitPick(draft, manifest, candidate.seasonId, legalSlots(draft, candidate, manifest)[0]);
+  draft = rollDraft(draft, data);
+  const candidate = availableCandidates(draft, data)[0];
+  draft = commitPick(draft, data, candidate.seasonId, legalSlots(draft, candidate, data)[0]);
  }
  return draft;
 }
@@ -85,6 +85,22 @@ describe('daily draft', () => {
   expect(() => validateDraft(moved, manifest)).toThrow();
   const classic = selectHomeStadium(createDraft(manifest, 9), manifest, draft.homeStadium!.id);
   expect(() => validateDraft({ ...classic, daily: '2026-10-17' }, manifest)).toThrow();
+ });
+
+ it('plays the day’s event on its own seed under its theme, and keeps the theme through the replay', () => {
+  const elite = { ...manifest, jackpot: candidates.map(candidate => candidate.seasonId) } as Manifest;
+  const classic = finish(createDailyDraft(elite, '2026-10-17'), elite);
+  const event = finish(createDailyDraft(elite, '2026-10-17', 'event'), elite);
+  expect(event).toMatchObject({ seed: dailySeed('2026-10-17', 'event'), theme: eventTheme('2026-10-17'), daily: '2026-10-17' });
+  expect(event.seed).not.toBe(classic.seed);
+  // Farm System deals no jackpots; the classic daily's guaranteed ones still come.
+  expect(classic.picks.some(pick => pick.jackpot)).toBe(true);
+  expect(event.picks.some(pick => pick.jackpot)).toBe(false);
+  expect(decodeReplay(encodeReplay(event), elite).theme).toBe('farm-system');
+  expect('theme' in replayInput(classic)).toBe(false);
+  // A theme belongs only on the event's own seed, and only a built theme plays.
+  expect(() => validateReplay({ ...replayInput(classic), theme: 'farm-system' }, elite)).toThrow();
+  expect(() => validateReplay({ ...replayInput(event), theme: 'loaded-slots' }, elite)).toThrow();
  });
 });
 

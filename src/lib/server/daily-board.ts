@@ -1,4 +1,4 @@
-import { isDailyDate } from '../game/daily.ts';
+import { isDailyDate, type DailyKind } from '../game/daily.ts';
 import { boardTeam, boardVersions, COUNTED, DailyRequestError, database, deviceHash, validToken, type DailyBindings, type DailyDatabase } from './daily-standings.ts';
 import { InvalidReplayError, recomputeReplay } from './daily-verify.ts';
 import { loadCurrentDataVersion, loadReplay, ReplayIncompatibleError, ReplayNotFoundError } from './replays.ts';
@@ -27,7 +27,7 @@ export interface BoardRow {
 export interface DailyBoard { board: BoardRow[]; checkedAt: string | null }
 
 /** Ranks every counted run by the board's order, the order runs are verified in. */
-const RANKED = `SELECT date, device, entry, replay_id, status, verifying_at, wins, losses, runs_for, runs_against, roster_key, name, name_state, submitted_at, verified_at,
+const RANKED = `SELECT date, kind, device, entry, replay_id, status, verifying_at, wins, losses, runs_for, runs_against, roster_key, name, name_state, submitted_at, verified_at,
 	RANK() OVER (ORDER BY wins DESC, runs_for - runs_against DESC) AS place
 	FROM daily_submissions WHERE ${COUNTED}`;
 
@@ -38,34 +38,34 @@ interface Candidate { device: string; replay_id: string; wins: number; losses: n
  * every other run is checked while its day is live and counts toward the monthly board. Each row is claimed
  * before its check, so concurrent requests never recompute the same run. A mismatch rejects the run and flags its device.
  */
-export async function verifyBoard(bindings: DailyBindings, date: string, limit: number, now = new Date()): Promise<number> {
+export async function verifyBoard(bindings: DailyBindings, date: string, limit: number, now = new Date(), kind: DailyKind = 'classic'): Promise<number> {
 	const db = await database(bindings);
 	const dataVersion = await loadCurrentDataVersion(bindings.ASSETS);
-	const versions = await boardVersions(db, date, dataVersion);
+	const versions = await boardVersions(db, date, dataVersion, kind);
 	if (!versions) return 0;
 	const stale = new Date(now.getTime() - CLAIM_MS).toISOString();
 	const { results } = await db.prepare(`WITH ranked AS (${RANKED})
 		SELECT device, replay_id, wins, losses, runs_for, runs_against FROM ranked
-		WHERE status = 'unverified' AND (verifying_at IS NULL OR verifying_at < ?5)
-		ORDER BY place, submitted_at LIMIT ?6`).bind(...versions, stale, limit).all<Candidate>();
+		WHERE status = 'unverified' AND (verifying_at IS NULL OR verifying_at < ?6)
+		ORDER BY place, submitted_at LIMIT ?7`).bind(...versions, stale, limit).all<Candidate>();
 	let checked = 0;
 	for (const row of results) {
-		const claimed = await db.prepare(`UPDATE daily_submissions SET verifying_at = ? WHERE date = ? AND device = ? AND status = 'unverified'
-			AND (verifying_at IS NULL OR verifying_at < ?)`).bind(now.toISOString(), date, row.device, stale).run();
+		const claimed = await db.prepare(`UPDATE daily_submissions SET verifying_at = ? WHERE date = ? AND kind = ? AND device = ? AND status = 'unverified'
+			AND (verifying_at IS NULL OR verifying_at < ?)`).bind(now.toISOString(), date, kind, row.device, stale).run();
 		if (claimed.meta.changes !== 1) continue;
 		try {
-			await settle(db, bindings, date, row, dataVersion, now);
+			await settle(db, bindings, date, kind, row, dataVersion, now);
 			checked++;
 		} catch (error) {
 			// Data could not load; release the claim so a later request retries, and stop for now.
-			await db.prepare('UPDATE daily_submissions SET verifying_at = NULL WHERE date = ? AND device = ?').bind(date, row.device).run();
+			await db.prepare('UPDATE daily_submissions SET verifying_at = NULL WHERE date = ? AND kind = ? AND device = ?').bind(date, kind, row.device).run();
 			throw error;
 		}
 	}
 	return checked;
 }
 
-async function settle(db: DailyDatabase, bindings: DailyBindings, date: string, row: Candidate, dataVersion: string, now: Date): Promise<void> {
+async function settle(db: DailyDatabase, bindings: DailyBindings, date: string, kind: DailyKind, row: Candidate, dataVersion: string, now: Date): Promise<void> {
 	let recomputed: Awaited<ReturnType<typeof recomputeReplay>> | null = null;
 	try {
 		recomputed = await recomputeReplay(bindings.ASSETS, await loadReplay(bindings.REPLAYS, row.replay_id, dataVersion));
@@ -76,20 +76,20 @@ async function settle(db: DailyDatabase, bindings: DailyBindings, date: string, 
 	const matches = !!record && record.wins === row.wins && record.losses === row.losses && record.runsFor === row.runs_for && record.runsAgainst === row.runs_against;
 	const stamp = now.toISOString();
 	if (matches) {
-		await db.prepare("UPDATE daily_submissions SET status = 'verified', verified_at = ?, verifying_at = NULL, roster_key = ? WHERE date = ? AND device = ?")
-			.bind(stamp, recomputed!.rosterKey, date, row.device).run();
+		await db.prepare("UPDATE daily_submissions SET status = 'verified', verified_at = ?, verifying_at = NULL, roster_key = ? WHERE date = ? AND kind = ? AND device = ?")
+			.bind(stamp, recomputed!.rosterKey, date, kind, row.device).run();
 		return;
 	}
 	await db.batch([
-		db.prepare("UPDATE daily_submissions SET status = 'rejected', verified_at = ?, verifying_at = NULL WHERE date = ? AND device = ?").bind(stamp, date, row.device),
+		db.prepare("UPDATE daily_submissions SET status = 'rejected', verified_at = ?, verifying_at = NULL WHERE date = ? AND kind = ? AND device = ?").bind(stamp, date, kind, row.device),
 		db.prepare('INSERT INTO devices (device, flags) VALUES (?, 1) ON CONFLICT (device) DO UPDATE SET flags = flags + 1').bind(row.device)
 	]);
 }
 
 /** The day's named board: verified runs only, best record first, then run differential, then earliest submission. */
-export async function dailyBoard(bindings: DailyBindings, date: string): Promise<DailyBoard> {
+export async function dailyBoard(bindings: DailyBindings, date: string, kind: DailyKind = 'classic'): Promise<DailyBoard> {
 	const db = await database(bindings);
-	const versions = await boardVersions(db, date, await loadCurrentDataVersion(bindings.ASSETS));
+	const versions = await boardVersions(db, date, await loadCurrentDataVersion(bindings.ASSETS), kind);
 	if (!versions) return { board: [], checkedAt: null };
 	const { results } = await db.prepare(`WITH verified AS (SELECT * FROM daily_submissions WHERE ${COUNTED} AND status = 'verified'),
 		grouped AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY roster_key ORDER BY submitted_at, device) AS position,
@@ -119,7 +119,7 @@ export async function reportName(bindings: DailyBindings, date: string, body: un
 	const eligible = await db.prepare(`SELECT 1 AS ok FROM daily_submissions mine
 		WHERE mine.date = ?1 AND mine.device = ?2 AND mine.status NOT IN ('rejected', 'retired')
 		AND NOT EXISTS (SELECT 1 FROM devices WHERE devices.device = ?2 AND banned_at IS NOT NULL)
-		AND EXISTS (SELECT 1 FROM daily_submissions target WHERE target.date = ?1 AND target.entry = ?3 AND target.device <> ?2)`)
+		AND EXISTS (SELECT 1 FROM daily_submissions target WHERE target.date = ?1 AND target.kind = mine.kind AND target.entry = ?3 AND target.device <> ?2)`)
 		.bind(date, reporter, input.entry).first();
 	if (!eligible) return;
 	await db.batch([

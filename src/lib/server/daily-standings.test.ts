@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDailyDraft, createDraft, selectHomeStadium } from '../game/draft.ts';
 import { dailyStandings, setDeviceTeam, submitDaily } from './daily-standings.ts';
+import { monthlyBoard } from './monthly-board.ts';
 import { complete, d1, DATE, manifest, NOON, record, setup, stored, token } from './daily-test-fixtures.ts';
 
 describe('daily standings', () => {
@@ -45,6 +46,26 @@ describe('daily standings', () => {
 		expect(await submitDaily(bindings, DATE, { replayId: replay, token: token(3), record: record(150) }, NOON)).toMatchObject({ rank: 1, total: 2 });
 	});
 
+	it('keeps the day’s event on its own board, apart from the classic daily and Ball Knower', async () => {
+		const { sqlite, bindings } = setup();
+		const classic = await stored(bindings, complete(createDailyDraft(manifest, DATE), 5));
+		const event = await stored(bindings, complete(createDailyDraft(manifest, DATE, 'event'), 5));
+		const reject = (body: unknown, kind: 'classic' | 'event') => submitDaily(bindings, DATE, body, NOON, kind).then(() => 200, (error: { status: number }) => error.status);
+		// Each board takes only its own daily's replay.
+		expect(await reject({ replayId: event, token: token(1), record: record(100) }, 'classic')).toBe(409);
+		expect(await reject({ replayId: classic, token: token(1), record: record(100) }, 'event')).toBe(409);
+		// One device plays both, once each.
+		await submitDaily(bindings, DATE, { replayId: classic, token: token(1), record: record(120) }, NOON);
+		expect(await submitDaily(bindings, DATE, { replayId: event, token: token(1), record: record(90) }, NOON, 'event')).toMatchObject({ rank: 1, total: 1, record: record(90) });
+		expect(await submitDaily(bindings, DATE, { replayId: event, token: token(2), record: record(95) }, NOON, 'event')).toMatchObject({ rank: 1, total: 2 });
+		expect(await dailyStandings(bindings, DATE, null, NOON)).toMatchObject({ total: 1, distribution: [[120, 1]] });
+		expect(await dailyStandings(bindings, DATE, null, NOON, 'event')).toMatchObject({ total: 2, distribution: [[95, 1], [90, 1]] });
+		// Ball Knower counts only the classic daily.
+		sqlite.prepare("UPDATE daily_submissions SET status = 'verified'").run();
+		const month = await monthlyBoard(bindings, DATE.slice(0, 7), NOON);
+		expect(month.board.map(row => row.wins)).toEqual([120]);
+	});
+
 	it('closes a day after its grace period and deletes rows past retention', async () => {
 		const { sqlite, bindings } = setup();
 		const replay = await stored(bindings, complete(createDailyDraft(manifest, DATE), 3));
@@ -63,7 +84,7 @@ describe('daily standings', () => {
 		await submitDaily(bindings, DATE, { replayId: replay, token: token(1), record: record(120) }, NOON);
 		const second = { ...bindings, DAILY: d1(sqlite) };
 		expect(await dailyStandings(second, DATE, null, NOON)).toMatchObject({ total: 1 });
-		expect(sqlite.prepare('SELECT version FROM schema_migrations ORDER BY version').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }]);
+		expect(sqlite.prepare('SELECT version FROM schema_migrations ORDER BY version').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }]);
 	});
 
 	it('stores and validates a device’s chosen club icon', async () => {

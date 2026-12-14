@@ -93,7 +93,7 @@
 </script>
 
 <section class="ticket" aria-label="Today’s daily board">
-	<a class="stub stub-top" href={`/daily/${standings.date}`}>
+	<a class="stub stub-top" href={`/daily/${standings.date}${standings.kind === 'event' ? '?kind=event' : ''}`}>
 		<div class="rank-col">
 			<span class="kicker">{standings.final ? 'Final field' : 'Today’s field'}</span>
 			<div class="rank-line">

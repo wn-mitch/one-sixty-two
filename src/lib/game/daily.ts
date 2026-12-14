@@ -1,5 +1,6 @@
 import { randomStream, streamSeed } from './random.ts';
 import { compareId, type Manifest } from './types.ts';
+import { themeFor, type ThemeId } from './themes.ts';
 import type { StadiumSummary } from '../sim/park-types.ts';
 
 /**
@@ -37,17 +38,35 @@ export function isDailyDate(value: unknown): value is string {
  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-/** The draft seed every player gets on `date`. */
-export function dailySeed(date: string): number {
- if (!isDailyDate(date)) throw new Error('Invalid daily date');
- return streamSeed(0, `daily:${date}`);
+/** Each day has two dailies: the classic run under the current rules, and the event under the day's theme. */
+export type DailyKind = 'classic' | 'event';
+
+export function isDailyKind(value: unknown): value is DailyKind {
+ return value === 'classic' || value === 'event';
 }
 
-/** The home stadium every player gets on `date`, drawn from the whole deck in a fixed order. */
-export function dailyStadium(date: string, manifest: Pick<Manifest, 'stadiums'>): StadiumSummary {
+/** Which of the day's dailies a draft is; null for any other draft. */
+export function dailyKind(draft: { daily?: string; theme?: string }): DailyKind | null {
+ if (draft.daily === undefined) return null;
+ return draft.theme === undefined ? 'classic' : 'event';
+}
+
+/** The draft seed every player gets on `date` for that kind of daily. */
+export function dailySeed(date: string, kind: DailyKind = 'classic'): number {
+ if (!isDailyDate(date)) throw new Error('Invalid daily date');
+ return streamSeed(0, `${kind === 'classic' ? 'daily' : 'event'}:${date}`);
+}
+
+/** The theme every player gets on `date`'s event, picked by its seed. */
+export function eventTheme(date: string): ThemeId {
+ return themeFor(randomStream(dailySeed(date, 'event'), 'theme'));
+}
+
+/** The home stadium every player gets on `date` for that kind of daily, drawn from the whole deck in a fixed order. */
+export function dailyStadium(date: string, manifest: Pick<Manifest, 'stadiums'>, kind: DailyKind = 'classic'): StadiumSummary {
  if (!manifest.stadiums.length) throw new Error('The stadium deck is empty');
  const deck = [...manifest.stadiums].sort((a, b) => compareId(a.ref.id, b.ref.id));
- return deck[Math.floor(randomStream(dailySeed(date), 'daily-stadium')() * deck.length)];
+ return deck[Math.floor(randomStream(dailySeed(date, kind), 'daily-stadium')() * deck.length)];
 }
 
 /** Milliseconds New York's wall clock is ahead of UTC at `at` (negative in the Americas). */

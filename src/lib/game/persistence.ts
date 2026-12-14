@@ -3,6 +3,7 @@ import { draftRules } from './rules.ts';
 import { libraryKey } from './library.ts';
 import { decodeReplay } from './share.ts';
 import type { Draft, Manifest } from './types.ts';
+import { dailyKind, type DailyKind } from './daily.ts';
 import type { Db } from '../storage/sql.ts';
 
 export type SavedPhase = 'stadium' | 'draft' | 'lineup' | 'simulating' | 'results';
@@ -63,9 +64,9 @@ export async function persistDraft(db: Db, draft: Draft, phase: SavedPhase, now 
   const json = JSON.stringify({ ...draft, phase } satisfies SavedDraft);
   // A finished daily keeps its result; a late write from its own run never reopens it.
   if (draft.daily !== undefined) await db.run([{
-   sql: `INSERT INTO daily_runs (date, started_at, updated_at, json) VALUES (?, ?, ?, ?)
-    ON CONFLICT (date) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at WHERE daily_runs.season_key IS NULL`,
-   bind: [draft.daily, now.toISOString(), now.toISOString(), json]
+   sql: `INSERT INTO daily_runs (date, kind, started_at, updated_at, json) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (date, kind) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at WHERE daily_runs.season_key IS NULL`,
+   bind: [draft.daily, dailyKind(draft), now.toISOString(), now.toISOString(), json]
   }]);
   else await db.run([{
    sql: 'INSERT INTO draft (id, json, updated_at) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at',
@@ -89,7 +90,7 @@ export async function clearCompletedDraft(db: Db, draft: Draft): Promise<string 
 }
 
 /**
- * One day's daily run on this device. Starting it spends the day's attempt: from then on it can only be
+ * One of the day's dailies on this device. Starting it spends the day's attempt: from then on it can only be
  * resumed, and once its season is saved only its result remains.
  */
 export type DailyRun =
@@ -101,11 +102,11 @@ export type DailyRun =
 
 export const DAILY_STORAGE_NOTICE = 'The daily needs browser storage to keep its one attempt. Classic play still works.';
 
-export async function restoreDaily(db: Db, manifest: Manifest, date: string): Promise<DailyRun> {
+export async function restoreDaily(db: Db, manifest: Manifest, date: string, kind: DailyKind = 'classic'): Promise<DailyRun> {
  let rows: { json: string | null; wins: number | null; losses: number | null; token: string | null }[];
  try {
   rows = await db.all(`SELECT daily_runs.json, daily_runs.wins, daily_runs.losses, seasons.token
-   FROM daily_runs LEFT JOIN seasons ON seasons.key = daily_runs.season_key WHERE daily_runs.date = ?`, [date]);
+   FROM daily_runs LEFT JOIN seasons ON seasons.key = daily_runs.season_key WHERE daily_runs.date = ? AND daily_runs.kind = ?`, [date, kind]);
  }
  catch { return { kind: 'unavailable', message: DAILY_STORAGE_NOTICE }; }
  const [row] = rows;
@@ -118,12 +119,12 @@ export async function restoreDaily(db: Db, manifest: Manifest, date: string): Pr
  }
  try {
   const { draft, phase } = parseSaved(row.json!, manifest);
-  if (draft.daily !== date) throw new Error('Saved daily is from another day');
+  if (draft.daily !== date || dailyKind(draft) !== kind) throw new Error('Saved daily is from another day');
   return { kind: 'active', draft, phase };
  } catch {
   // A game update between sessions changes the day's packs, so the run starts over rather than resume on another pool.
   try {
-   await db.run([{ sql: 'DELETE FROM daily_runs WHERE date = ? AND season_key IS NULL AND json = ?', bind: [date, row.json] }]);
+   await db.run([{ sql: 'DELETE FROM daily_runs WHERE date = ? AND kind = ? AND season_key IS NULL AND json = ?', bind: [date, kind, row.json] }]);
    return { kind: 'unplayed', notice: 'Today’s daily could not resume after a game update, so it starts over.' };
   } catch { return { kind: 'unavailable', message: DAILY_STORAGE_NOTICE }; }
  }

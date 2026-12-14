@@ -531,6 +531,33 @@ export const MIGRATIONS: readonly Migration[] = [
    exec(db, `INSERT INTO shop_purchases (transaction_id, product_id, coins, purchased_at)
     SELECT 'gift:2026-12-13-saves', 'gift', 4, strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE EXISTS (SELECT 1 FROM shop_completions)`);
   }
+ },
+ {
+  version: 24,
+  up(db) {
+   // Each day has two dailies, the classic run and the themed event, each with its own attempt. Every existing
+   // run is a classic one; the table is rebuilt because its primary key gains the kind.
+   exec(db, `CREATE TABLE daily_runs_by_kind (
+    date TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('classic', 'event')),
+    started_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    json TEXT,
+    season_key TEXT,
+    wins INTEGER,
+    losses INTEGER,
+    submission TEXT CHECK (submission IN ('accepted', 'rejected')),
+    board_entry TEXT,
+    board_name TEXT,
+    PRIMARY KEY (date, kind),
+    CHECK ((season_key IS NULL) = (wins IS NULL) AND (wins IS NULL) = (losses IS NULL)),
+    CHECK (json IS NOT NULL OR season_key IS NOT NULL)
+   )`);
+   exec(db, `INSERT INTO daily_runs_by_kind (date, kind, started_at, updated_at, json, season_key, wins, losses, submission, board_entry, board_name)
+    SELECT date, 'classic', started_at, updated_at, json, season_key, wins, losses, submission, board_entry, board_name FROM daily_runs`);
+   exec(db, 'DROP TABLE daily_runs');
+   exec(db, 'ALTER TABLE daily_runs_by_kind RENAME TO daily_runs');
+  }
  }
 ];
 

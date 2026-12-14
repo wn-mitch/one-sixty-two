@@ -7,6 +7,7 @@ import {
  type ReplaySchemaVersion,
  type Slot
 } from './types.ts';
+import { isTheme, THEMES } from './themes.ts';
 
 export interface DraftRulePolicy {
  schemaVersion: ReplaySchemaVersion;
@@ -36,7 +37,10 @@ const CURRENT_RULE_POLICY: DraftRulePolicy = {
  jackpots: { guaranteed: 2, chance: 0.2, size: 6, shortlist: 8 }
 };
 
-export function draftRules(schemaVersion: ReplaySchemaVersion): DraftRulePolicy {
+/** The draft rules, with an event daily's theme applied over them. */
+export function draftRules(schemaVersion: ReplaySchemaVersion, theme?: string): DraftRulePolicy {
  if (schemaVersion !== CURRENT_REPLAY_SCHEMA_VERSION) throw new Error('Saved draft is incompatible');
- return CURRENT_RULE_POLICY;
+ if (theme === undefined) return CURRENT_RULE_POLICY;
+ if (!isTheme(theme)) throw new Error('Unknown daily theme');
+ return { ...CURRENT_RULE_POLICY, ...THEMES[theme].rules };
 }
