@@ -16,7 +16,7 @@
   playerId: string;
   model: CardViewModel;
  }
- let { manifest, loading, hasSavedDraft, firstSeasonBonus = false, daily = null, dailyStandings = null, onDaily = () => {}, onDailyRollover = () => {}, onStart, onResume, cards = [], showcaseStatus = 'ready', mediaStatus = 'ready' }: {
+ let { manifest, loading, hasSavedDraft, firstSeasonBonus = false, daily = null, dailyStandings = null, onDaily = () => {}, event = null, eventStandings = null, eventTheme = null, onEvent = () => {}, onDailyRollover = () => {}, onStart, onResume, cards = [], showcaseStatus = 'ready', mediaStatus = 'ready' }: {
   manifest: Manifest | null;
   loading: boolean;
   hasSavedDraft: boolean;
@@ -27,6 +27,12 @@
   /** Where this device's finished daily stands, once the standings answer. */
   dailyStandings?: DailyStandingsView | null;
   onDaily?: () => void;
+  /** Today's themed event and this device's run of it; null until read. */
+  event?: { date: string; run: DailyRun } | null;
+  eventStandings?: DailyStandingsView | null;
+  /** Today's event theme: its name and one-line rule. */
+  eventTheme?: { name: string; summary: string } | null;
+  onEvent?: () => void;
   /** The next daily went live while this screen was open. */
   onDailyRollover?: () => void;
   onStart: () => void;
@@ -121,7 +127,31 @@
     {/if}
    </section>
   {/if}
+  <!-- The event is a second daily, so Classic play stays above the fold on a phone. -->
   {#if !newcomer}{@render actions()}{/if}
+  {#if event && eventTheme}
+   <section class="daily done event" aria-labelledby="event-heading">
+    <div class="daily-head">
+     <h2 id="event-heading"><span>Event</span> {eventTheme.name}</h2>
+    </div>
+    {#if event.run.kind === 'complete'}
+     <div class="daily-result">
+      <p class="daily-record" aria-label={`${event.run.record.wins} wins, ${event.run.record.losses} losses`}>{event.run.record.wins}–{event.run.record.losses}</p>
+      {#if eventStandings?.date === event.date}<DailyStandings standings={eventStandings} compact />{/if}
+     </div>
+     <div class="daily-links">
+      {#if event.run.draft}<button class="secondary" disabled={loading || !manifest} onclick={onEvent}>See results</button>{/if}
+      <a class="button secondary" href={`/daily/${event.date}?kind=event`} aria-label="See today’s event leaderboard">Leaderboard <span aria-hidden="true">›</span></a>
+     </div>
+    {:else if event.run.kind === 'unavailable'}
+     <p class="daily-rules">{event.run.message}</p>
+    {:else}
+     <p class="daily-park">{eventTheme.summary}</p>
+     <p class="daily-rules">A second daily with its own board. One attempt. Doesn’t count toward Ball Knower.</p>
+     <button class="start secondary" disabled={loading || !manifest} onclick={onEvent}>{event.run.kind === 'active' ? 'Resume today’s event' : 'Play today’s event'} <span aria-hidden="true">↗</span></button>
+    {/if}
+   </section>
+  {/if}
   {#snippet actions()}
    <div class="actions" class:secondary-actions={dailyLeads}>
     {#if hasSavedDraft}

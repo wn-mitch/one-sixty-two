@@ -2,6 +2,7 @@ import type { Db } from '../storage/sql.ts';
 import { THEME_PREFIX } from '../share/style.ts';
 import { decodeReplay, storeReplay } from './share.ts';
 import type { Manifest } from './types.ts';
+import type { DailyKind } from './daily.ts';
 import type { MonthlyStanding } from './monthly.ts';
 
 /** Why the server's filter refused a board name. */
@@ -12,6 +13,8 @@ export interface DailyStanding { rank: number; total: number; topPercent: number
 /** A day's standings as this device shows them: where its run stands and the spread of every counted run. */
 export interface DailyStandingsView {
 	date: string;
+	/** Which of the day's dailies; absent means the classic daily. */
+	kind?: DailyKind;
 	wins: number;
 	standing: DailyStanding;
 	total: number;
@@ -122,12 +125,12 @@ interface FinishedDaily {
  * `name` asks for that board name and, once accepted, saves it as the device's. Without it, a run with no accepted
  * name offers the device's saved one.
  */
-export async function loadDailyStandings(db: Db, manifest: Manifest, date: string, origin: string, fetcher: FetchBoundary = fetch, name?: string): Promise<DailyStandingsView | null> {
+export async function loadDailyStandings(db: Db, manifest: Manifest, date: string, origin: string, fetcher: FetchBoundary = fetch, name?: string, kind: DailyKind = 'classic'): Promise<DailyStandingsView | null> {
 	const [run] = await db.all<FinishedDaily & Record<string, string | number | null>>(
 		`SELECT daily_runs.submission, daily_runs.board_entry, daily_runs.board_name, seasons.token AS replay, daily_runs.wins, daily_runs.losses,
 		 seasons.runs_scored, seasons.runs_allowed
 		 FROM daily_runs LEFT JOIN seasons ON seasons.key = daily_runs.season_key
-		 WHERE daily_runs.date = ? AND daily_runs.wins IS NOT NULL`, [date]);
+		 WHERE daily_runs.date = ? AND daily_runs.kind = ? AND daily_runs.wins IS NOT NULL`, [date, kind]);
 	if (!run || run.submission === 'rejected') return null;
 	let standing: DailyStanding | null = null;
 	let wins = run.wins;
@@ -138,7 +141,7 @@ export async function loadDailyStandings(db: Db, manifest: Manifest, date: strin
 		const requested = name ?? (boardName === null ? await savedBoardName(db) : null);
 		const team = await equippedTeam(db);
 		const replay = await storeReplay(decodeReplay(run.replay, manifest), origin, fetcher);
-		const response = await fetcher(new URL(`/api/daily/${date}`, origin), {
+		const response = await fetcher(dailyUrl(date, kind, origin), {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({
@@ -158,19 +161,21 @@ export async function loadDailyStandings(db: Db, manifest: Manifest, date: strin
 			// A refused saved name is reported too, so the player can change it.
 			if (requested !== null && submitted.nameAccepted === false) nameRefusal = submitted.nameRefusal ?? 'blocked';
 			else if (name !== undefined && submitted.nameAccepted) await saveBoardName(db, submitted.name);
-			await db.run([{ sql: "UPDATE daily_runs SET submission = 'accepted', board_entry = ?, board_name = ? WHERE date = ?", bind: [entry, boardName, date] }]);
+			await db.run([{ sql: "UPDATE daily_runs SET submission = 'accepted', board_entry = ?, board_name = ? WHERE date = ? AND kind = ?", bind: [entry, boardName, date, kind] }]);
 		} else if (REFUSED.has(response.status) && run.submission === null) {
-			await db.run([{ sql: "UPDATE daily_runs SET submission = 'rejected' WHERE date = ?", bind: [date] }]);
+			await db.run([{ sql: "UPDATE daily_runs SET submission = 'rejected' WHERE date = ? AND kind = ?", bind: [date, kind] }]);
 			return null;
 		} else if (response.status !== 410) throw new Error(`Daily standings answered ${response.status}`);
 	}
 	// A run never accepted cannot place itself in a closed day.
 	if (!standing && run.submission !== 'accepted') return null;
-	const response = await fetcher(new URL(`/api/daily/${date}?wins=${wins}`, origin));
+	const url = dailyUrl(date, kind, origin);
+	url.searchParams.set('wins', String(wins));
+	const response = await fetcher(url);
 	if (!response.ok) throw new Error(`Daily standings answered ${response.status}`);
 	const day = await response.json() as DailyBoardView & { standing: DailyStanding };
 	return {
-		date, wins, standing: standing ?? day.standing, total: standing?.total ?? day.total, distribution: day.distribution, final: day.final,
+		date, ...(kind === 'event' ? { kind } : {}), wins, standing: standing ?? day.standing, total: standing?.total ?? day.total, distribution: day.distribution, final: day.final,
 		entry, name: boardName, nameRefusal, board: day.board
 	};
 }
@@ -187,17 +192,24 @@ export async function saveBoardName(db: Db, name: string | null): Promise<void> 
 	await db.run([{ sql: 'INSERT INTO device_profile (id, board_name) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET board_name = excluded.board_name', bind: [trimmed] }]);
 }
 
+/** A daily's standings endpoint; the event's carries `?kind=event`. */
+function dailyUrl(date: string, kind: DailyKind, origin: string): URL {
+	const url = new URL(`/api/daily/${date}`, origin);
+	if (kind === 'event') url.searchParams.set('kind', kind);
+	return url;
+}
+
 /** A day's spread and named board, for any viewer. */
-export async function loadDailyBoard(date: string, origin: string, fetcher: FetchBoundary = fetch): Promise<DailyBoardView> {
-	const response = await fetcher(new URL(`/api/daily/${date}`, origin));
+export async function loadDailyBoard(date: string, origin: string, fetcher: FetchBoundary = fetch, kind: DailyKind = 'classic'): Promise<DailyBoardView> {
+	const response = await fetcher(dailyUrl(date, kind, origin));
 	if (!response.ok) throw new Error(response.status === 404 ? 'That daily has no board.' : `Daily standings answered ${response.status}`);
 	const day = await response.json() as DailyBoardView;
 	return { date, total: day.total, distribution: day.distribution, final: day.final, board: day.board, checkedAt: day.checkedAt };
 }
 
 /** This device's own entry on a day's board, and whether it may report names there (a counted run of its own). */
-export async function dailyEntry(db: Db, date: string): Promise<string | null> {
-	const [row] = await db.all<{ board_entry: string | null }>("SELECT board_entry FROM daily_runs WHERE date = ? AND submission = 'accepted'", [date]);
+export async function dailyEntry(db: Db, date: string, kind: DailyKind = 'classic'): Promise<string | null> {
+	const [row] = await db.all<{ board_entry: string | null }>("SELECT board_entry FROM daily_runs WHERE date = ? AND kind = ? AND submission = 'accepted'", [date, kind]);
 	return row?.board_entry ?? null;
 }
 

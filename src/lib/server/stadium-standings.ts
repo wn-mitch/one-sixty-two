@@ -43,7 +43,7 @@ async function currentVersions(bindings: DailyBindings): Promise<[string, string
 }
 
 /**
- * Records one own season at its home park from the stored replay; the stadium and versions come from the
+ * Records one own unthemed season at its home park from the stored replay; the stadium and versions come from the
  * replay, the record from the client. The same replay from the same device counts once, so retries are safe.
  */
 export async function submitStadiumRun(bindings: DailyBindings, body: unknown, now = new Date()): Promise<StadiumStandings & { standing: DailyStanding }> {
@@ -62,6 +62,8 @@ export async function submitStadiumRun(bindings: DailyBindings, body: unknown, n
 		throw error;
 	}
 	if (!replay.homeStadium) throw new DailyRequestError(409, 'That replay has no home stadium.');
+	// A theme changes the draft rules, so an event run would skew its park's numbers.
+	if (replay.theme !== undefined) throw new DailyRequestError(409, 'Event runs do not count toward park standings.');
 	const db = await database(bindings);
 	const device = await deviceHash(input.token);
 	const cutoff = new Date(now.getTime() - RETENTION_DAYS * 86_400_000).toISOString();

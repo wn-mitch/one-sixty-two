@@ -348,4 +348,14 @@ describe('device database migrations', () => {
   const fresh = await memoryDb();
   expect((await readShop(fresh.db)).balance).toBe(0);
  });
+ it('keeps every existing daily run as the day’s classic run and opens a separate event attempt', async () => {
+  const { db, raw } = await memoryDb(NO_LEGACY, MIGRATIONS.filter(step => step.version <= 23));
+  await db.run([{ sql: `INSERT INTO daily_runs (date, started_at, updated_at, json, season_key, wins, losses, submission, board_entry, board_name)
+   VALUES ('2026-12-01', 's', 'u', NULL, 'k', 120, 42, 'accepted', 'e1', 'Ace'), ('2026-12-02', 's', 'u', '{"run":1}', NULL, NULL, NULL, NULL, NULL, NULL)` }]);
+  const before = await db.all('SELECT * FROM daily_runs ORDER BY date');
+  expect(migrate(raw, NO_LEGACY)).toEqual({ from: 23, to: SCHEMA_VERSION });
+  expect(await db.all('SELECT * FROM daily_runs ORDER BY date')).toEqual(before.map(row => ({ ...row, kind: 'classic' })));
+  await db.run([{ sql: "INSERT INTO daily_runs (date, kind, started_at, updated_at, json) VALUES ('2026-12-01', 'event', 's', 'u', '{}')" }]);
+  await expect(db.run([{ sql: "INSERT INTO daily_runs (date, kind, started_at, updated_at, json) VALUES ('2026-12-01', 'classic', 's', 'u', '{}')" }])).rejects.toThrow();
+ });
 });

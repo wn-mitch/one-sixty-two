@@ -1,4 +1,5 @@
 import { replayInput } from './draft.ts';
+import { dailyKind, type DailyKind } from './daily.ts';
 import { collectionStatements } from '../collection/collection.ts';
 import { completionReward, firstSeasonBonus } from '../cosmetics/ledger.ts';
 import { seasonEntries, seasonStatements, type CardRow, type SeasonRow } from '../storage/season-rows.ts';
@@ -151,16 +152,16 @@ export function libraryEntry(key: string, savedAt: string, draft: Draft, result:
  };
 }
 
-/** The ledger key of a daily's completion bonus; one per day, whatever was drafted. */
+/** The ledger key of a daily's completion bonus; one per day, to whichever of its dailies finishes first. */
 export const dailyRewardKey = (date: string) => `daily:${date}`;
 
 /** Records a daily's result on its run. A day already finished with another season keeps its first result. */
-function dailyResult(date: string, key: string, result: Pick<SeasonResult, 'wins' | 'losses'>, stamp: string): Statement {
+function dailyResult(date: string, kind: DailyKind, key: string, result: Pick<SeasonResult, 'wins' | 'losses'>, stamp: string): Statement {
  return {
-  sql: `INSERT INTO daily_runs (date, started_at, updated_at, json, season_key, wins, losses) VALUES (?, ?, ?, NULL, ?, ?, ?)
-   ON CONFLICT (date) DO UPDATE SET updated_at = excluded.updated_at, json = NULL, season_key = excluded.season_key, wins = excluded.wins, losses = excluded.losses
+  sql: `INSERT INTO daily_runs (date, kind, started_at, updated_at, json, season_key, wins, losses) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)
+   ON CONFLICT (date, kind) DO UPDATE SET updated_at = excluded.updated_at, json = NULL, season_key = excluded.season_key, wins = excluded.wins, losses = excluded.losses
    WHERE daily_runs.season_key IS NULL OR daily_runs.season_key = excluded.season_key`,
-  bind: [date, stamp, stamp, key, result.wins, result.losses]
+  bind: [date, kind, stamp, stamp, key, result.wins, result.losses]
  };
 }
 
@@ -174,7 +175,7 @@ export async function saveSeason(db: Db, draft: Draft, result: SeasonResult, pro
   const entry = libraryEntry(key, now.toISOString(), draft, result, profiles, manifest);
   const stamp = now.toISOString();
   const complete = Number.isInteger(result.wins) && Number.isInteger(result.losses) && result.wins >= 0 && result.losses >= 0 && result.wins + result.losses === 162;
-  const daily = complete && draft.daily !== undefined ? [...completionReward(dailyRewardKey(draft.daily), stamp), dailyResult(draft.daily, key, result, stamp)] : [];
+  const daily = complete && draft.daily !== undefined ? [...completionReward(dailyRewardKey(draft.daily), stamp), dailyResult(draft.daily, dailyKind(draft)!, key, result, stamp)] : [];
   await db.run([...seasonStatements(entry, stamp), ...collectionStatements(entry, stamp), ...(complete ? [...firstSeasonBonus(stamp), ...completionReward(`classic:${key}`, stamp)] : []), ...daily]);
   return null;
  } catch { return STORAGE_NOTICE; }

@@ -93,7 +93,7 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  await runDeviceSql(page, [
   // An earlier receipt rules out the first-season bonus.
   { sql: "INSERT INTO shop_completions (key, completed_at, credit) VALUES ('classic:earlier', 'earlier', 0)" },
-  { sql: 'INSERT INTO daily_runs (date, started_at, updated_at, json) VALUES (?, ?, ?, ?)', bind: [date, now, now, JSON.stringify({ ...draft, phase: 'lineup' })] }
+  { sql: "INSERT INTO daily_runs (date, kind, started_at, updated_at, json) VALUES (?, 'classic', ?, ?, ?)", bind: [date, now, now, JSON.stringify({ ...draft, phase: 'lineup' })] }
  ]);
  await page.goto('/daily');
  await page.getByRole('button', { name: 'Simulate 162 games', exact: true }).click();
@@ -105,7 +105,6 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  const standing = /^((Top \d+%|#[\d,]+) of [\d,]+ daily runs so far|First daily run of the day so far)$/;
  const entry = page.getByRole('region', { name: 'Today’s daily board' });
  await expect(entry.locator('.stub-top .rank-line')).toContainText(/^(~?#\d+|Top \d+%)/, { timeout: 15_000 });
- await expect(entry.locator('.stub-top .meta')).toContainText(/\d+ runs?/);
  expect(await deviceRows(page, 'SELECT submission FROM daily_runs WHERE date = ?', [date])).toEqual([{ submission: 'accepted' }]);
  expect(await deviceRows(page, 'SELECT length(token) AS length FROM device_identity')).toEqual([{ length: 22 }]);
 
@@ -116,6 +115,7 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  await entry.getByLabel(/Board name/).fill('Glass Arm');
  await entry.getByRole('button', { name: 'Add name', exact: true }).click();
  await expect(entry.getByLabel(/Board name/)).toHaveCount(0);
+ await expect(entry.locator('.stub-top .meta')).toContainText('Glass Arm');
  expect(await deviceRows(page, 'SELECT board_name FROM daily_runs WHERE date = ?', [date])).toEqual([{ board_name: 'Glass Arm' }]);
  // The accepted name becomes the device's saved name for its next daily; the refused one never was.
  expect(await deviceRows(page, 'SELECT board_name FROM device_profile')).toEqual([{ board_name: 'Glass Arm' }]);

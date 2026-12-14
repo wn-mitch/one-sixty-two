@@ -11,7 +11,8 @@ import { deviceToken, loadDailyStandings, saveBoardName, savedBoardName, type Da
 import { loadMonthly, monthOf } from './monthly.ts';
 import { submitStadiumRun, type StadiumStandingsView } from './stadium-standings.ts';
 import { clearCompletedDraft, DAILY_STORAGE_NOTICE, persistDraft, restoreDaily, restoreDraft, RESUME_NOTICE, type DailyRun, type Restore, type SavedPhase } from './persistence.ts';
-import { dailyDate, dailyLabel, dailyStadium } from './daily.ts';
+import { dailyDate, dailyKind, dailyLabel, dailyStadium, type DailyKind } from './daily.ts';
+import { THEMES, type ThemeId } from './themes.ts';
 import { deviceDb } from '../storage/db.ts';
 import { newSeed } from './random.ts';
 import { challengeFor, claimChallenge, type Challenge } from './challenge.ts';
@@ -92,6 +93,12 @@ export class Session {
  daily = $state.raw<{ date: string; run: DailyRun } | null>(null);
  /** Where this device's finished daily stands among the day's runs; null until loaded or when it cannot count. */
  dailyStandings = $state.raw<DailyStandingsView | null>(null);
+ /** Today's themed event and this device's run of it; null until read. */
+ event = $state.raw<{ date: string; run: DailyRun } | null>(null);
+ /** Where this device's finished event stands among the day's event runs. */
+ eventStandings = $state.raw<DailyStandingsView | null>(null);
+ /** The daily the board-name prompt will start once answered. */
+ private pendingDaily: DailyKind = 'classic';
  /** Where the finished own season stands among every run at its home park; null until the server answers. */
  stadiumStandings = $state.raw<StadiumStandingsView | null>(null);
  nativeShareReady = $state(false);
@@ -334,8 +341,9 @@ export class Session {
      notice = await clearCompletedDraft(db, draft);
     } else {
      // The save recorded the day's result with the season.
-     if (this.daily?.date === draft.daily) this.daily = { date: draft.daily, run: { kind: 'complete', record: { wins: result.wins, losses: result.losses }, draft } };
-     void this.refreshDailyStandings(draft.daily);
+     const kind = dailyKind(draft)!;
+     if (this.runOf(kind)?.date === draft.daily) this.setRun(kind, { date: draft.daily, run: { kind: 'complete', record: { wins: result.wins, losses: result.losses }, draft } });
+     void this.refreshDailyStandings(draft.daily, kind);
     }
     try {
      const key = await libraryKey(draft);
@@ -355,7 +363,11 @@ export class Session {
   const draft = this.draft;
   const epoch = this.epoch;
   if (draft.daily === undefined) this.savedPhase = phase;
-  else if (this.daily?.date === draft.daily && this.daily.run.kind !== 'complete') this.daily = { date: draft.daily, run: { kind: 'active', draft, phase } };
+  else {
+   const kind = dailyKind(draft)!;
+   const current = this.runOf(kind);
+   if (current?.date === draft.daily && current.run.kind !== 'complete') this.setRun(kind, { date: draft.daily, run: { kind: 'active', draft, phase } });
+  }
   // Writes queue in order on the database worker; the notice reflects the latest outcome.
   this.savePending = this.savePending.then(async () => {
    const notice = await deviceDb()
@@ -382,32 +394,56 @@ export class Session {
   this.resumePhase = this.savedPhase;
   await this.restoreActive();
  }
- /** Reads today's daily from the device: on load, on returning home, and when the day turns over. */
+ private runOf(kind: DailyKind): { date: string; run: DailyRun } | null {
+  return kind === 'classic' ? this.daily : this.event;
+ }
+ private setRun(kind: DailyKind, value: { date: string; run: DailyRun }): void {
+  if (kind === 'classic') this.daily = value;
+  else this.event = value;
+ }
+ private setStandings(kind: DailyKind, view: DailyStandingsView | null): void {
+  if (kind === 'classic') this.dailyStandings = view;
+  else this.eventStandings = view;
+ }
+ /** The standings Results shows for the draft on screen: its own daily's, or none. */
+ get draftStandings(): DailyStandingsView | null {
+  const kind = this.draft ? dailyKind(this.draft) : null;
+  return kind === 'event' ? this.eventStandings : kind === 'classic' ? this.dailyStandings : null;
+ }
+ /** Today's event theme, once the event has been read. */
+ get eventTheme(): (typeof THEMES)[ThemeId] | null {
+  const date = this.event?.date;
+  if (!date || !this.manifest) return null;
+  return THEMES[createDailyDraft(this.manifest, date, 'event').theme as ThemeId];
+ }
+ /** Reads today's dailies from the device: on load, on returning home, and when the day turns over. */
  async refreshDaily(): Promise<void> {
   if (!this.manifest || this.shared) return;
   const manifest = this.manifest;
   const date = dailyDate();
-  let run: DailyRun;
-  try {
-   await this.savePending;
-   run = await restoreDaily((await deviceDb()).db, manifest, date);
-  } catch { run = { kind: 'unavailable', message: DAILY_STORAGE_NOTICE }; }
-  if (manifest !== this.manifest) return;
-  // The run on screen is newer than any write still queued for it.
-  if (this.draft?.daily === date && this.phase !== 'start') return;
-  this.daily = { date, run };
-  if (run.kind === 'unplayed' && run.notice) this.resumeNotice = run.notice;
-  if (run.kind === 'complete') void this.refreshDailyStandings(date);
+  await this.savePending;
+  for (const kind of ['classic', 'event'] as const) {
+   let run: DailyRun;
+   try { run = await restoreDaily((await deviceDb()).db, manifest, date, kind); }
+   catch { run = { kind: 'unavailable', message: DAILY_STORAGE_NOTICE }; }
+   if (manifest !== this.manifest) return;
+   // The run on screen is newer than any write still queued for it.
+   if (this.draft?.daily === date && dailyKind(this.draft) === kind && this.phase !== 'start') continue;
+   this.setRun(kind, { date, run });
+   if (run.kind === 'unplayed' && run.notice) this.resumeNotice = run.notice;
+   if (run.kind === 'complete') void this.refreshDailyStandings(date, kind);
+  }
  }
  /** Submits or refreshes the day's standing; a failure leaves the last one shown, or none, and retries on the next view. */
- private async refreshDailyStandings(date: string): Promise<void> {
+ private async refreshDailyStandings(date: string, kind: DailyKind): Promise<void> {
   const manifest = this.manifest;
   if (!manifest || this.shared) return;
   try {
    const { db } = await deviceDb();
-   const view = await loadDailyStandings(db, manifest, date, location.origin);
-   if (manifest === this.manifest) this.dailyStandings = view;
-   if (!view) return;
+   const view = await loadDailyStandings(db, manifest, date, location.origin, fetch, undefined, kind);
+   if (manifest === this.manifest) this.setStandings(kind, view);
+   // Only the classic daily counts toward Ball Knower.
+   if (!view || kind === 'event') return;
    // The month follows the day: a failure leaves the day's standings without the monthly line.
    const month = await loadMonthly(monthOf(date), location.origin, await deviceToken(db)).catch(() => null);
    if (month && this.dailyStandings === view) this.dailyStandings = { ...view, month: month.me };
@@ -421,32 +457,35 @@ export class Session {
   } catch { /* offline or unavailable */ }
  }
  /** Asks for a board name on the day's run; the view says whether it was taken. Throws when the server cannot be reached. */
- async nameDaily(date: string, name: string): Promise<void> {
+ async nameDaily(date: string, name: string, kind: DailyKind = 'classic'): Promise<void> {
   const manifest = this.manifest;
   if (!manifest || this.shared) return;
-  const view = await loadDailyStandings((await deviceDb()).db, manifest, date, location.origin, fetch, name);
-  if (manifest === this.manifest) this.dailyStandings = view && { ...view, month: this.dailyStandings?.month };
+  const view = await loadDailyStandings((await deviceDb()).db, manifest, date, location.origin, fetch, name, kind);
+  if (manifest !== this.manifest) return;
+  if (kind === 'event') this.eventStandings = view;
+  else this.dailyStandings = view && { ...view, month: this.dailyStandings?.month };
  }
  /** Saves a leaderboard nickname from the pre-daily prompt and starts today's daily. */
  async confirmDailyName(name: string): Promise<void> {
   try { await saveBoardName((await deviceDb()).db, name); } catch { /* play still proceeds if storage is blocked */ }
   this.promptDailyName = false;
-  await this.playDaily({ skipNamePrompt: true });
+  await this.playDaily({ skipNamePrompt: true }, this.pendingDaily);
  }
  /** Remembers that the player chose to stay Anonymous and starts today's daily. */
  async playDailyAnonymous(): Promise<void> {
   writeDailyNamePrompted();
   this.promptDailyName = false;
-  await this.playDaily({ skipNamePrompt: true });
+  await this.playDaily({ skipNamePrompt: true }, this.pendingDaily);
  }
  cancelDailyName(): void {
   this.promptDailyName = false;
  }
- /** Starts today's daily with its seed and stadium pinned, resumes it, or reopens a finished one's results. */
- async playDaily(options?: { skipNamePrompt?: boolean }): Promise<void> {
-  if (!this.manifest || this.loading || !this.daily) return;
-  if (this.daily.date !== dailyDate()) { await this.refreshDaily(); return; }
-  const { date, run } = this.daily;
+ /** Starts one of today's dailies with its seed, stadium and theme pinned, resumes it, or reopens a finished one's results. */
+ async playDaily(options?: { skipNamePrompt?: boolean }, kind: DailyKind = 'classic'): Promise<void> {
+  const today = this.runOf(kind);
+  if (!this.manifest || this.loading || !today) return;
+  if (today.date !== dailyDate()) { await this.refreshDaily(); return; }
+  const { date, run } = today;
   if (run.kind === 'active' || (run.kind === 'complete' && run.draft)) {
    this.clearShareState();
    this.draft = run.draft;
@@ -458,6 +497,7 @@ export class Session {
   if (!options?.skipNamePrompt && !readDailyNamePrompted()) {
    const existingName = await deviceDb().then(({ db }) => savedBoardName(db)).catch(() => null);
    if (!existingName) {
+    this.pendingDaily = kind;
     this.promptDailyName = true;
     return;
    }
@@ -466,11 +506,14 @@ export class Session {
   this.clearShareState();
   ++this.epoch;
   this.shared = false;
-  this.draft = createDailyDraft(this.manifest, date);
+  this.draft = createDailyDraft(this.manifest, date, kind);
   this.resetRun();
   this.phase = 'ready';
   this.save('draft');
-  this.announce = `The daily for ${dailyLabel(date)} plays at ${dailyStadium(date, this.manifest).name}. Open the pack for your first franchise.`;
+  const park = dailyStadium(date, this.manifest, kind).name;
+  this.announce = kind === 'event'
+   ? `The ${THEMES[this.draft.theme as ThemeId].name} event for ${dailyLabel(date)} plays at ${park}. Open the pack for your first franchise.`
+   : `The daily for ${dailyLabel(date)} plays at ${park}. Open the pack for your first franchise.`;
  }
  private async restoreActive(): Promise<void> {
   if (!this.draft) return;

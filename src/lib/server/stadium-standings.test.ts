@@ -30,6 +30,14 @@ describe('stadium standings', () => {
 		expect(await stadiumStandings(bindings, daily.homeStadium!.id, null)).toMatchObject({ total: 1, distribution: [[111, 1]] });
 	});
 
+	it('refuses an event run at its park', async () => {
+		const { bindings } = setup();
+		const event = createDailyDraft(manifest, DATE, 'event');
+		const replay = await stored(bindings, complete(event, 0));
+		await expect(submitStadiumRun(bindings, { replayId: replay, token: token(1), wins: 111 }, NOON)).rejects.toMatchObject({ status: 409 });
+		expect((await stadiumStandings(bindings, event.homeStadium!.id, null)).total).toBe(0);
+	});
+
 	it('refuses malformed submissions and unknown replays', async () => {
 		const { bindings } = setup();
 		const replay = await stored(bindings, classic(park, 4));

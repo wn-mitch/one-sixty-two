@@ -3,7 +3,7 @@ import { isMonth, monthDates, MONTH_BEST, MONTHLY_BOARD_SIZE, type MonthlyBoardV
 import { boardTeam, DailyRequestError, database, deviceHash, isFinal, liveDates, validToken, type DailyBindings, type DailyDatabase } from './daily-standings.ts';
 
 /**
- * Every device's verified dailies in the month (`?1` to `?2`), totalled over its best `MONTH_BEST` days (most wins,
+ * Every device's verified classic dailies in the month (`?1` to `?2`), totalled over its best `MONTH_BEST` days (most wins,
  * then most runs, then fewest allowed), ranked by those wins, then runs scored, then fewest runs allowed. The board
  * holds the devices with `MONTH_BEST` days; until one has, the preliminary board holds every device. Verification
  * happens on the day a run is played (`verifyBoard`), so a later deploy never invalidates an earlier day.
@@ -13,7 +13,7 @@ const QUALIFIED = `WITH runs AS (
 		SELECT device, date, entry, name, name_state, wins, runs_for, runs_against,
 			ROW_NUMBER() OVER (PARTITION BY device ORDER BY wins DESC, runs_for DESC, runs_against, date) AS pick,
 			ROW_NUMBER() OVER (PARTITION BY device ORDER BY date DESC) AS latest
-		FROM daily_submissions WHERE date BETWEEN ?1 AND ?2 AND status = 'verified'
+		FROM daily_submissions WHERE date BETWEEN ?1 AND ?2 AND kind = 'classic' AND status = 'verified'
 			AND device NOT IN (SELECT device FROM devices WHERE banned_at IS NOT NULL)),
 	totals AS (
 		SELECT device, COUNT(*) AS days,
@@ -64,7 +64,7 @@ export async function monthlyBoard(bindings: DailyBindings, month: string, now =
 async function standingOf(db: DailyDatabase, month: string, device: string, now: Date): Promise<MonthlyStanding | null> {
 	const [first, last] = monthDates(month);
 	const { results } = await db.prepare(`SELECT date, entry, wins, losses, runs_for, runs_against, status FROM daily_submissions
-		WHERE device = ? AND date BETWEEN ? AND ? AND status NOT IN ('rejected', 'retired')
+		WHERE device = ? AND date BETWEEN ? AND ? AND kind = 'classic' AND status NOT IN ('rejected', 'retired')
 		ORDER BY wins DESC, runs_for DESC, runs_against, date`).bind(device, first, last)
 		.all<{ date: string; entry: string; wins: number; losses: number; runs_for: number; runs_against: number; status: string }>();
 	if (!results.length) return null;
@@ -101,7 +101,7 @@ export async function monthlyView(bindings: DailyBindings, month: string, body: 
 	const view = await monthlyBoard(bindings, month, now);
 	const db = await database(bindings);
 	const device = await deviceHash(input.token);
-	const { results } = await db.prepare("SELECT DISTINCT substr(date, 1, 7) AS month FROM daily_submissions WHERE device = ? AND status = 'verified' ORDER BY month DESC")
+	const { results } = await db.prepare("SELECT DISTINCT substr(date, 1, 7) AS month FROM daily_submissions WHERE device = ? AND kind = 'classic' AND status = 'verified' ORDER BY month DESC")
 		.bind(device).all<{ month: string }>();
 	const finished = results.map(r => r.month).filter(m => isFinal(monthDates(m)[1], now));
 	const [me, ...past] = await Promise.all([standingOf(db, month, device, now), ...finished.map(m => standingOf(db, m, device, now))]);

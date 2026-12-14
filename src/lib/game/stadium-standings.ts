@@ -28,10 +28,10 @@ const REFUSED = new Set([400, 404, 409]);
 /**
  * Submits an own completed season to its home park's standings and returns where it stands. The server
  * counts a replay once per device, so submitting the same season again only reads its place. Null when
- * the season has no home park or the server refuses it.
+ * the season has no home park, is an event run, or the server refuses it.
  */
 export async function submitStadiumRun(db: Db, draft: Draft, wins: number, origin: string, fetcher: FetchBoundary = fetch): Promise<StadiumStandingsView | null> {
-	if (!draft.homeStadium) return null;
+	if (!draft.homeStadium || draft.theme !== undefined) return null;
 	const replay = await storeReplay(draft, origin, fetcher);
 	const response = await fetcher(new URL('/api/stadiums', origin), {
 		method: 'POST',

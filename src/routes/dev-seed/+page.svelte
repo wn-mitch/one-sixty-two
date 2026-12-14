@@ -94,7 +94,7 @@
 			await db.run([
 				{ sql: 'INSERT OR REPLACE INTO device_identity (id, token) VALUES (1, ?)', bind: [DEV_DAILY_TOKEN] },
 				{ sql: 'INSERT OR REPLACE INTO device_profile (id, board_name) VALUES (1, ?)', bind: ['TheAlpacalypse'] },
-				{ sql: "UPDATE daily_runs SET submission = 'accepted', board_entry = ?, board_name = ? WHERE date = ?", bind: [`ent_me_${date}`, 'TheAlpacalypse', date] }
+				{ sql: "UPDATE daily_runs SET submission = 'accepted', board_entry = ?, board_name = ? WHERE date = ? AND kind = 'classic'", bind: [`ent_me_${date}`, 'TheAlpacalypse', date] }
 			]);
 			log = [`Seeded today’s daily (${result.wins}–${result.losses}) + 7 December Ball Knower days as TheAlpacalypse.`];
 		} catch (caught) {

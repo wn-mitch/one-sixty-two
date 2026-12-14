@@ -157,6 +157,8 @@ export interface Replay {
  actions: DraftAction[];
  /** The day (`YYYY-MM-DD`) of a daily run, whose seed and home stadium follow from it; absent for any other draft. */
  daily?: string;
+ /** The theme (`themes.ts`) of the day's event daily; absent for the classic daily and any other draft. */
+ theme?: string;
  /** A device's first Classic draft carries one extra pack beyond the rules' allowance; absent for any other draft. */
  bonusPack?: true;
 }

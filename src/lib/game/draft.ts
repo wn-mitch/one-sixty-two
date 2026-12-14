@@ -22,15 +22,16 @@ import {
 } from './types.ts';
 import { analyzeDraft, canFinishDraft, isViableForSlot, type DraftAnalysis } from './draft-analysis.ts';
 import { randomStream, shuffle } from './random.ts';
-import { dailySeed, dailyStadium, isDailyDate } from './daily.ts';
+import { dailyKind, dailySeed, dailyStadium, eventTheme, isDailyDate, type DailyKind } from './daily.ts';
+import { isTheme } from './themes.ts';
 import { draftRules, type DraftRulePolicy } from './rules.ts';
 
 function requireCurrentRules(draft: Draft): DraftRulePolicy {
  if (draft.schemaVersion !== CURRENT_REPLAY_SCHEMA_VERSION) throw new Error('Saved draft is incompatible');
- return draftRules(CURRENT_REPLAY_SCHEMA_VERSION);
+ return draftRules(CURRENT_REPLAY_SCHEMA_VERSION, draft.theme);
 }
 
-function emptyDraft(manifest: Manifest, seed: number, daily?: string, bonusPack?: true): Draft {
+function emptyDraft(manifest: Manifest, seed: number, daily?: string, bonusPack?: true, theme?: string): Draft {
  const policy = draftRules(CURRENT_REPLAY_SCHEMA_VERSION);
  return {
   schemaVersion: CURRENT_REPLAY_SCHEMA_VERSION,
@@ -48,6 +49,7 @@ function emptyDraft(manifest: Manifest, seed: number, daily?: string, bonusPack?
   reliefRoles: [],
   actions: [],
   ...(daily === undefined ? {} : { daily }),
+  ...(theme === undefined ? {} : { theme }),
   ...(bonusPack ? { bonusPack } : {})
  };
 }
@@ -58,9 +60,10 @@ export function createDraft(manifest: Manifest, seed: number, bonusPack = false)
  return emptyDraft(manifest, seed, undefined, bonusPack ? true : undefined);
 }
 
-/** The daily run for `date`: its seed and home stadium are the day's, already pinned. */
-export function createDailyDraft(manifest: Manifest, date: string): Draft {
- return applyStadium(emptyDraft(manifest, dailySeed(date), date), manifest, dailyStadium(date, manifest).ref.id, null);
+/** One of `date`'s dailies: its seed, home stadium and (for the event) theme are the day's, already pinned. */
+export function createDailyDraft(manifest: Manifest, date: string, kind: DailyKind = 'classic'): Draft {
+ const theme = kind === 'event' ? eventTheme(date) : undefined;
+ return applyStadium(emptyDraft(manifest, dailySeed(date, kind), date, undefined, theme), manifest, dailyStadium(date, manifest, kind).ref.id, null);
 }
 
 export function openSlots(draft: Draft): Slot[] {
@@ -198,7 +201,7 @@ function guaranteedJackpots(seed: number, policy: DraftRulePolicy): Set<number> 
 
 /** The next pack from the draft stream: a jackpot when forced or on the per-roll chance, otherwise a franchise. */
 function nextRoll(draft: Draft, manifest: Manifest, random: () => number, table: readonly Roll[], forced: boolean, shown: ReadonlySet<string>): Roll {
- const policy = draftRules(draft.schemaVersion);
+ const policy = draftRules(draft.schemaVersion, draft.theme);
  const analysis = analyzeDraft(draft, manifest);
  const legal = legalCandidates(analysis, null);
  const lucky = random() < policy.jackpots.chance;
@@ -210,7 +213,7 @@ function applyStadium(draft: Draft, manifest: Manifest, stadiumId: string, stadi
  if (draft.homeStadium || draft.actions.length || draft.picks.length || draft.currentRoll) throw new Error('The home stadium is already chosen');
  const stadium = manifest.stadiums.find(item => item.ref.id === stadiumId);
  if (!stadium || (stadiumVersion !== null && stadium.ref.version !== stadiumVersion)) throw new Error('Choose a stadium from the current deck');
- if (draft.daily !== undefined && stadium.ref.id !== dailyStadium(draft.daily, manifest).ref.id) throw new Error('The daily run plays in the day’s stadium');
+ if (draft.daily !== undefined && stadium.ref.id !== dailyStadium(draft.daily, manifest, dailyKind(draft)!).ref.id) throw new Error('The daily run plays in the day’s stadium');
  const { id, version } = stadium.ref;
  return { ...draft, homeStadium: { id, version }, actions: [{ type: 'select-stadium', stadiumId: id, stadiumVersion: version }] };
 }
@@ -226,7 +229,7 @@ function appendAction(draft: Draft, action: DraftAction): DraftAction[] {
 }
 
 function applyRoll(draft: Draft, manifest: Manifest, random: () => number, record: boolean, shown: ReadonlySet<string>): Draft {
- const policy = draftRules(draft.schemaVersion);
+ const policy = draftRules(draft.schemaVersion, draft.theme);
  if (!draft.homeStadium) throw new Error('Choose a home stadium before rolling');
  if (draft.currentRoll) throw new Error('A draft roll is already pending');
  if (draft.picks.length === policy.slots.length) throw new Error('The roster is complete');
@@ -238,7 +241,7 @@ function applyRoll(draft: Draft, manifest: Manifest, random: () => number, recor
 
 /** Extra packs the whole draft may add: the rules' allowance plus a first draft's bonus pack. */
 export function extraPackAllowance(draft: Draft): number {
- return draftRules(draft.schemaVersion).extraPacks + (draft.bonusPack ? 1 : 0);
+ return draftRules(draft.schemaVersion, draft.theme).extraPacks + (draft.bonusPack ? 1 : 0);
 }
 
 /** Extra packs this draft may still add to a pending roll. */
@@ -248,7 +251,7 @@ export function extraPacksLeft(draft: Draft): number {
 
 /** The most packs one roll can hold: its own plus the rules' extra packs. A bonus pack never widens one roll's table. */
 export function maxPacks(draft: Draft): number {
- return 1 + draftRules(draft.schemaVersion).extraPacks;
+ return 1 + draftRules(draft.schemaVersion, draft.theme).extraPacks;
 }
 
 function applyAddPack(draft: Draft, manifest: Manifest, random: () => number, shown: ReadonlySet<string>): Draft {
@@ -444,9 +447,11 @@ type PickObserver = (draft: Draft, slot: Slot, table: readonly Roll[]) => void;
 /** Rebuilds the draft from its actions, with every player an earlier jackpot dealt. */
 function replayActions(input: Replay, manifest: Manifest, onPick?: PickObserver): { draft: Draft; random: () => number; shown: Set<string> } {
  if (!Array.isArray(input.actions)) throw new Error('Invalid draft actions');
- if (input.daily !== undefined && (!isDailyDate(input.daily) || input.seed !== dailySeed(input.daily))) throw new Error('Invalid daily run');
+ // The stored theme, not the date, sets an event's rules, so adding a theme never changes a past day's replay.
+ if (input.theme !== undefined && (input.daily === undefined || !isTheme(input.theme))) throw new Error('Invalid daily theme');
+ if (input.daily !== undefined && (!isDailyDate(input.daily) || input.seed !== dailySeed(input.daily, dailyKind(input)!))) throw new Error('Invalid daily run');
  if (input.bonusPack !== undefined && (input.bonusPack !== true || input.daily !== undefined)) throw new Error('Invalid bonus pack');
- let draft = emptyDraft(manifest, input.seed, input.daily, input.bonusPack);
+ let draft = emptyDraft(manifest, input.seed, input.daily, input.bonusPack, input.theme);
  const random = randomStream(input.seed, 'draft');
  const shown = new Set<string>();
  let table: readonly Roll[] = [];
@@ -630,8 +635,8 @@ export function validateReplay(value: unknown, manifest: Manifest): Draft {
  return validateWithRules(value, manifest, false, true);
 }
 
-/** The replay contract in canonical key order; `daily` appears only on a daily run, so other drafts keep their keys. */
+/** The replay contract in canonical key order; `daily` and `theme` appear only on a daily run, so other drafts keep their keys. */
 export function replayInput(draft: Draft): Replay {
- const { schemaVersion, dataVersion, modelVersion, rulesVersion, seed, homeStadium, picks, battingOrder, starterOrder, reliefRoles, actions, daily, bonusPack } = draft;
- return { schemaVersion, dataVersion, modelVersion, rulesVersion, seed, homeStadium, picks, battingOrder, starterOrder, reliefRoles, actions, ...(daily === undefined ? {} : { daily }), ...(bonusPack ? { bonusPack } : {}) };
+ const { schemaVersion, dataVersion, modelVersion, rulesVersion, seed, homeStadium, picks, battingOrder, starterOrder, reliefRoles, actions, daily, theme, bonusPack } = draft;
+ return { schemaVersion, dataVersion, modelVersion, rulesVersion, seed, homeStadium, picks, battingOrder, starterOrder, reliefRoles, actions, ...(daily === undefined ? {} : { daily }), ...(theme === undefined ? {} : { theme }), ...(bonusPack ? { bonusPack } : {}) };
 }
