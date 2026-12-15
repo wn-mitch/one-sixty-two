@@ -26,6 +26,7 @@ const QUALIFIED = `WITH runs AS (
 			${boardTeam('runs.device', '(SELECT team FROM devices WHERE devices.device = runs.device)')} AS team
 		FROM runs GROUP BY device),
 	qualified AS (SELECT *, RANK() OVER (ORDER BY ${ORDER}) AS place FROM totals WHERE days >= ${MONTH_BEST}),
+	provisional AS (SELECT *, RANK() OVER (ORDER BY ${ORDER}) AS place FROM totals WHERE days < ${MONTH_BEST}),
 	preliminary AS (SELECT *, RANK() OVER (ORDER BY ${ORDER}) AS place FROM totals)`;
 
 /**
@@ -55,9 +56,15 @@ export async function monthlyBoard(bindings: DailyBindings, month: string, now =
 	const [first, last] = checkMonth(month, now);
 	const db = await database(bindings);
 	const board = await boardOf(db, first, last);
-	const { results } = await db.prepare(`${QUALIFIED} SELECT entry, name, team, place, days, wins, runs, allowed, COUNT(*) OVER () AS total
-		FROM ${board} ORDER BY place, days DESC, entry`).bind(first, last).all<Row & { total: number }>();
-	return { month, final: isFinal(last, now), preliminary: board === 'preliminary', total: results[0]?.total ?? 0, board: results.map(row) };
+	const [{ results }, provisional] = await Promise.all([
+		db.prepare(`${QUALIFIED} SELECT entry, name, team, place, days, wins, runs, allowed, COUNT(*) OVER () AS total
+			FROM ${board} ORDER BY place, days DESC, entry`).bind(first, last).all<Row & { total: number }>(),
+		board === 'qualified'
+			? db.prepare(`${QUALIFIED} SELECT entry, name, team, place, days, wins, runs, allowed
+				FROM provisional ORDER BY place, days DESC, entry`).bind(first, last).all<Row>().then(r => r.results.map(row))
+			: Promise.resolve<MonthlyRow[]>([])
+	]);
+	return { month, final: isFinal(last, now), preliminary: board === 'preliminary', total: results[0]?.total ?? 0, board: results.map(row), provisional };
 }
 
 /** One device's month: its runs, best first, its place or its pace's place, and the ranked device just ahead. */

@@ -97,6 +97,8 @@ export interface MonthlyBoardView {
 	total: number;
 	/** Every device on the board, best first. */
 	board: MonthlyRow[];
+	/** Devices with fewer than `MONTH_BEST` days once at least one device has qualified; empty on a preliminary board. */
+	provisional?: MonthlyRow[];
 }
 
 export interface MonthlyView extends MonthlyBoardView {
@@ -128,7 +130,7 @@ export async function loadMonthly(month: string, origin: string, token: string |
 		: await fetcher(url);
 	if (!response.ok) throw new Error(response.status === 404 ? 'That month has no board.' : `Monthly standings answered ${response.status}`);
 	const view = await response.json() as MonthlyBoardView & Partial<MonthlyView>;
-	return { month, final: view.final, preliminary: view.preliminary, total: view.total, board: view.board, me: view.me ?? null, honours: view.honours ?? [] };
+	return { month, final: view.final, preliminary: view.preliminary, total: view.total, board: view.board, provisional: view.provisional ?? [], me: view.me ?? null, honours: view.honours ?? [] };
 }
 
 /** Daily dates left in the month from `today`, including today unless this device already played it. */

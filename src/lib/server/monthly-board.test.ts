@@ -60,9 +60,12 @@ describe('monthly board', () => {
 		expect(me).toMatchObject({ ranked: false, preliminary: true, place: 2, ahead: { name: 'Grinder', place: 1, wins: 360 } });
 		expect((await monthlyView(bindings, '2026-12', { token: token(39) }, NOW)).me).toMatchObject({ place: 4 });
 
-		// One device reaching 10 days ends the preliminary board.
+		// One device reaching 10 days ends the preliminary board and moves under-10 devices into provisional.
 		await play(1, '2026-12', 4, days(7, 100));
-		expect(await monthlyBoard(bindings, '2026-12', NOW)).toMatchObject({ preliminary: false, total: 1 });
+		const qualified = await monthlyBoard(bindings, '2026-12', NOW);
+		expect(qualified).toMatchObject({ preliminary: false, total: 1 });
+		expect(qualified.provisional).toHaveLength(32);
+		expect(qualified.provisional?.slice(0, 2).map(row => [row.place, row.name, row.days, row.wins])).toEqual([[1, 'Hot', 2, 300], [2, null, 1, 155]]);
 	});
 
 	it('tells a device its runs, the days it still needs, its pace\'s place and the device just ahead', async () => {

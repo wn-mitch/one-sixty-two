@@ -22,7 +22,8 @@
 	const SHARE_PLATE_CUTOFF = 10;
 	let board = $state<HTMLOListElement>();
 	let myRowVisible = $state(true);
-	const myRow = $derived(me?.entry ? view.board.find(row => row.entry === me.entry) ?? null : null);
+	const provisional = $derived(!view.preliminary ? view.provisional ?? [] : []);
+	const myRow = $derived(me?.entry ? view.board.find(row => row.entry === me.entry) ?? provisional.find(row => row.entry === me.entry) ?? null : null);
 	const totalRunDiff = $derived(me ? me.runsFor - me.runsAgainst : 0);
 	const playedToday = $derived(me?.runs.some(run => run.date === today) ?? false);
 	const nextOpenSlot = $derived.by(() => {
@@ -208,6 +209,26 @@
 						</span>
 					</li>
 				{/each}
+				{#if provisional.length}
+					<li class="cutoff provisional-bar" role="separator" aria-label={`Provisional rankings, under ${MONTH_BEST} days`}>
+						<span><i></i>Provisional · Under {MONTH_BEST} days<i></i></span>
+					</li>
+					{#each provisional as row (row.entry)}
+						<li class="provisional" class:mine={row.entry === me?.entry} aria-current={row.entry === me?.entry ? 'true' : undefined}>
+							<span class="place">#{row.place}</span>
+							<span class="who">
+								<span class="name-line">
+									<TeamBadge team={row.team} {media} /><span class="name" class:anonymous={!row.name}>{row.name ?? 'Anonymous'}</span>{#if row.entry === me?.entry}<span class="you">You</span>{/if}
+								</span>
+							</span>
+							<span class="score" aria-label={`${row.wins} wins, ${row.runsFor} runs scored, ${row.runsAgainst} allowed, ${row.days} of ${MONTH_BEST} days played, provisional`}>
+								<b class="sc-wins">{row.wins.toLocaleString('en-US')} <small>W</small></b>
+								<small class="sc-runs">{row.runsFor.toLocaleString('en-US')} R · {row.runsAgainst.toLocaleString('en-US')} RA</small>
+								<small class="sc-days">{row.days}/{MONTH_BEST} days</small>
+							</span>
+						</li>
+					{/each}
+				{/if}
 			</ol>
 		{:else}
 			<p class="muted">Nobody has a checked daily this month yet.</p>
@@ -405,6 +426,8 @@
 		background: color-mix(in oklch, var(--accent) 8%, var(--surface));
 		border-color: color-mix(in oklch, var(--accent) 42%, var(--border));
 	}
+	.board li.provisional:not(.mine) { opacity: .82; }
+	.board li.cutoff.provisional-bar { color: var(--muted); margin-top: var(--space-2); }
 	.board li.cutoff {
 		display: flex;
 		align-items: center;
