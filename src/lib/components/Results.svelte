@@ -277,7 +277,7 @@
 					</div>
 				{:else}
 					<div class="standing-card">
-						<DailyStandings standings={dailyStandings} />
+						<DailyStandings standings={dailyStandings} kind={draft.theme ? 'event' : 'classic'} />
 					</div>
 				{/if}
 			{:else if ownSeason && !draft.daily && stadiumStandings?.draft === draft && parkName}

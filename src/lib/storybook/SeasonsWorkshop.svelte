@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import SeasonLibrary from '#lib/components/SeasonLibrary.svelte';
+	import Page from '#lib/components/Page.svelte';
 	import { STORAGE_NOTICE, type LibraryView } from '#lib/game/library.ts';
 	import type { SeriesRecord } from '#lib/game/series-history.ts';
 	import type { Manifest, Profile } from '#lib/game/types.ts';
@@ -61,8 +62,7 @@
 </script>
 
 <StoryFrame onReset={reset} wide fixtureNotice="Two synthetic clubs from a real best-of-five run, plus a retired memento. Nothing is saved, copied, or uploaded.">
-	<div class="page">
-		<h1>My teams</h1>
+	<Page title="My teams">
 		{#if loading}
 			<p class="muted" role="status">Loading your seasons…</p>
 		{:else if error}
@@ -72,11 +72,5 @@
 				<SeasonLibrary {entries} {history} {profiles} {manifest} {status} initialSelection={selection} onCopy={entry => status = `Example only: no challenge link copied for ${entry.nickname ?? 'this season'}.`} onRename={rename} onDelete={remove} />
 			{/key}
 		{/if}
-	</div>
+	</Page>
 </StoryFrame>
-
-<style>
-	.page { display: grid; gap: var(--space-4); }
-	h1 { margin: 0; font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.03em; }
-	.error { margin: 0; color: var(--error); }
-</style>

@@ -7,6 +7,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import CollectionBinder from '#lib/components/collection/CollectionBinder.svelte';
+	import Page from '#lib/components/Page.svelte';
+	import { SITE_ORIGIN } from '#lib/share/site-preview.ts';
 	import { createCardViewModel, type CardViewModel } from '#lib/cards/view-model.ts';
 	import type { CollectedCard } from '#lib/collection/collection.ts';
 	import { seasonStickers, STICKER_BY_KIND, STICKER_SPOTS, type StickerFamily } from '#lib/collection/stickers.ts';
@@ -79,8 +81,10 @@
 </script>
 
 <StoryFrame onReset={reset} wide fixtureNotice="Cards from two synthetic clubs played through a real season each. Sticker edits stay in this story and are never saved.">
-	<div class="page">
-		<h1>Collection</h1>
+	<Page title="Collection" meta={cards.length ? `${cards.length.toLocaleString('en-US')} ${cards.length === 1 ? 'card' : 'cards'}` : undefined}>
+		{#snippet actions()}
+			<a class="button secondary" href="{SITE_ORIGIN}/factory" target="_blank" rel="noreferrer">Card factory<span class="sr-only"> (opens the game in a new tab)</span></a>
+		{/snippet}
 		{#if loading}
 			<p class="muted" role="status">Loading the example collection…</p>
 		{:else if error}
@@ -90,11 +94,5 @@
 				onMove={(seasonId, family, x, y) => update(seasonId, family, sticker => ({ ...sticker, x, y }))}
 				onHide={(seasonId, family, hidden) => update(seasonId, family, sticker => ({ ...sticker, hidden }))} />
 		{/if}
-	</div>
+	</Page>
 </StoryFrame>
-
-<style>
-	.page { display: grid; gap: var(--space-4); }
-	h1 { margin: 0; font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.03em; }
-	.error { margin: 0; color: var(--error); }
-</style>

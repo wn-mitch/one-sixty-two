@@ -7,18 +7,19 @@
 	 * Where this device's daily run stands: its percentile among the day's runs and the day's records
 	 * drawn as a curve with the run's own bin marked. `compact` drops the curve.
 	 */
-	let { standings, compact = false }: { standings: DailyStandingsView; compact?: boolean } = $props();
+	let { standings, compact = false, kind = 'classic' }: { standings: DailyStandingsView; compact?: boolean; kind?: 'classic' | 'event' } = $props();
 	const count = (value: number) => value.toLocaleString('en-US');
+	const noun = $derived(kind === 'event' ? 'event' : 'daily');
 	const summary = $derived.by(() => {
 		const { standing, final } = standings;
-		if (standing.total <= 1) return final ? 'The only daily run that day' : 'First daily run of the day so far';
-		return `${placeLabel(standing)} of ${count(standing.total)} daily runs${final ? '' : ' so far'}`;
+		if (standing.total <= 1) return final ? `The only ${noun} run that day` : `First ${noun} run of the day so far`;
+		return `${placeLabel(standing)} of ${count(standing.total)} ${noun} runs${final ? '' : ' so far'}`;
 	});
 </script>
 
-<section class="standings" aria-label="Today’s daily standings">
+<section class="standings" aria-label={`Today’s ${noun} standings`}>
 	<p class="summary"><strong>{summary}</strong></p>
-	{#if !compact && standings.total > 1}<WinChart distribution={standings.distribution} wins={standings.wins} subject="Daily runs" />{/if}
+	{#if !compact && standings.total > 1}<WinChart distribution={standings.distribution} wins={standings.wins} subject={kind === 'event' ? 'Event runs' : 'Daily runs'} />{/if}
 </section>
 
 <style>

@@ -205,9 +205,29 @@ test('Collection groups cards by team or era with completion that leaves bullpen
 	}
 });
 
+test('A narrow collection keeps its inventory count and factory action when the title wraps', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await openStory(page, 'modes-collection--binder');
+	const main = page.getByRole('main');
+	await main.getByRole('button', { name: 'All seasons', exact: true }).click();
+	const cards = main.getByRole('list', { name: 'Collected cards' }).getByRole('listitem');
+	await expect(cards.first()).toBeVisible();
+	const header = main.locator('header').first();
+	await expect(header).toContainText(`${await cards.count()} cards`);
+	const action = header.getByRole('link', { name: /^Card factory/ });
+	await expect(action).toHaveAttribute('href', /\/factory$/);
+	await expect(action).toBeInViewport();
+	expect(await action.evaluate(node => {
+		const rect = node.getBoundingClientRect();
+		return rect.left >= 0 && rect.right <= document.documentElement.clientWidth && rect.height >= 44;
+	})).toBe(true);
+});
+
 test('Collection explains an empty or blocked binder', async ({ page }) => {
 	await openStory(page, 'modes-collection--empty');
-	await expect(page.getByText(/Finish a season and every card on that roster joins your collection/)).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'No cards yet' })).toBeVisible();
+	await expect(page.getByText(/Finish .*season.*drafted.*collection/i)).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Build my team' })).toHaveAttribute('href', '/?build=1');
 	await openStory(page, 'modes-collection--storage-blocked');
 	await expect(page.locator('[data-toast]')).toHaveText(/browser storage is blocked/);
 });

@@ -9,6 +9,7 @@
  import CardReview from '#lib/cards/CardReview.svelte';
  import { onMount, tick } from 'svelte';
  import HomeWall from './HomeWall.svelte';
+ import InfoTooltip from './InfoTooltip.svelte';
  import ShopMilestone from './ShopMilestone.svelte';
 
  interface ShowcaseCardView {
@@ -100,7 +101,8 @@
  <div class="welcome-copy">
   <h1 id="home-heading">Can you go <strong>162-0?</strong></h1>
   <p class="pitch">Open 16 packs from baseball history, draft a team, and chase an undefeated season.</p>
-  {#if newcomer}{@render actions()}{/if}
+  <!-- Lead with the primary playable action: Classic play when daily is finished or on a first visit, Daily when it is live and unplayed. -->
+  {#if !dailyLeads}{@render actions()}{/if}
   {#if daily}
    <section class="daily" class:done={!dailyPending} aria-labelledby="daily-heading">
     {#if daily.run.kind === 'complete'}
@@ -120,24 +122,27 @@
      <h2 id="daily-heading"><span>Daily</span> {dailyLabel(daily.date)}</h2>
      <p class="daily-rules">{daily.run.message}</p>
     {:else}
-     <h2 id="daily-heading"><span>Daily</span> {dailyLabel(daily.date)}</h2>
+     <div class="daily-head">
+      <h2 id="daily-heading"><span>Daily</span> {dailyLabel(daily.date)}</h2>
+      <span class="daily-help"><InfoTooltip label="Daily" text="Same ballpark and opening pack for everyone today. One attempt. Earns 2 tokens." /></span>
+     </div>
      {#if dailyPark}<p class="daily-park">Home ballpark: <strong>{dailyPark}</strong></p>{/if}
-     <p class="daily-rules">Same ballpark and opening pack for everyone today. One attempt. Earns 2 tokens.</p>
      <button class="start daily-start" class:primary={!newcomer} class:secondary={newcomer} disabled={loading || !manifest} onclick={onDaily}>{daily.run.kind === 'active' ? 'Resume today’s daily' : 'Play today’s daily'} <span aria-hidden="true">↗</span></button>
     {/if}
    </section>
   {/if}
-  <!-- The event is a second daily, so Classic play stays above the fold on a phone. -->
-  {#if !newcomer}{@render actions()}{/if}
   {#if event && eventTheme}
    <section class="daily done event" aria-labelledby="event-heading">
     <div class="daily-head">
      <h2 id="event-heading"><span>Event</span> {eventTheme.name}</h2>
+     {#if event.run.kind !== 'complete' && event.run.kind !== 'unavailable'}
+      <span class="daily-help"><InfoTooltip label="Event" text="One attempt on its own leaderboard, separate from Ball Knower." /></span>
+     {/if}
     </div>
     {#if event.run.kind === 'complete'}
      <div class="daily-result">
       <p class="daily-record" aria-label={`${event.run.record.wins} wins, ${event.run.record.losses} losses`}>{event.run.record.wins}–{event.run.record.losses}</p>
-      {#if eventStandings?.date === event.date}<DailyStandings standings={eventStandings} compact />{/if}
+      {#if eventStandings?.date === event.date}<DailyStandings standings={eventStandings} compact kind="event" />{/if}
      </div>
      <div class="daily-links">
       {#if event.run.draft}<button class="secondary" disabled={loading || !manifest} onclick={onEvent}>See results</button>{/if}
@@ -147,11 +152,11 @@
      <p class="daily-rules">{event.run.message}</p>
     {:else}
      <p class="daily-park">{eventTheme.summary}</p>
-     <p class="daily-rules">One attempt on its own leaderboard, separate from Ball Knower.</p>
      <button class="start daily-start secondary" disabled={loading || !manifest} onclick={onEvent}>{event.run.kind === 'active' ? 'Resume today’s event' : 'Play today’s event'} <span aria-hidden="true">↗</span></button>
     {/if}
    </section>
   {/if}
+  {#if dailyLeads}{@render actions()}{/if}
   {#snippet actions()}
    <div class="actions" class:secondary-actions={dailyLeads}>
     {#if hasSavedDraft}
@@ -162,10 +167,9 @@
     {/if}
    </div>
   {/snippet}
-  <p class="home-meta">
-   <a class="how-link" href="/how-to-play">How to play</a>
-   {#if firstSeasonBonus}<span class="bonus-note">Your first finished season earns a bonus token.</span>{/if}
-  </p>
+  {#if firstSeasonBonus}
+   <p class="home-meta"><span class="bonus-note">Your first finished season earns a bonus token.</span></p>
+  {/if}
   {#if loading}
    <p class="start-status muted" role="status">Loading historical players…</p>
   {:else if showcaseStatus === 'loading'}
@@ -244,7 +248,7 @@
   border-radius: var(--radius-lg);
   background: oklch(16% .009 255 / .94);
  }
- .daily.done { gap: var(--space-3); padding-block: var(--space-4); border-color: var(--border); }
+ .daily.done { gap: var(--space-2); margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4); border-color: var(--border); }
  .daily h2 { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; color: var(--muted); font: italic 800 var(--text-lg) / 1 'Barlow Condensed', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
  .daily h2 span { color: var(--accent); }
  .daily p { margin: 0; }
@@ -252,20 +256,26 @@
  .daily-rules, .daily-next { color: var(--muted); font-size: var(--text-sm); }
  .daily-start { max-width: none; margin-top: var(--space-2); }
  /* Every few seconds a sheen crosses the primary start button and its arrow nudges. */
- .start.primary { position: relative; isolation: isolate; overflow: hidden; }
+ .start.primary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  font-weight: 800;
+  box-shadow: 0 8px 24px -10px color-mix(in oklch, var(--accent) 60%, transparent);
+ }
  .start.primary:not(:disabled)::after {
   content: '';
   position: absolute;
   inset: -20% auto -20% 0;
-  z-index: -1;
+  z-index: 1;
   width: 45%;
-  background: linear-gradient(100deg, transparent 10%, oklch(100% 0 0 / .38) 50%, transparent 90%);
+  background: linear-gradient(100deg, transparent 10%, oklch(100% 0 0 / .48) 50%, transparent 90%);
   transform: translateX(-120%) skewX(-18deg);
-  animation: daily-sheen 3.6s cubic-bezier(.45, 0, .25, 1) 1.2s infinite;
+  animation: daily-sheen 3.6s cubic-bezier(.45, 0, .25, 1) 0.6s infinite;
   pointer-events: none;
  }
  .start.primary span { display: inline-block; }
- .start.primary:not(:disabled) span { animation: daily-nudge 3.6s var(--ease-out, ease-out) 1.2s infinite; }
+ .start.primary:not(:disabled) span { animation: daily-nudge 3.6s var(--ease-out, ease-out) 0.6s infinite; }
  @keyframes daily-sheen {
   0% { transform: translateX(-120%) skewX(-18deg); }
   40%, 100% { transform: translateX(260%) skewX(-18deg); }
@@ -278,19 +288,18 @@
   .start.primary::after { display: none; }
   .start.primary span { animation: none; }
  }
- .daily-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); }
+ .daily-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
+ .daily-help { margin: -12px -12px -12px 0; }
  .daily-head .daily-next { font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
  .daily-result { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
- .daily .daily-record { font-size: 2.5rem; font-weight: 850; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+ .daily .daily-record { font-size: 2rem; font-weight: 850; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
  .daily-result :global(.standings) { flex: 1 1 10rem; }
  .daily-result :global(.summary) { color: var(--muted); }
  .daily-links { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-2); }
- .daily-links > * { gap: var(--space-1); min-height: 2.75rem; font-size: var(--text-sm); }
+ .daily-links > * { gap: var(--space-1); min-height: 2.5rem; font-size: var(--text-sm); }
  /* A finished daily steps aside for Classic play, whose first button takes the card's width so their edges align. */
  .welcome-copy:has(.daily.done) .start { max-width: 26rem; }
- .home-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); margin: var(--space-3) 0 0; font-size: var(--text-sm); }
- .how-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--text); font-weight: 650; text-underline-offset: .2em; }
- .how-link:hover { color: var(--accent); }
+ .home-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; font-size: var(--text-sm); }
  .bonus-note { color: var(--accent); font-size: var(--text-sm); font-weight: 650; }
  .start-status { margin: var(--space-3) 0 0; color: var(--muted); font-size: var(--text-xs); }
  /* Always two even rows of four, oldest to newest. */
