@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { syntheticStadiumSummaries } from '../sim/fixtures.ts';
-import { availableCandidates, commitPick, createDraft, replayInput, rollDraft, selectHomeStadium } from './draft.ts';
+import { addPack, availableCandidates, choosePack, commitPick, createDraft, replayInput, rollDraft, selectHomeStadium } from './draft.ts';
 import { SCOUTING_BANDS, scoutingLabel, scoutingReport } from './scouting.ts';
 import { compareId, SLOTS, type Candidate, type Draft, type Manifest, type Slot } from './types.ts';
 
@@ -64,5 +64,38 @@ describe('scouting grade', () => {
 		expect(scoutingLabel(SCOUTING_BANDS.sharpEdge - 1)).toBe('By the book');
 		expect(scoutingLabel(SCOUTING_BANDS.offEdge + 1)).toBe('By the book');
 		expect(scoutingLabel(SCOUTING_BANDS.offEdge)).toBe('Off the board');
+	});
+
+	it('flags an extra-pack blunder and falls back when a multi-slot card’s priced slot is taken', () => {
+		// Make every star eligible at both its own slot and C (with pricedSlot = 'C') so once C is filled,
+		// greedy must fall back to its second legal slot.
+		const multiCandidates: Candidate[] = candidates.map(candidate =>
+			star(candidate) && candidate.eligibleSlots[0] !== 'C'
+				? { ...candidate, eligibleSlots: ['C', candidate.eligibleSlots[0]] }
+				: candidate
+		);
+		const multiManifest: Manifest = { ...manifest, candidates: multiCandidates };
+		const multiValues = new Map(multiCandidates.map(candidate => [
+			candidate.seasonId,
+			{ valueRuns: (star(candidate) ? 40 : 20) + club(candidate), pricedSlot: (star(candidate) ? 'C' : candidate.eligibleSlots[0]) as Slot }
+		]));
+		// Draft with an extra pack on pick 1 where we pass a 40+ value star in pack 0 and take a weaker 20-value sleeper in pack 1.
+		let draft = selectHomeStadium(createDraft(multiManifest, 5), multiManifest, multiManifest.stadiums[0].ref.id);
+		draft = rollDraft(draft, multiManifest);
+		draft = addPack(draft, multiManifest);
+		draft = choosePack(draft, 1);
+		const weak = availableCandidates(draft, multiManifest).find(candidate => !star(candidate))!;
+		draft = commitPick(draft, multiManifest, weak.seasonId, weak.eligibleSlots[0] as Slot);
+		while (draft.picks.length < SLOTS.length) {
+			draft = rollDraft(draft, multiManifest);
+			const offered = availableCandidates(draft, multiManifest);
+			const pick = offered.find(candidate => star(candidate)) ?? offered[0];
+			const slot = pick.eligibleSlots.find(s => !draft.picks.some(p => p.slot === s)) as Slot;
+			draft = commitPick(draft, multiManifest, pick.seasonId, slot);
+		}
+		const report = scoutingReport(replayInput(draft), multiManifest, multiValues);
+		expect(report.extraPackBlunder).not.toBeNull();
+		expect(report.extraPackBlunder!.pickNumber).toBe(1);
+		expect(report.extraPackBlunder!.cost).toBeGreaterThanOrEqual(10);
 	});
 });

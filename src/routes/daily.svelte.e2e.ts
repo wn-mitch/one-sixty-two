@@ -21,10 +21,10 @@ async function expectAboveFold(page: Page, controls: Locator[]): Promise<void> {
 }
 
 /** Today's daily drafted to a full roster, taking the n-th legal card each pick until a strategy finishes. */
-function completeDaily(manifest: Manifest, date: string): Draft {
+function completeDaily(manifest: Manifest, date: string, kind: 'classic' | 'event' = 'classic'): Draft {
  for (let strategy = 0; strategy < 40; strategy++) {
   try {
-   let draft = createDailyDraft(manifest, date);
+   let draft = createDailyDraft(manifest, date, kind);
    while (draft.picks.length < SLOTS.length) {
     draft = rollDraft(draft, manifest);
     const legal = availableCandidates(draft, manifest).filter(item => legalSlots(draft, item, manifest).length);
@@ -35,7 +35,7 @@ function completeDaily(manifest: Manifest, date: string): Draft {
    return draft;
   } catch { /* Try the next deterministic strategy. */ }
  }
- throw new Error('No strategy completed today’s daily');
+ throw new Error(`No strategy completed today’s ${kind} daily`);
 }
 
 test('a first visit leads with drafting a team; the daily skips the stadium choice, keeps its own slot and resumes at /daily', async ({ page, request }) => {
@@ -197,4 +197,24 @@ test('opening someone else’s daily replay leaves this device’s teams, reward
  await page.goto('/seasons');
  await expect(page.getByRole('region', { name: /^Daily runs/ })).toHaveCount(0);
  expect(await owned()).toEqual(nothing);
+});
+
+test('the event daily surfaces its theme, joins the event board, and links back to /daily?kind=event', async ({ page, request }) => {
+ const manifest = await currentManifest(request);
+ const date = dailyDate();
+ const draft = completeDaily(manifest, date, 'event');
+ await page.goto('/');
+ const now = new Date().toISOString();
+ await runDeviceSql(page, [
+  { sql: "INSERT INTO daily_runs (date, kind, started_at, updated_at, json) VALUES (?, 'event', ?, ?, ?)", bind: [date, now, now, JSON.stringify({ ...draft, phase: 'lineup' })] }
+ ]);
+ await page.goto('/daily?kind=event');
+ await page.getByRole('button', { name: 'Simulate 162 games', exact: true }).click();
+ await expect(page.locator('#results-heading')).toBeVisible({ timeout: 60_000 });
+ await expect.poll(async () => deviceRows(page, "SELECT submission FROM daily_runs WHERE date = ? AND kind = 'event'", [date]), { timeout: 15_000 }).toEqual([{ submission: 'accepted' }]);
+ await page.goto(`/daily/${date}?kind=event`);
+ await expect(page.getByRole('heading', { name: 'Event leaderboard' })).toBeVisible();
+ await page.locator('.mobile-dock').getByRole('link', { name: 'Back to results' }).click();
+ await expect(page).toHaveURL(/\/daily\?kind=event$/);
+ await expect(page.locator('#results-heading')).toBeVisible({ timeout: 60_000 });
 });

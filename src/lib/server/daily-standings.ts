@@ -225,7 +225,7 @@ async function applySchema(db: DailyDatabase): Promise<void> {
 	}
 }
 
-export async function database(bindings: DailyBindings): Promise<DailyDatabase> {
+export async function database(bindings: Pick<DailyBindings, 'DAILY'>): Promise<DailyDatabase> {
 	const db = bindings.DAILY;
 	if (!db) throw new DailyRequestError(503, 'Daily standings are unavailable.');
 	let ready = migrated.get(db);

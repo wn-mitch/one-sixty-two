@@ -1,4 +1,4 @@
-import type { Candidate, Manifest, PlayerBio, TeamRecord } from './types.ts';
+import { HITTER_SLOTS, POSITIONS, type Candidate, type Manifest, type PlayerBio, type TeamRecord } from './types.ts';
 import type { DraftRulePolicy } from './rules.ts';
 
 /**
@@ -293,7 +293,7 @@ const THEMES: Record<string, Theme | ThemeFamily> = {
 	southpaws: {
 		name: 'Southpaws',
 		summary: 'Lefties only: hitters who bat left-handed (switch hitters count) and pitchers who throw left-handed.',
-		allows: season => season.pitcher ? season.bio?.throws === 'L' : season.bio?.bats === 'L' || season.bio?.bats === 'B'
+		allows: season => (season.hitter && (season.bio?.bats === 'L' || season.bio?.bats === 'B')) || (season.pitcher && season.bio?.throws === 'L')
 	},
 	'rookie-card': {
 		name: 'Rookie Card',
@@ -379,8 +379,8 @@ const THEMES: Record<string, Theme | ThemeFamily> = {
 	}
 };
 
-const FIELD = new Set<string>(['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']);
-const HITTING = new Set<string>([...FIELD, 'DH']);
+const FIELD = new Set<string>(POSITIONS);
+const HITTING = new Set<string>(HITTER_SLOTS);
 /** Team codes of old names and cities; the Colt .45s and Devil Rays share a code with today's name, so they match by name. */
 const THROWBACKS = new Set(['BRO', 'NY1', 'SLA', 'BSN', 'ML1', 'PHA', 'KC1', 'WS1', 'WS2', 'SE1', 'MON', 'FLO', 'CAL', 'ANA']);
 const SHORT_SEASONS = new Set([1981, 1994, 1995, 2020]);
@@ -402,10 +402,13 @@ function resolve(id: string): Theme | null {
 	return variant === undefined ? entry : null;
 }
 
-const resolved = new Map<string, Theme | null>();
+const resolved = new Map<string, Theme>();
 function lookup(id: string): Theme | null {
-	if (!resolved.has(id)) resolved.set(id, resolve(id));
-	return resolved.get(id)!;
+	const cached = resolved.get(id);
+	if (cached) return cached;
+	const found = resolve(id);
+	if (found) resolved.set(id, found);
+	return found;
 }
 
 export type ThemeId = string;

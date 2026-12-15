@@ -120,6 +120,7 @@ export interface CreateCardViewModelInput {
 	mediaStatus?: CardMediaStatus;
 	manifest?: Manifest | null;
 	rankings?: WarRankings | null;
+	blind?: boolean;
 }
 
 const SINGLE_SIZE: CardFamilySize = { k: 11, c: 8, l: 3.4 };
@@ -397,10 +398,11 @@ export function createCardViewModel(input: CreateCardViewModelInput): CardViewMo
 	else if (mediaStatus === 'loading') photoCaption = 'Photo availability loading';
 	else if (mediaStatus === 'unavailable') photoCaption = 'Photo source unavailable';
 	const backWar = role === 'bullpen' ? '' : warText(hasBatting, hasPitching, ranking);
+	const masked = input.blind ? frontStats.map(stat => ({ ...stat, v: '?' })) : frontStats;
 	const front: CardFront = {
 		seasonId: profile.seasonId, era: eraForYear(profile.year), cardRole: role, given: name.given, family: name.family, full: fullName,
 		team, nick: nickname, abbr: profile.teamId || initials(team), year: count(profile.year), pos,
-		st1: frontStats[0], st2: frontStats[1], st3: frontStats[2],
+		st1: masked[0], st2: masked[1], st3: masked[2],
 		photo: cardPhoto?.url ?? '', selectedPhoto: cardPhoto, hasPhoto: !!cardPhoto, noPhoto: !cardPhoto,
 		photoNote: profile.bullpen ? 'Team-season bullpen' : mediaStatus === 'loading' ? 'Photo loading' : mediaStatus === 'unavailable' ? 'Photo source unavailable' : 'No verified photo',
 		caption: photoCaption,
@@ -408,7 +410,8 @@ export function createCardViewModel(input: CreateCardViewModelInput): CardViewMo
 		logoLabel,
 		logoShape,
 		k: roles({ primary: media?.teams[profile.franchiseId]?.color || STOCK, secondary: STOCK }),
-		fin: materialFor(profile.finish ?? finishFor(finishRoleFor(profile.eligibleSlots, slot, role === 'bullpen'), ranking?.battingWAR162, ranking?.pitchingWAR162)),
+		// Finish follows WAR, so a blindfolded card prints as base too.
+		fin: materialFor(input.blind ? 'base' : profile.finish ?? finishFor(finishRoleFor(profile.eligibleSlots, slot, role === 'bullpen'), ranking?.battingWAR162, ranking?.pitchingWAR162)),
 		mediaStatus
 	};
 	const supplemental: Supplemental = profile.bullpen ? {

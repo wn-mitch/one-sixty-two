@@ -14,7 +14,8 @@ pub use anatomy::season_anatomy;
 pub use value::card_value;
 use policy::Policy;
 use rayon::prelude::*;
-use rules::{Card, Pool, Rules, SLOTS};
+use rules::{Card, Pool, Rules, Uniqueness, SLOTS};
+use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
@@ -28,22 +29,41 @@ fn read_json(path: &Path) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum JackpotPool { Gem, Bust }
+
+#[derive(Deserialize)]
+struct ThemeJackpots {
+    guaranteed: usize,
+    chance: f64,
+    size: usize,
+    shortlist: usize,
+    pool: JackpotPool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ThemeFile {
+    data_version: String,
+    unique: Uniqueness,
+    jackpots: ThemeJackpots,
+    allowed: Option<HashSet<String>>,
+}
+
 /// An event theme as `scripts/theme-pool.ts` writes it: what the roster may repeat, the jackpot rules,
 /// and the seasons the theme deals (null for all).
-pub struct Theme { unique: String, bust: bool, allowed: Option<HashSet<String>>, data_version: Value }
+pub struct Theme { unique: Uniqueness, pool: JackpotPool, allowed: Option<HashSet<String>>, data_version: String }
 
 impl Theme {
     fn read(path: &Path, rules: &mut Rules) -> Result<Self, String> {
-        let file = read_json(path)?;
-        let unique = file["unique"].as_str().filter(|value| ["franchise", "pack", "player"].contains(value)).ok_or("theme file has no valid unique")?.to_string();
-        let jackpots = &file["jackpots"];
-        let number = |key: &str| jackpots[key].as_f64().ok_or(format!("theme file has no jackpots.{key}"));
-        rules.guaranteed = number("guaranteed")? as usize;
-        rules.chance = number("chance")?;
-        rules.size = number("size")? as usize;
-        rules.shortlist = number("shortlist")? as usize;
-        let allowed = file["allowed"].as_array().map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect());
-        Ok(Self { unique, bust: jackpots["pool"] == "bust", allowed, data_version: file["dataVersion"].clone() })
+        let text = std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let file: ThemeFile = serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+        rules.guaranteed = file.jackpots.guaranteed;
+        rules.chance = file.jackpots.chance;
+        rules.size = file.jackpots.size;
+        rules.shortlist = file.jackpots.shortlist;
+        Ok(Self { unique: file.unique, pool: file.jackpots.pool, allowed: file.allowed, data_version: file.data_version })
     }
 }
 
@@ -58,8 +78,8 @@ fn load(root: &Path, theme: Option<&Theme>) -> Result<(Pool, Vec<Profile>, ParkR
     let values: HashMap<String, (f64, usize)> = column("seasonId")?.iter().zip(column("valueRuns")?).zip(column("pricedSlot")?)
         .filter_map(|((id, value), slot)| Some((id.as_str()?.to_string(), (value.as_f64()?, SLOTS.iter().position(|name| Some(*name) == slot.as_str())?))))
         .collect();
-    if let Some(theme) = theme { if theme.data_version != manifest["dataVersion"] { return Err("the theme file belongs to another data version (rerun scripts/theme-pool.ts)".into()); } }
-    let pool_key = if theme.is_some_and(|theme| theme.bust) { "bust" } else { "jackpot" };
+    if let Some(theme) = theme { if manifest["dataVersion"].as_str() != Some(theme.data_version.as_str()) { return Err("the theme file belongs to another data version (rerun scripts/theme-pool.ts)".into()); } }
+    let pool_key = if theme.is_some_and(|theme| theme.pool == JackpotPool::Bust) { "bust" } else { "jackpot" };
     let jackpot: HashSet<&str> = manifest[pool_key].as_array().ok_or(format!("manifest has no {pool_key} pool"))?.iter().filter_map(Value::as_str).collect();
     let mut rows: Vec<&Value> = manifest["candidates"].as_array().ok_or("manifest has no candidates")?.iter().filter(|row| {
         let year: i32 = row["seasonId"].as_str().and_then(|id| id.split(':').nth(1)).and_then(|year| year.parse().ok()).unwrap_or(0);
@@ -73,7 +93,7 @@ fn load(root: &Path, theme: Option<&Theme>) -> Result<(Pool, Vec<Profile>, ParkR
     let rankings_pointer = read_json(&root.join("static/rankings/current.json"))?;
     let rankings = read_json(&root.join("static").join(rankings_pointer["manifestUrl"].as_str().ok_or("rankings pointer has no manifestUrl")?.trim_start_matches('/')))?;
     if rankings["dataVersion"] != manifest["dataVersion"] { return Err("WAR rankings belong to another data version (run `npm run data:prepare`)".into()); }
-    let unique = theme.map_or("franchise", |theme| theme.unique.as_str());
+    let unique = theme.map_or(Uniqueness::Franchise, |theme| theme.unique);
     let mut groups: HashMap<String, u32> = HashMap::new();
     let cards = rows.iter().enumerate().map(|(position, row)| {
         let season_id = row["seasonId"].as_str().unwrap().to_string();
@@ -81,9 +101,9 @@ fn load(root: &Path, theme: Option<&Theme>) -> Result<(Pool, Vec<Profile>, ParkR
         let war = [ranking["battingWAR162"].as_f64(), ranking["pitchingWAR162"].as_f64()];
         let (value, priced) = values[&season_id];
         let group_key = match unique {
-            "pack" => format!("{}-{}", row["franchiseId"].as_str().unwrap(), row["decade"]),
-            "player" => position.to_string(),
-            _ => row["franchiseId"].as_str().unwrap().to_string(),
+            Uniqueness::Pack => format!("{}-{}", row["franchiseId"].as_str().unwrap(), row["decade"]),
+            Uniqueness::Player => position.to_string(),
+            Uniqueness::Franchise => row["franchiseId"].as_str().unwrap().to_string(),
         };
         let next = groups.len() as u32;
         let group = *groups.entry(group_key).or_insert(next);
@@ -108,7 +128,7 @@ fn load(root: &Path, theme: Option<&Theme>) -> Result<(Pool, Vec<Profile>, ParkR
     stadiums.sort_by(|a, b| a["ref"]["id"].as_str().cmp(&b["ref"]["id"].as_str()));
     let stadium = &stadiums.first().ok_or("manifest has no stadiums")?["ref"];
     let park = ParkRef { id: stadium["id"].as_str().unwrap().into(), version: stadium["version"].as_str().unwrap().into() };
-    Ok((Pool { cards, jackpot }, profiles, park))
+    Ok((Pool { cards, jackpot, unique }, profiles, park))
 }
 
 fn request(picks: &[(usize, usize, bool)], pool: &Pool, profiles: &[Profile], park: &ParkRef) -> SeasonRequest {

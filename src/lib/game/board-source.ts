@@ -1,5 +1,5 @@
 import { availableCandidates, legalReassignments, legalSlots, rollContains, rollKey } from './draft.ts';
-import { isBlindTheme } from './themes.ts';
+import { isBlindTheme, themeAllows } from './themes.ts';
 import { draftRules } from './rules.ts';
 import { classicRosterView, type RosterMove, type RosterView } from './roster-view.ts';
 import type { Draft, FieldSlot, Manifest, Profile } from './types.ts';
@@ -39,13 +39,25 @@ export interface BoardSource {
 /** Classic's board: the current roll's unused players and franchises, placed straight into open slots. */
 export function classicBoardSource(draft: Draft, manifest: Manifest, pool: readonly Profile[]): BoardSource {
  const roll = draft.currentRoll;
- const bySeason = new Map(manifest.candidates.map(candidate => [candidate.seasonId, candidate]));
- const usedPlayers = new Set(draft.picks.map(pick => bySeason.get(pick.seasonId)?.playerId));
- const usedFranchises = new Set(draft.picks.map(pick => pick.franchiseId));
+ const policy = draftRules(draft.schemaVersion, draft.theme);
+ const allows = themeAllows(manifest, draft.theme);
+ const indexBySeason = new Map(manifest.candidates.map((candidate, index) => [candidate.seasonId, index]));
+ const groupOf = (item: { franchiseId: string; decade: number }) => policy.unique === 'pack' ? `${item.franchiseId}-${item.decade}` : item.franchiseId;
+ const usedPlayers = new Set(draft.picks.map(pick => {
+  const index = indexBySeason.get(pick.seasonId);
+  return index !== undefined ? manifest.candidates[index].playerId : undefined;
+ }));
+ const usedGroups = policy.unique === 'player' ? null : new Set(draft.picks.map(pick => groupOf(pick)));
  const viable = new Set(availableCandidates(draft, manifest).map(candidate => candidate.seasonId));
  const offer = roll ? pool.filter(profile => {
-  const candidate = bySeason.get(profile.seasonId);
-  return !!candidate && rollContains(roll, candidate) && !usedPlayers.has(candidate.playerId) && !usedFranchises.has(candidate.franchiseId);
+  const index = indexBySeason.get(profile.seasonId);
+  if (index === undefined) return false;
+  const candidate = manifest.candidates[index];
+  return profile.year >= policy.minYear && profile.year <= policy.maxYear &&
+   (!allows || allows[index] === 1) &&
+   rollContains(roll, candidate) &&
+   !usedPlayers.has(candidate.playerId) &&
+   (!usedGroups || !usedGroups.has(groupOf(candidate)));
  }) : [];
  return {
   key: `${draft.schemaVersion}:${draft.dataVersion}:${draft.seed}:${draft.picks.map(pick => pick.seasonId).join('|')}:${roll ? rollKey(roll) : ''}`,
@@ -53,14 +65,14 @@ export function classicBoardSource(draft: Draft, manifest: Manifest, pool: reado
   offer,
   groupSeasons: true,
   pickNumber: draft.picks.length + 1,
-  pickCount: draftRules(draft.schemaVersion).slots.length,
+  pickCount: policy.slots.length,
   waiting: roll ? null : 'Roll a franchise and era to open your next player pool.',
   sorts: [],
   blind: isBlindTheme(draft.theme),
   viable: seasonId => viable.has(seasonId),
   destinations: seasonId => {
-   const candidate = bySeason.get(seasonId);
-   return candidate ? legalSlots(draft, candidate, manifest) : [];
+   const index = indexBySeason.get(seasonId);
+   return index !== undefined ? legalSlots(draft, manifest.candidates[index], manifest) : [];
   },
   benches: () => false,
   moves: seasonId => legalReassignments(draft, manifest, seasonId)

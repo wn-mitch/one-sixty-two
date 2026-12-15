@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { materialFor } from '../cards/finish.ts';
 	import FlipIcon from '../cards/FlipIcon.svelte';
 	import { onMount, tick } from 'svelte';
 	import Card from '../cards/Card.svelte';
@@ -99,7 +98,7 @@
 		if (bench) placed.push({ label: 'Bench', target: null, bench: true });
 		return placed;
 	});
-	const printed = $derived(createCardViewModel({
+	const card = $derived(createCardViewModel({
 		profile,
 		slot: assignedSlot ?? null,
 		war,
@@ -107,11 +106,9 @@
 		rankings,
 		manifest,
 		media,
-		mediaStatus
+		mediaStatus,
+		blind
 	}));
-	const hide = (stat: typeof printed.st1) => ({ ...stat, v: '?' });
-	// Finish follows WAR, so a blindfolded card prints as base too.
-	const card = $derived(blind ? { ...printed, st1: hide(printed.st1), st2: hide(printed.st2), st3: hide(printed.st3), fin: materialFor('base') } : printed);
 	const rankingStatus = $derived.by(() => {
 		if (blind || card.cardRole === 'bullpen' || card.st1.v !== '—') return null;
 		if (rankingLoading) return 'WAR/162 is loading. Drafting remains available.';
@@ -212,9 +209,11 @@
 					{/each}
 				</span>
 				{#if legalSlots !== undefined && !available.length && !bench}<span class="no-open-position">No open position</span>{/if}
-				<button type="button" class="draft-turn" aria-label="Turn over" title="Flip card over" aria-pressed={turned} onclick={() => turned = !turned}>
-					<FlipIcon />
-				</button>
+				{#if !blind}
+					<button type="button" class="draft-turn" aria-label="Turn over" title="Flip card over" aria-pressed={turned} onclick={() => turned = !turned}>
+						<FlipIcon />
+					</button>
+				{/if}
 			</div>
 		{:else}
 			<div class="season-row">

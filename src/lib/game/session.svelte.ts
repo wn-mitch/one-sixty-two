@@ -11,7 +11,7 @@ import { deviceToken, loadDailyStandings, saveBoardName, savedBoardName, type Da
 import { loadMonthly, monthOf } from './monthly.ts';
 import { submitStadiumRun, type StadiumStandingsView } from './stadium-standings.ts';
 import { clearCompletedDraft, DAILY_STORAGE_NOTICE, persistDraft, restoreDaily, restoreDraft, RESUME_NOTICE, type DailyRun, type Restore, type SavedPhase } from './persistence.ts';
-import { dailyDate, dailyKind, dailyLabel, dailyStadium, type DailyKind } from './daily.ts';
+import { dailyDate, dailyKind, dailyLabel, dailyStadium, eventTheme, type DailyKind } from './daily.ts';
 import { isBustTheme, theme } from './themes.ts';
 import { deviceDb, storageNotice } from '../storage/db.ts';
 import { newSeed } from './random.ts';
@@ -414,7 +414,7 @@ export class Session {
  get eventTheme(): { name: string; summary: string } | null {
   const date = this.event?.date;
   if (!date || !this.manifest) return null;
-  return theme(createDailyDraft(this.manifest, date, 'event').theme!);
+  return theme(eventTheme(date));
  }
  /** Reads today's dailies from the device: on load, on returning home, and when the day turns over. */
  async refreshDaily(): Promise<void> {

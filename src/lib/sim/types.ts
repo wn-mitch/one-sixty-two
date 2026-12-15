@@ -87,7 +87,7 @@ export interface GameResult {
 }
 export interface SeasonInput {
  schemaVersion: ReplaySchemaVersion; modelVersion: typeof MODEL_VERSION; rulesVersion: typeof RULES_VERSION;
- seed: number; homeStadium: ParkRef; roster: { profile: Profile; slot: Slot }[]; battingOrder: string[]; starterOrder: string[];
+ seed: number; theme?: string; homeStadium: ParkRef; roster: { profile: Profile; slot: Slot }[]; battingOrder: string[]; starterOrder: string[];
  /** Roles for CL, then RP1 onward. */
  reliefRoles: ReliefAssignment[]; data: SimulationData;
 }

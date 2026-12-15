@@ -94,7 +94,7 @@
 			<p>A collected team bullpen card has no individual WAR; its included and excluded pitcher-seasons remain visible in its card details.</p>
 
 			<h3>What the ranking is not</h3>
-			<p>WAR/162 describes a card; it never boosts a player during a game. It also sets each card’s visual finish (Base, Foil, Emboss, or Gem). Fielding strength comes separately from position-specific defensive stats (<code>fld162</code>). Shortened seasons are not extrapolated, missing values show as unavailable rather than zero, and incomplete latest-year data is left out.</p>
+			<p>WAR/162 describes a card; it never boosts a player during a game. It also sets each card’s visual finish (Base, Foil, Emboss, or Gem). Fielding strength comes separately from position-specific defensive stats (<code>fld162</code>). Missing values show as unavailable rather than zero, and incomplete latest-year data is left out.</p>
 
 			<div class="ranking-source">
 				<dl>

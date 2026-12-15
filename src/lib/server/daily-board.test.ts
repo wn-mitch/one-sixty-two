@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDailyDraft } from '../game/draft.ts';
+import { eventTheme } from '../game/daily.ts';
 import type { Draft, Replay } from '../game/types.ts';
 import { approveName, banName, BOARD_SIZE, dailyBoard, reportName, verifyBoard } from './daily-board.ts';
 import { submitDaily, type DailyBindings, type DailyRecord } from './daily-standings.ts';
@@ -149,6 +150,35 @@ describe('daily board', () => {
 		// Future submissions using the banned name or a leetspeak variant are refused as Anonymous.
 		expect(await submit(bindings, replay, 5, 120, { name: 'B4dN4me' })).toMatchObject({ name: null, nameAccepted: false, nameRefusal: 'blocked' });
 		await expect(banName(bindings, DATE, 'nothex')).rejects.toMatchObject({ status: 400 });
+		await expect(banName(bindings, DATE, '0'.repeat(16))).rejects.toMatchObject({ status: 404 });
+	});
+
+	it('isolates verifyBoard, dailyBoard, and reportName between classic and event runs on the same day', async () => {
+		const { sqlite, bindings } = setup();
+		const farmDate = Array.from({ length: 365 }, (_, day) => new Date(Date.UTC(2026, 9, 1 + day)).toISOString().slice(0, 10)).find(date => eventTheme(date) === 'farm-system')!;
+		const noon = new Date(`${farmDate}T16:00:00Z`);
+		const classicDraft = complete(createDailyDraft(manifest, farmDate), 0);
+		const eventDraft = complete(createDailyDraft(manifest, farmDate, 'event'), 0);
+		truth.set(keyOf(classicDraft), record(122));
+		truth.set(keyOf(eventDraft), record(104));
+		const classicReplay = await stored(bindings, classicDraft);
+		const eventReplay = await stored(bindings, eventDraft);
+
+		await submitDaily(bindings, farmDate, { replayId: classicReplay, token: token(1), record: record(122), name: 'ClassicOne' }, noon, 'classic');
+		const { entry: eventEntry } = await submitDaily(bindings, farmDate, { replayId: eventReplay, token: token(1), record: record(104), name: 'EventOne' }, noon, 'event');
+		// Device 2 plays classic only and tries to report the event entry; the report must not count.
+		await submitDaily(bindings, farmDate, { replayId: classicReplay, token: token(2), record: record(122) }, noon, 'classic');
+		await reportName(bindings, farmDate, { entry: eventEntry, token: token(2) }, noon);
+		expect(sqlite.prepare('SELECT COUNT(*) AS n FROM name_reports').get()).toEqual({ n: 0 });
+
+		// Verifying the event board settles only the event row and leaves classic unverified.
+		expect(await verifyBoard(bindings, farmDate, 10, noon, 'event')).toBe(1);
+		expect(sqlite.prepare('SELECT kind, status FROM daily_submissions WHERE device = (SELECT device FROM daily_submissions WHERE entry = ?) ORDER BY kind').all(eventEntry)).toEqual([
+			{ kind: 'classic', status: 'unverified' },
+			{ kind: 'event', status: 'verified' }
+		]);
+		expect((await dailyBoard(bindings, farmDate, 'event')).board.map(row => [row.name, row.wins])).toEqual([['EventOne', 104]]);
+		expect((await dailyBoard(bindings, farmDate, 'classic')).board).toEqual([]);
 	});
 
 	it('takes a refused name as Anonymous and lets the device try another that day, but keeps an accepted one', async () => {

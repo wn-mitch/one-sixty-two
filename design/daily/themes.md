@@ -13,7 +13,7 @@ Non-goals: comparing scores across themed days, a monthly themed-day ladder, and
 ## Schedule and standings
 
 - **Every day has two dailies: the classic daily and the event.** The classic daily is unchanged. The event is a second run with its own seed derived from the date, one attempt per device, played under the day's theme.
-- **The event's seed picks the theme** at random from the built themes. Repeats are allowed. A theme with variants (Time Capsule's decade, Rivalry Week's pair, Dynasty Day's franchise) counts once in the pick, and the same seed picks the variant.
+- **The event's seed picks the theme** at random from the built themes. Repeats are allowed. A theme with variants (Time Capsule's decade, Rivalry Week's pair, Dynasty Day's franchise) counts once in the pick, and the same seed picks the variant (except Birthday Month, which takes its month from the calendar date).
 - **The theme is stored in the draft and the replay.** The Worker's verification and replay playback read it from there instead of working it out from the date again, so adding a theme later never changes a past day.
 - **Themes are a surprise.** The game never shows upcoming themes. The client computes the seed from the date, so a determined player could predict future themes, and that is accepted.
 - **The event has only its own day board.** Its percentile, curve and named board rank raw wins the way the classic daily's do. Everyone played the same theme, so raw wins compare fairly and no par or bot baseline is needed. The event feeds no monthly total.
@@ -39,7 +39,7 @@ These change which franchise-decade packs can roll.
 
 | Theme | Rule | Notes |
 | --- | --- | --- |
-| Report Card | Team or city starts with A to D (there's no F) | Large pool |
+| Report Card | Team or city starts with A, B, C, D or F | Large pool |
 | Animal Kingdom | Cardinals, Orioles, Blue Jays, Marlins, Rays, Cubs, Tigers, Diamondbacks | Rays count through their Devil Rays years |
 | Junior Circuit / Senior Circuit | AL-only or NL-only, by the season's league | Two variants. The Astros count as NL through 2012 and the Brewers as AL through 1997 |
 | Time Capsule | Every pack from one decade, 1950s to 2020s | Eight variants |
@@ -120,7 +120,7 @@ These hide some seasons inside packs.
 | T06: Stat, team-result and biography fields (implemented) | The remaining card filters, one field at a time; Mendoza Line with bust packs |
 | T07: Display themes (implemented) | Blindfolded and Bullpen Day |
 
-Each step adds its themes to the pick. Before a theme joins, a few native drafts under its rules should show that it can fill a legal roster: `node scripts/theme-pool.ts <theme id> > theme.json` writes the theme's allowed seasons, roster rule and jackpot list, and `just draft-spread vorp 1 20 --theme theme.json` drafts under it. Every built theme fills a legal roster under its rule; the T06 and T07 themes all keep Classic's one-per-franchise rule.
+Each step adds its themes to the pick. Before a theme joins, a few native drafts under its rules should show that it can fill a legal roster: `node scripts/theme-pool.ts <theme id> > theme.json` writes the theme's allowed seasons, roster rule and jackpot list, and `just draft-spread vorp 1 20 --theme theme.json` drafts under it. Every built theme fills a legal roster under its rule; the T06 and T07 themes keep Classic's one-per-franchise rule except Mendoza Line, which repeats a franchise from another decade (`unique: 'pack'`).
 
 ## Rejected
 

@@ -49,7 +49,7 @@ export function buildBios(tables: Tables, candidates: readonly Profile[]): { pla
 			...(first && first === last ? { alliterative: true as const } : {})
 		};
 	}
-	const codes = new Set(candidates.map(profile => profile.seasonId.split(':').slice(1).filter((_, index) => index !== 1).join(':')));
+	const codes = new Set(candidates.map(profile => `${profile.year}:${profile.teamId}`));
 	const teams: Record<string, TeamRecord> = {};
 	for (const row of tables.Teams) {
 		const key = `${row.yearID}:${row.teamID}`;

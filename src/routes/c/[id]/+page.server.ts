@@ -8,12 +8,13 @@ import {
 } from '#lib/server/share-images.ts';
 import { sitePreviewImage } from '#lib/share/site-preview.ts';
 import { article } from '#lib/article.ts';
+import { dailyKind, type DailyKind } from '#lib/game/daily.ts';
 import { loadCurrentDataVersion, loadReplay } from '#lib/server/replays.ts';
 
-/** Whether the challenger's season was a daily run; a replay that no longer loads answers with Classic. */
-async function isDaily(replayId: string): Promise<boolean> {
-	try { return (await loadReplay(env.REPLAYS, replayId, await loadCurrentDataVersion(env.ASSETS))).daily !== undefined; }
-	catch { return false; }
+/** Which daily run the challenger played, if any; a replay that no longer loads answers with Classic. */
+async function challengeDailyKind(replayId: string): Promise<DailyKind | null> {
+	try { return dailyKind(await loadReplay(env.REPLAYS, replayId, await loadCurrentDataVersion(env.ASSETS))); }
+	catch { return null; }
 }
 
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
@@ -23,7 +24,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const generic = {
 		replayId,
 		record: null,
-		daily: false,
+		daily: null as DailyKind | null,
 		title: 'Challenge | 162-0',
 		description: 'Draft a historical roster, play 162 games, then take on this club in a best-of-five.',
 		canonical,
@@ -38,7 +39,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		return {
 			replayId: publication.replayId,
 			record: { wins, losses },
-			daily: await isDaily(publication.replayId),
+			daily: await challengeDailyKind(publication.replayId),
 			title: `Beat ${wins}-${losses} | 162-0`,
 			description: `Draft your own club, play 162 games, then take on this ${wins}-${losses} club in a best-of-five.`,
 			canonical,

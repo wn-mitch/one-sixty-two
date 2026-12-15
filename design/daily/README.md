@@ -10,7 +10,7 @@ This document specifies the daily run's shared standings and the scouting grade.
 
 Non-goals: accounts, prizes beyond cosmetic honours, and protection against a determined cheater on the percentile. The percentile trusts the client; the boards show verified runs only.
 
-The one cross-day ladder is the monthly Ball Knower board: total wins over each device's best 10 verified dailies of the calendar month, ties broken on runs scored, then fewest allowed, ranked once a device has 10 counted days. Until anyone has 10, a preliminary board ranks every device on its totals so far. A finished month's top 25 earn a dated honour plaque for their share images. To keep it honest every run is checked while its day is live, not only the day's top N. The proposed [themed dailies](themes.md) add a second, themed daily each day with its own board; Ball Knower keeps counting the classic daily only.
+The one cross-day ladder is the monthly Ball Knower board: total wins over each device's best 10 verified dailies of the calendar month, ties broken on runs scored, then fewest allowed, ranked once a device has 10 counted days. Until anyone has 10, a preliminary board ranks every device on its totals so far. A finished month's top 25 earn a dated honour plaque for their share images. To keep it honest every run is checked while its day is live, not only the day's top N. The [themed dailies](themes.md) add a second, themed daily each day with its own board; Ball Knower keeps counting the classic daily only.
 
 ## Trust model
 
@@ -140,16 +140,16 @@ The bands come from 300 native drafts per policy over 10 seasons each (`just dra
 
 `just draft-spread` reports `edge` against the greedy draft of the same seed for every roster. `SCOUTING_BANDS` in `src/lib/game/scouting.ts` holds the bands; refit them when card values or draft rules change.
 
-The pack-efficiency line (share of each pick's best available value captured, runs left on the table) and the best-pick, left-on-the-table and extra-pack callouts stay per pick.
+The best-pick, left-on-the-table and extra-pack callouts stay per pick, while the summary line shows `scoutEdgeText(E)` instead of pack efficiency.
 
-Rejected: **field ownership**, the share of the day's runs that rostered each card. Only the first roll of a daily is identical for everyone, so ownership mostly measures pack luck rather than choice, and it needs a minimum sample before it means anything. The pack-relative scouting grade measures choice alone.
+Rejected: **field ownership**, the share of the day's runs that rostered each card. Only the first roll of a daily is identical for everyone, so ownership mostly measures pack luck rather than choice, and it needs a minimum sample before it means anything. The greedy-draft scouting grade measures choice alone.
 
 Rejected: **a shared daily deck** that deals every player the same franchise order. With one season seed per day, drafters who take the best card from identical packs converge on identical rosters and identical records, and the board fills with ties. The current dealing lets each pick reshape later packs, which keeps rosters apart.
 
 ## Surfaces
 
-- **Daily Results**: the record, "Top X% of N daily runs so far", the distribution curve with the run marked, the scouting label with `E` (for example "+38 runs vs. best-card drafting"), the run's board place once verified (or the top-25 waiting note), an optional board name field while the run has no accepted name, and a link to the board. There is no per-pick breakdown: showing which card was the obvious one and how much value each pick gave up would teach the value model and make drafting more solvable.
-- **Classic Results**: the scouting label only.
+- **Daily Results**: the record, "Top X% of N daily runs so far", the distribution curve with the run marked, the scouting label with `E` (for example "+38 runs vs. best-card drafting") and per-pick callouts, the run's board place once verified (or the top-25 waiting note), an optional board name field while the run has no accepted name, and a link to the board.
+- **Classic Results**: the scouting label, `E`, and per-pick callouts.
 - **Home daily tile**: after completion, today's percentile, a link to the board and the countdown to the next daily. Before completion, the current number of runs.
 - **Board page** (`/daily/{date}`): the day's curve and the named board (place, name or Anonymous, record and run differential, copies of the roster, replay link), for today and earlier retained dates. The device's own row is marked; a device with its own counted run sees Report on other named rows while the day is live.
 - **Share artwork**: the scouting label only. It is deterministic. Percentile and distribution change during the day and would be wrong in an immutable PNG.

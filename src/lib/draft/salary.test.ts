@@ -78,4 +78,22 @@ describe('draft salary table', () => {
   const line = unknown.method.market.hitter;
   expect(unknown.salary[at('great')]).toBe(SALARY_METHOD.minSalary + Math.round(SALARY_METHOD.pricePerRun * Math.max(0, line.intercept)));
  });
+
+ it('prints sim-derived WAR/162 anchored to each role mean and derives finish from it', () => {
+  // great has lower public WAR (1) than good (3), yet prints higher sim WAR/162 because modeled value leads.
+  expect(table.battingWAR162[at('great')]!).toBeGreaterThan(table.battingWAR162[at('good')]!);
+  expect(table.battingWAR162[at('good')]!).toBeGreaterThan(table.battingWAR162[at('average')]!);
+  expect(table.pitchingWAR162[at('ace')]!).toBeGreaterThan(table.pitchingWAR162[at('arm')]!);
+  expect(table.pitchingWAR162[at('arm')]!).toBeGreaterThan(table.pitchingWAR162[at('gopher')]!);
+  // Role mean of printed WAR/162 matches the published role mean (warOffset shifts without re-ordering).
+  const starters = ['ace', 'arm', 'gopher'];
+  const printedMean = starters.reduce((sum, id) => sum + table.pitchingWAR162[at(id)]!, 0) / starters.length;
+  const publicMean = starters.reduce((sum, id) => sum + WAR[id], 0) / starters.length;
+  expect(printedMean).toBeCloseTo(publicMean, 1);
+  expect(typeof table.method.warOffset.hitter).toBe('number');
+  expect(typeof table.method.warOffset.starter).toBe('number');
+  // Finish follows sim WAR/162 rather than public WAR.
+  const tierOrder = { base: 0, foil: 1, emboss: 2, gem: 3 } as const;
+  expect(tierOrder[table.finish[at('great')]]).toBeGreaterThanOrEqual(tierOrder[table.finish[at('good')]]);
+ });
 });

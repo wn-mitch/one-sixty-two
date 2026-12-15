@@ -270,7 +270,7 @@ export function validateTeam(team: TeamInput): void {
 export function validateSeason(input: SeasonInput): void {
  if (!Number.isInteger(input.seed) || input.seed < 0 || input.seed > 0xffffffff) throw new Error('Invalid simulation seed');
  if (input.schemaVersion !== CURRENT_REPLAY_SCHEMA_VERSION) throw new Error('Season schema is incompatible');
- const policy = draftRules(input.schemaVersion);
+ const policy = draftRules(input.schemaVersion, input.theme);
  if (input.modelVersion !== MODEL_VERSION || input.modelVersion !== policy.modelVersion || input.rulesVersion !== RULES_VERSION) {
   throw new Error('Season model is incompatible');
  }
@@ -283,8 +283,11 @@ export function validateSeason(input: SeasonInput): void {
   policy.slots.some(slot => !rosterSlots.includes(slot))) {
   throw new Error(`Season requires ${rosterSize} distinct selections and policy slots`);
  }
- if (new Set(input.roster.map(pick => pick.profile.franchiseId)).size !== rosterSize) {
+ if (policy.unique === 'franchise' && new Set(input.roster.map(pick => pick.profile.franchiseId)).size !== rosterSize) {
   throw new Error('Season requires distinct franchises');
+ }
+ if (policy.unique === 'pack' && new Set(input.roster.map(pick => `${pick.profile.franchiseId}-${Math.floor(pick.profile.year / 10) * 10}`)).size !== rosterSize) {
+  throw new Error('Season requires distinct franchise-decade packs');
  }
  for (const { profile, slot } of input.roster) {
   if (!policy.slots.includes(slot) || !profile.eligibleSlots.includes(slot) ||

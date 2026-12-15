@@ -134,7 +134,7 @@ export async function reportName(bindings: DailyBindings, date: string, body: un
 /** Clears a board name from moderation: deletes its reports and shows it again if reports held it. A hidden name stays hidden. */
 export async function approveName(bindings: Pick<DailyBindings, 'DAILY'>, date: string, entry: string): Promise<void> {
 	if (!isDailyDate(date) || !/^[0-9a-f]{16}$/.test(entry)) throw new DailyRequestError(400, 'The entry is invalid.');
-	const db = await database(bindings as DailyBindings);
+	const db = await database(bindings);
 	await db.batch([
 		db.prepare('DELETE FROM name_reports WHERE date = ? AND entry = ?').bind(date, entry),
 		db.prepare("UPDATE daily_submissions SET name_state = 'shown' WHERE date = ? AND entry = ? AND name_state = 'held'").bind(date, entry)
@@ -144,10 +144,11 @@ export async function approveName(bindings: Pick<DailyBindings, 'DAILY'>, date: 
 /** Hides a board name, clears its reports, and adds the name to the `name_rules` blocklist without banning the device. */
 export async function banName(bindings: Pick<DailyBindings, 'DAILY'>, date: string, entry: string): Promise<void> {
 	if (!isDailyDate(date) || !/^[0-9a-f]{16}$/.test(entry)) throw new DailyRequestError(400, 'The entry is invalid.');
-	const db = await database(bindings as DailyBindings);
+	const db = await database(bindings);
 	const row = await db.prepare('SELECT name FROM daily_submissions WHERE date = ? AND entry = ?')
 		.bind(date, entry).first<{ name: string | null }>();
-	const term = row?.name ? normalizeName(row.name).toLowerCase() : '';
+	if (!row) throw new DailyRequestError(404, 'Entry not found.');
+	const term = row.name ? normalizeName(row.name).toLowerCase() : '';
 	await db.batch([
 		db.prepare('DELETE FROM name_reports WHERE date = ? AND entry = ?').bind(date, entry),
 		db.prepare("UPDATE daily_submissions SET name_state = 'hidden' WHERE date = ? AND entry = ?").bind(date, entry),

@@ -9,7 +9,11 @@ if (response.status === 404) {
 } else if (!response.ok) {
 	throw new Error(`[deploy] Could not read production's schema version (${response.status}).`);
 } else {
-	const { schema } = await response.json() as { schema: number };
+	const body = await response.json() as { schema?: unknown };
+	const schema = body?.schema;
+	if (typeof schema !== 'number' || !Number.isInteger(schema)) {
+		throw new Error(`[deploy] Invalid production schema response: ${JSON.stringify(schema)}.`);
+	}
 	if (SCHEMA_VERSION < schema) {
 		console.error(`[deploy] This build migrates device saves to schema ${SCHEMA_VERSION}, but ${origin} is already at ${schema}.`);
 		console.error('[deploy] Returning players could not open their saves. Rebase onto the release that added the newer migrations.');

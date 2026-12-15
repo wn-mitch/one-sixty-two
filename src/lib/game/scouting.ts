@@ -92,7 +92,6 @@ export function greedyRuns(replay: Replay, manifest: Manifest, cards: ReadonlyMa
 
 /** The scouting grade of a complete replay; `cards` holds every draftable card's value. */
 export function scoutingReport(replay: Replay, manifest: Manifest, cards: ReadonlyMap<string, CardValue>): ScoutingReport {
-	const values = new Map([...cards].map(([seasonId, card]) => [seasonId, card.valueRuns]));
 	let sumTaken = 0, sumBest = 0, nailed = 0;
 	let bestOptimal: ScoutingFind | null = null;
 	let biggestMiss: ScoutingMiss | null = null;
@@ -101,13 +100,13 @@ export function scoutingReport(replay: Replay, manifest: Manifest, cards: Readon
 	for (let i = 0; i < allOffers.length; i++) {
 		const { seasonId, slot, offered, extraPack, originalOffered } = allOffers[i];
 		const pickNumber = i + 1;
-		const taken = values.get(seasonId);
+		const taken = cards.get(seasonId)?.valueRuns;
 		if (taken === undefined) throw new Error(`No card value for ${seasonId}`);
 		let bestId = seasonId;
 		let bestValue = taken;
 		let secondValue = -Infinity;
 		for (const candidate of offered) {
-			const candidateValue = values.get(candidate.seasonId);
+			const candidateValue = cards.get(candidate.seasonId)?.valueRuns;
 			if (candidateValue === undefined) continue;
 			if (candidateValue > bestValue) {
 				secondValue = bestValue;
@@ -132,9 +131,9 @@ export function scoutingReport(replay: Replay, manifest: Manifest, cards: Readon
 		}
 		if (extraPack && originalOffered.length) {
 			let origBestId = originalOffered[0].seasonId;
-			let origBestValue = values.get(origBestId) ?? -Infinity;
+			let origBestValue = cards.get(origBestId)?.valueRuns ?? -Infinity;
 			for (const candidate of originalOffered) {
-				const candidateValue = values.get(candidate.seasonId) ?? -Infinity;
+				const candidateValue = cards.get(candidate.seasonId)?.valueRuns ?? -Infinity;
 				if (candidateValue > origBestValue) {
 					origBestValue = candidateValue;
 					origBestId = candidate.seasonId;

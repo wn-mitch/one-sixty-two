@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { classicBoardSource } from './board-source.ts';
 import { availableCandidates, commitPick, createDailyDraft, legalSlots, replayInput, rollDraft, validateReplay } from './draft.ts';
 import { isTheme, themeAllows, themeFor } from './themes.ts';
 import { randomStream } from './random.ts';
 import { syntheticStadiumSummaries } from '../sim/fixtures.ts';
-import { SLOTS, type Candidate, type Draft, type Manifest, type PlayerBio } from './types.ts';
+import { SLOTS, type Candidate, type Draft, type Manifest, type PlayerBio, type Profile, type Slot } from './types.ts';
 
 function manifestOf(candidates: Candidate[], jackpot: string[] = []): Manifest {
  const franchiseIds = [...new Set(candidates.map(candidate => candidate.franchiseId))];
@@ -125,6 +126,10 @@ describe('daily themes', () => {
   expect(dealt('journeyman')).toBe('b');
   // These are all hitters: a switch hitter counts, a lefty arm alone doesn't.
   expect(dealt('southpaws')).toBe('ad');
+  // A two-way player who bats left and throws right still qualifies as a hitter in Southpaws.
+  const twoWay = season('ohtani:2023:AL:ANA', 'LAA', ['DH', 'SP1']);
+  const twoWayData = { ...manifestOf([twoWay]), players: { ohtani: { ...bio, bats: 'L' as const, throws: 'R' as const } } };
+  expect(themeAllows(twoWayData, 'southpaws')![0]).toBe(1);
   expect(dealt('passport-stamp')).toBe('d');
   expect(dealt('lovable-losers')).toBe('ab');
   expect(dealt('postseason:champions')).toBe('cd');
@@ -145,5 +150,59 @@ describe('daily themes', () => {
   expect(isTheme('circuit')).toBe(false);
   expect(isTheme('farm-system:AL')).toBe(false);
   expect(isTheme('dynasty-day:XYZ')).toBe(false);
+ });
+
+ it('completes a unique: player theme (Dynasty Day) and exposes repeat-franchise offers through classicBoardSource', () => {
+  const yankees = SLOTS.map((slot, index) => season(`nyy${index}:1975:AL:NYA`, 'NYY', [slot]));
+  const redSox = [season('bos0:1975:AL:BOS', 'BOS', ['C'])];
+  const data = manifestOf([...yankees, ...redSox]);
+  const profiles: Profile[] = data.candidates.map(candidate => ({
+   seasonId: candidate.seasonId, playerId: candidate.playerId, displayName: candidate.playerId,
+   year: 1975, league: 'AL', teamId: candidate.franchiseId === 'NYY' ? 'NYA' : 'BOS',
+   franchiseId: candidate.franchiseId, historicalTeam: candidate.franchiseId,
+   decade: candidate.decade, eligibleSlots: candidate.eligibleSlots
+  } as unknown as Profile));
+
+  let draft: Draft = { ...createDailyDraft(data, '2026-10-17', 'event'), theme: 'dynasty-day:NYY' };
+  for (let pick = 0; pick < SLOTS.length; pick++) {
+   draft = rollDraft(draft, data);
+   const source = classicBoardSource(draft, data, profiles);
+   // Every rolled pack offers only allowed NYY seasons and never empties after the first NYY pick.
+   expect(source.offer.length).toBeGreaterThan(0);
+   expect(source.offer.every(profile => profile.franchiseId === 'NYY')).toBe(true);
+   const chosen = source.offer.find(profile => source.viable(profile.seasonId))!;
+   expect(chosen).toBeDefined();
+   draft = commitPick(draft, data, chosen.seasonId, source.destinations(chosen.seasonId)[0] as Slot);
+  }
+  expect(draft.picks).toHaveLength(SLOTS.length);
+  expect(validateReplay(replayInput(draft), data).picks).toEqual(draft.picks);
+ });
+
+ it('handles witness repair, augmenting-path fallback, and dead-end rejection on a tight pool', () => {
+  const fixed = SLOTS.slice(2).map((slot, index) => season(`fix${index}:1980:AL:T${index}`, `F${index + 10}`, [slot]));
+  const baseDraft: Draft = {
+   ...createDailyDraft(manifestOf(fixed), '2026-10-17', 'event'),
+   theme: 'farm-system',
+   picks: fixed.map((item, index) => ({
+    slot: SLOTS[index + 2], seasonId: item.seasonId, franchiseId: item.franchiseId, decade: item.decade
+   }))
+  };
+  // With p0(NYY: C,1B), p1(BOS: C), p2(LAD: 1B): p0 is viable at both C and 1B via witness repair / swap.
+  const swapData = manifestOf([
+   ...fixed,
+   season('p0:1980:AL:NYA', 'NYY', ['C', '1B']),
+   season('p1:1980:AL:BOS', 'BOS', ['C']),
+   season('p2:1980:AL:LAD', 'LAD', ['1B'])
+  ]);
+  expect(legalSlots(baseDraft, swapData.candidates.find(c => c.seasonId === 'p0:1980:AL:NYA')!, swapData)).toEqual(['C', '1B']);
+  // Without p1(BOS: C), taking pdead(NYY: 1B) consumes NYY and blocks p0(NYY: C,1B), leaving nobody for C.
+  const deadData = manifestOf([
+   ...fixed,
+   season('p0:1980:AL:NYA', 'NYY', ['C', '1B']),
+   season('p2:1980:AL:LAD', 'LAD', ['1B']),
+   season('pdead:1980:AL:NYA', 'NYY', ['1B'])
+  ]);
+  expect(legalSlots(baseDraft, deadData.candidates.find(c => c.seasonId === 'p0:1980:AL:NYA')!, deadData)).toEqual(['C']);
+  expect(legalSlots(baseDraft, deadData.candidates.find(c => c.seasonId === 'pdead:1980:AL:NYA')!, deadData)).toEqual([]);
  });
 });

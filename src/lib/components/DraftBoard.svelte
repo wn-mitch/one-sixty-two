@@ -170,9 +170,9 @@
  const inspectedProfile = $derived(inspectedSeasonId ? rosterBySeason.get(inspectedSeasonId) : undefined);
  const seasonChoices = $derived([...selectionChoices].sort((a, b) => a.year - b.year || compareId(a.seasonId, b.seasonId)));
  const preview = $derived(selectedProfile && pendingSlot && !movingSeasonId ? { profile: selectedProfile, slot: pendingSlot === 'bench' ? null : pendingSlot } : null);
- const selectedCard = $derived(selectedProfile ? createCardViewModel({ profile: selectedProfile, manifest, media, mediaStatus, rankings }) : null);
+ const selectedCard = $derived(!source.blind && selectedProfile ? createCardViewModel({ profile: selectedProfile, manifest, media, mediaStatus, rankings }) : null);
  const inspectedPlace = $derived(inspectedSeasonId ? placeOf(inspectedSeasonId) : undefined);
- const inspectedCard = $derived(inspectedProfile ? createCardViewModel({ profile: inspectedProfile, slot: inspectedPlace === 'bench' ? null : inspectedPlace, manifest, media, mediaStatus, rankings }) : null);
+ const inspectedCard = $derived(!source.blind && inspectedProfile ? createCardViewModel({ profile: inspectedProfile, slot: inspectedPlace === 'bench' ? null : inspectedPlace, manifest, media, mediaStatus, rankings }) : null);
  const draftBrowseKey = $derived(source.key);
  const rosterSlots = $derived(source.roster.slots);
  const occupiedSlots = $derived(new Set(source.roster.placed.keys()));
@@ -463,11 +463,12 @@
   }
   if (movingSeasonId) {
    if (occupant?.seasonId === movingSeasonId) {
-    inspectRoster(occupant.seasonId, nextTrigger, false);
+    if (source.blind) cancelMove();
+    else inspectRoster(occupant.seasonId, nextTrigger, false);
     return;
    }
    if (occupant && !source.roster.movable(slot)) {
-    inspectRoster(occupant.seasonId, nextTrigger, false);
+    if (!source.blind) inspectRoster(occupant.seasonId, nextTrigger, false);
     return;
    }
    const destination = moveTargets.find(target => target.slot === slot);
@@ -478,6 +479,10 @@
   }
   if (occupant) {
    const movable = source.roster.movable(slot);
+   if (source.blind) {
+    if (movable) beginMove(occupant.seasonId, nextTrigger);
+    return;
+   }
    if (movable && appSettings.rosterFirstClick === 'move') beginMove(occupant.seasonId, nextTrigger);
    else inspectRoster(occupant.seasonId, nextTrigger, movable);
    return;
@@ -697,7 +702,7 @@
 <svelte:window onpointerdowncapture={trackInspectionPointer} onkeydowncapture={closeInspectionOnEscape} onkeyup={clearInspectionEscape} onclick={deselectOutsideCard} />
 
 {#snippet fieldHeader()}
- {@const sheetTabs = (!cardsWide && !!selectedProfile) || !!pile}
+ {@const sheetTabs = (!cardsWide && !!selectedProfile && !source.blind) || !!pile}
  <div class="field-header" class:sheet-tabs={sheetTabs}>
   <div class:sr-only={sheetTabs}>
    <div class="field-title"><h2 bind:this={fieldHeading} tabindex="-1">Your field <span class="sr-only">{picked} of {pickTotal} picked</span></h2>
@@ -708,7 +713,7 @@
   {#if sheetTabs}
    <div class="tabs" role="tablist" aria-label="Selected player view" tabindex="-1" onkeydown={tabKey}>
     <button type="button" role="tab" id="{uid}-tab-field" aria-selected={sheetTab === 'field'} aria-controls="{uid}-panel-field" tabindex={sheetTab === 'field' ? 0 : -1} onclick={() => sheetTab = 'field'}>Field <span class="tab-count" aria-hidden="true">{picked}/{pickTotal}</span></button>
-    {#if selectedProfile}<button type="button" role="tab" id="{uid}-tab-back" aria-selected={sheetTab === 'back'} aria-controls="{uid}-panel-back" tabindex={sheetTab === 'back' ? 0 : -1} onclick={() => { candidateTurned = true; sheetTab = 'back'; }}>Card back</button>{/if}
+    {#if selectedProfile && !source.blind}<button type="button" role="tab" id="{uid}-tab-back" aria-selected={sheetTab === 'back'} aria-controls="{uid}-panel-back" tabindex={sheetTab === 'back' ? 0 : -1} onclick={() => { candidateTurned = true; sheetTab = 'back'; }}>Card back</button>{/if}
     {#if pile}<button type="button" role="tab" id="{uid}-tab-league" aria-selected={sheetTab === 'league'} aria-controls="{uid}-panel-league" tabindex={sheetTab === 'league' ? 0 : -1} onclick={() => sheetTab = 'league'}>League</button>{/if}
    </div>
   {/if}
@@ -751,6 +756,7 @@
    stadium={homeStadium}
    stadiumFranchise={homeStadium ? manifest.franchises.find(franchise => franchise.id === homeStadium.franchiseId)?.name : undefined}
    stadiumColor={homeStadium ? media?.teams[homeStadium.franchiseId]?.color : undefined}
+   blind={source.blind}
    legalSlots={movingSeasonId ? [] : destinations}
    benchLegal={!movingSeasonId && benchLegal}
    {movingSeasonId}

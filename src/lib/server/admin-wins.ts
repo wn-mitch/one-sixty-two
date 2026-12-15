@@ -110,7 +110,7 @@ export async function loadAdminWins(bindings: DailyBindings, now = new Date()): 
 			FROM stadium_runs WHERE ${NOT_BANNED} GROUP BY device ORDER BY rank, runs DESC LIMIT ${PLAYER_LIMIT}`)
 			.all<{ device: string; runs: number; mean: number; best: number; over150: number; perfect: number; parks: number; last_played: string; rank: number }>(),
 		db.prepare(`SELECT device, COUNT(*) AS dailies, MAX(wins) AS best, AVG(wins) AS mean FROM daily_submissions
-			WHERE status NOT IN ('rejected', 'retired') AND ${NOT_BANNED} GROUP BY device`)
+			WHERE kind = 'classic' AND status NOT IN ('rejected', 'retired') AND ${NOT_BANNED} GROUP BY device`)
 			.all<{ device: string; dailies: number; best: number; mean: number }>(),
 		db.prepare(`SELECT device, name, name_state FROM (SELECT device, name, name_state,
 			ROW_NUMBER() OVER (PARTITION BY device ORDER BY date DESC) AS latest FROM daily_submissions WHERE name IS NOT NULL) WHERE latest = 1`)

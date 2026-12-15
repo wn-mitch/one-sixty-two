@@ -111,7 +111,7 @@
    if (!candidateIndex.has(profile.seasonId)) continue;
    entries.push({ profile, slots: profile.eligibleSlots });
   }
-  return rankGroups(entries, rankingSort, rankings, source.groupSeasons);
+  return rankGroups(entries, rankingSort, blind ? null : rankings, source.groupSeasons);
  });
  const visibleGroups = $derived.by(() => groupsBeforeFilter.filter(group =>
   showBlocked ||
@@ -124,7 +124,7 @@
    const entries = visibleGroups.flatMap(group => group.entries
     .filter(entry => profileMatchesFilter(entry.profile, activeFilter))
     .map(entry => ({ profile: entry.profile, slots: filterSlots(activeFilter as Exclude<FilterSlot, 'All'>) })));
-   filtered = rankGroups(entries, rankingSort, rankings, source.groupSeasons);
+   filtered = rankGroups(entries, rankingSort, blind ? null : rankings, source.groupSeasons);
   }
   // Hitters and pitchers share one ranking, led by each player's default season, so choosing another exact
   // season never moves the card out from under the player.

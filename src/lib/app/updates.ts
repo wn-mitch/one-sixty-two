@@ -12,6 +12,29 @@ export interface UpdateEntry {
 
 export const UPDATES: readonly UpdateEntry[] = [
 	{
+		id: '2026-12-event-daily',
+		date: 'December 2026',
+		title: 'Themed event dailies',
+		items: [
+			{
+				heading: 'A second daily every day',
+				body: 'Every day now has a themed event alongside the classic daily, chosen from 41 themes (93 variants) and hidden until you start. Themes change the pack pool, card filters, jackpots, or display rules, including Blindfolded and Mendoza Line.'
+			},
+			{
+				heading: 'Event leaderboard',
+				body: 'The daily board now has an Event tab for each day’s themed run. Classic daily and monthly Ball Knower standings are unchanged and count classic dailies only. Your daily 2-token bonus goes to whichever daily you finish first.'
+			},
+			{
+				heading: 'Sim-based WAR/162 and scouting',
+				body: 'Cards now print 162-0’s own full-season sim WAR/162, anchored to each role’s JEFFBAGWELL average. Scouting grades now measure your roster against a greedy best-card draft from the same seed.'
+			},
+			{
+				heading: 'Simpler sharing',
+				body: 'Challenge a friend is now the single share link on Results, and devices loading saves from a newer release prompt to reload instead of reporting blocked storage.'
+			}
+		]
+	},
+	{
 		id: '2026-12-war-means-war',
 		date: 'December 2026',
 		title: 'WAR/162 means what it says',

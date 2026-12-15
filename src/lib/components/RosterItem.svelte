@@ -13,7 +13,8 @@
   rankingLoading = false,
   rankingError = false,
   media = null,
-  mediaStatus = 'loading'
+  mediaStatus = 'loading',
+  blind = false
  }: {
   profile: Profile;
   /** The slot the card fills, or null on a bench. */
@@ -24,6 +25,7 @@
   rankingError?: boolean;
   media?: MediaManifest | null;
   mediaStatus?: CardMediaStatus;
+  blind?: boolean;
  } = $props();
 
  const card = $derived(createCardViewModel({
@@ -32,7 +34,8 @@
   rankings,
   media,
   mediaStatus,
-  manifest
+  manifest,
+  blind
  }));
  function noDetails(): void {}
 </script>

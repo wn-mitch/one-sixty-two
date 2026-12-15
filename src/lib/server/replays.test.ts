@@ -126,7 +126,10 @@ describe('replay R2 storage', () => {
 			{ ...current, daily: '2026-02-30' },
 			{ ...current, daily: null },
 			{ ...current, bonusPack: false },
-			{ ...current, daily: '2026-10-17', bonusPack: true }
+			{ ...current, daily: '2026-10-17', bonusPack: true },
+			{ ...current, theme: 'farm-system' },
+			{ ...current, daily: '2026-10-17', theme: 'not-a-theme' },
+			{ ...current, daily: '2026-10-17', theme: null }
 		]) {
 			const bucket = new MemoryBucket();
 			await expect(storeReplay(bucket, malformed, dataVersion)).rejects.toThrow('invalid');
@@ -138,12 +141,16 @@ describe('replay R2 storage', () => {
 		expect(Object.keys(JSON.parse(new TextDecoder().decode(bucket.objects.get(stored.key)!)))).not.toContain('playerName');
 	});
 
-	it('keeps a daily run’s date, so a shared daily still shows its mark', async () => {
+	it('keeps a daily run’s date and event theme, giving themed runs their own replay id', async () => {
 		const bucket = new MemoryBucket();
 		const daily = { ...finish(), daily: '2026-10-17' };
 		const stored = await storeReplay(bucket, daily, dataVersion);
 		expect((await loadReplay(bucket, stored.id, dataVersion)).daily).toBe('2026-10-17');
 		expect(stored.id).not.toBe((await storeReplay(bucket, finish(), dataVersion)).id);
+		const themed = { ...daily, theme: 'farm-system' };
+		const storedThemed = await storeReplay(bucket, themed, dataVersion);
+		expect(await loadReplay(bucket, storedThemed.id, dataVersion)).toMatchObject({ daily: '2026-10-17', theme: 'farm-system' });
+		expect(storedThemed.id).not.toBe(stored.id);
 	});
 
 	it('keeps a first draft’s bonus pack, which its history needs to replay', async () => {

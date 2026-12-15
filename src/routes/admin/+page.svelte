@@ -482,20 +482,7 @@
 											<td class="label-col mono">{row.date}</td>
 											<td class="mono" title={row.entry}>{row.entry.slice(0, 8)}</td>
 											<td>{row.name ?? 'Anonymous'}</td>
-											<td>
-												<div class="mod-actions">
-													<form method="POST" action="?/approveName" use:enhance>
-														<input type="hidden" name="date" value={row.date} />
-														<input type="hidden" name="entry" value={row.entry} />
-														<button type="submit" class="secondary mod-btn" title="Name is fine: clear its reports and show it">Approve</button>
-													</form>
-													<form method="POST" action="?/banName" use:enhance>
-														<input type="hidden" name="date" value={row.date} />
-														<input type="hidden" name="entry" value={row.entry} />
-														<button type="submit" class="secondary mod-btn ban" title="Hide this name, clear its reports, and add it to the name blocklist">Ban &amp; filter</button>
-													</form>
-												</div>
-											</td>
+											<td>{@render modActions(row.date, row.entry)}</td>
 										</tr>
 									{/each}
 								</tbody>
@@ -529,20 +516,7 @@
 											<td>{row.name ?? 'Unknown'}</td>
 											<td class="muted">{row.nameState ?? 'n/a'}</td>
 											<td>{row.reportCount}</td>
-											<td>
-												<div class="mod-actions">
-													<form method="POST" action="?/approveName" use:enhance>
-														<input type="hidden" name="date" value={row.date} />
-														<input type="hidden" name="entry" value={row.entry} />
-														<button type="submit" class="secondary mod-btn" title="Name is fine: clear its reports and show it">Approve</button>
-													</form>
-													<form method="POST" action="?/banName" use:enhance>
-														<input type="hidden" name="date" value={row.date} />
-														<input type="hidden" name="entry" value={row.entry} />
-														<button type="submit" class="secondary mod-btn ban" title="Hide this name, clear its reports, and add it to the name blocklist">Ban &amp; filter</button>
-													</form>
-												</div>
-											</td>
+											<td>{@render modActions(row.date, row.entry)}</td>
 										</tr>
 									{/each}
 								</tbody>
@@ -584,6 +558,21 @@
 		</section>
 	{/if}
 </main>
+
+{#snippet modActions(date: string, entry: string)}
+	<div class="mod-actions">
+		<form method="POST" action="?/approveName" use:enhance>
+			<input type="hidden" name="date" value={date} />
+			<input type="hidden" name="entry" value={entry} />
+			<button type="submit" class="secondary mod-btn" title="Name is fine: clear its reports and show it">Approve</button>
+		</form>
+		<form method="POST" action="?/banName" use:enhance>
+			<input type="hidden" name="date" value={date} />
+			<input type="hidden" name="entry" value={entry} />
+			<button type="submit" class="secondary mod-btn ban" title="Hide this name, clear its reports, and add it to the name blocklist">Ban &amp; filter</button>
+		</form>
+	</div>
+{/snippet}
 
 <style>
 	.admin-shell {

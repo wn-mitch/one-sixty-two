@@ -40,8 +40,8 @@
 			return;
 		}
 		if (data.daily) {
-			claimChallenge(dailySeed(dailyDate()));
-			await goto('/daily?play=1');
+			claimChallenge(dailySeed(dailyDate(), data.daily));
+			await goto(data.daily === 'event' ? '/daily?kind=event&play=1' : '/daily?play=1');
 		} else if (useCurrent && inProgress) {
 			claimChallenge(inProgress.seed);
 			await goto('/classic?resume=1');
@@ -77,11 +77,11 @@
 	{#if data.record}
 		<p class="eyebrow">You’ve been challenged</p>
 		<h1>Beat {data.record.wins}–{data.record.losses}</h1>
-		<p class="lede muted">{data.daily ? 'They played today’s daily. Open 16 packs to draft your own team and play the same 162-game schedule.' : 'Open 16 packs from baseball history to draft your own team and play a 162-game season.'} Then face off in a best-of-five series.</p>
+		<p class="lede muted">{data.daily === 'event' ? 'They played today’s event. Open 16 packs to draft your own team and play the same 162-game schedule.' : data.daily ? 'They played today’s daily. Open 16 packs to draft your own team and play the same 162-game schedule.' : 'Open 16 packs from baseball history to draft your own team and play a 162-game season.'} Then face off in a best-of-five series.</p>
 		{#if data.poster}<img src={data.poster.url} width={data.poster.width} height={data.poster.height} alt={data.poster.alt} />{/if}
 		<div class="actions">
 			{#if data.daily}
-				<button class="primary" type="button" onclick={() => void accept(false)}>Play today’s daily</button>
+				<button class="primary" type="button" onclick={() => void accept(false)}>{data.daily === 'event' ? 'Play today’s event' : 'Play today’s daily'}</button>
 			{:else if inProgress}
 				<p class="in-progress">You have a draft in progress · {inProgress.label}</p>
 				<button class="primary" type="button" onclick={() => void accept(true)}>Answer with my current draft</button>

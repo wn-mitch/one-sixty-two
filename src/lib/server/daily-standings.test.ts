@@ -94,6 +94,50 @@ describe('daily standings', () => {
 		expect(sqlite.prepare('SELECT version FROM schema_migrations ORDER BY version').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }]);
 	});
 
+	it('upgrades a populated v5 daily_submissions table to v6 without losing rows', async () => {
+		const { sqlite, bindings } = setup();
+		// Build a fresh v5 schema directly and populate it with a verified named run and an unverified anonymous run.
+		sqlite.exec(`
+			CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+			CREATE TABLE daily_submissions (
+				date TEXT NOT NULL, device TEXT NOT NULL, replay_id TEXT NOT NULL,
+				data_version TEXT NOT NULL, model_version TEXT NOT NULL, rules_version TEXT NOT NULL,
+				wins INTEGER NOT NULL, losses INTEGER NOT NULL, runs_for INTEGER NOT NULL, runs_against INTEGER NOT NULL,
+				name TEXT, name_state TEXT NOT NULL DEFAULT 'shown' CHECK (name_state IN ('shown', 'held', 'hidden')),
+				status TEXT NOT NULL CHECK (status IN ('unverified', 'verified', 'rejected', 'retired')),
+				submitted_at TEXT NOT NULL, verifying_at TEXT, verified_at TEXT,
+				entry TEXT, roster_key TEXT,
+				PRIMARY KEY (date, device)
+			);
+			CREATE INDEX daily_board ON daily_submissions (date, data_version, status, wins DESC);
+			CREATE UNIQUE INDEX daily_entry ON daily_submissions (date, entry) WHERE entry IS NOT NULL;
+			CREATE TABLE devices (device TEXT PRIMARY KEY, banned_at TEXT, flags INTEGER NOT NULL DEFAULT 0, note TEXT, team TEXT);
+			CREATE TABLE name_reports (date TEXT NOT NULL, entry TEXT NOT NULL, reporter TEXT NOT NULL, reported_at TEXT NOT NULL, PRIMARY KEY (date, entry, reporter));
+			CREATE TABLE name_rules (term TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('block', 'allow')));
+			INSERT INTO schema_migrations (version, applied_at) VALUES (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't');
+			INSERT INTO daily_submissions (date, device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against, name, name_state, status, submitted_at, verified_at, entry, roster_key)
+			VALUES
+				('${DATE}', 'dev1', 'rep1', '${manifest.dataVersion}', 'contact-v2', 'classic-v9', 130, 32, 800, 500, 'Slugger', 'shown', 'verified', '2026-10-20T15:00:00Z', '2026-10-20T15:01:00Z', 'aaaaaaaaaaaaaaaa', 'rk1'),
+				('${DATE}', 'dev2', 'rep2', '${manifest.dataVersion}', 'contact-v2', 'classic-v9', 110, 52, 700, 550, NULL, 'shown', 'unverified', '2026-10-20T15:02:00Z', NULL, 'bbbbbbbbbbbbbbbb', NULL);
+		`);
+		// Trigger migration step 6 through dailyStandings.
+		expect(await dailyStandings(bindings, DATE, null, NOON)).toMatchObject({ total: 2, distribution: [[130, 1], [110, 1]] });
+		expect(sqlite.prepare('SELECT device, kind, name, status, entry FROM daily_submissions ORDER BY device').all()).toEqual([
+			{ device: 'dev1', kind: 'classic', name: 'Slugger', status: 'verified', entry: 'aaaaaaaaaaaaaaaa' },
+			{ device: 'dev2', kind: 'classic', name: null, status: 'unverified', entry: 'bbbbbbbbbbbbbbbb' }
+		]);
+		// Same device can now insert an event row on the same date, but not a duplicate classic row or duplicate entry.
+		sqlite.prepare(`INSERT INTO daily_submissions (date, kind, device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against, status, submitted_at, entry)
+			VALUES (?, 'event', 'dev1', 'rep3', ?, 'contact-v2', 'classic-v9', 95, 67, 650, 580, 'unverified', '2026-10-20T15:05:00Z', 'cccccccccccccccc')`)
+			.run(DATE, manifest.dataVersion);
+		expect(() => sqlite.prepare(`INSERT INTO daily_submissions (date, kind, device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against, status, submitted_at, entry)
+			VALUES (?, 'classic', 'dev1', 'rep4', ?, 'contact-v2', 'classic-v9', 90, 72, 600, 600, 'unverified', '2026-10-20T15:06:00Z', 'dddddddddddddddd')`)
+			.run(DATE, manifest.dataVersion)).toThrow();
+		expect(() => sqlite.prepare(`INSERT INTO daily_submissions (date, kind, device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against, status, submitted_at, entry)
+			VALUES (?, 'event', 'dev2', 'rep5', ?, 'contact-v2', 'classic-v9', 90, 72, 600, 600, 'unverified', '2026-10-20T15:07:00Z', 'aaaaaaaaaaaaaaaa')`)
+			.run(DATE, manifest.dataVersion)).toThrow();
+	});
+
 	it('stores and validates a device’s chosen club icon', async () => {
 		const { bindings } = setup();
 		expect(await setDeviceTeam(bindings, { token: token(1), team: 'ATL' })).toEqual({ team: 'ATL' });

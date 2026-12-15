@@ -124,12 +124,17 @@ function showcaseFinish(option: ShowcaseOption, value: ShowcaseWar | undefined):
  return finishFor(role, value?.battingWAR162, value?.pitchingWAR162);
 }
 
-/** The finish a draftable season's unslotted card prints, as a pack shows it; WAR counts only for roles the season can fill. */
-export function dealtFinish(profile: Pick<Profile, 'seasonId' | 'eligibleSlots'>, war: ReadonlyMap<string, ShowcaseWar>): Finish {
+function dealtWar(profile: Pick<Profile, 'seasonId' | 'eligibleSlots'>, war: ReadonlyMap<string, ShowcaseWar>): [number | null | undefined, number | null | undefined] {
  const value = war.get(profile.seasonId);
  const batting = profile.eligibleSlots.some(slot => (HITTER_SLOTS as readonly string[]).includes(slot));
  const pitching = profile.eligibleSlots.some(slot => slot.startsWith('SP') || slot === 'CL');
- return finishFor(finishRoleFor(profile.eligibleSlots), batting ? value?.battingWAR162 : null, pitching ? value?.pitchingWAR162 : null);
+ return [batting ? value?.battingWAR162 : null, pitching ? value?.pitchingWAR162 : null];
+}
+
+/** The finish a draftable season's unslotted card prints, as a pack shows it; WAR counts only for roles the season can fill. */
+export function dealtFinish(profile: Pick<Profile, 'seasonId' | 'eligibleSlots'>, war: ReadonlyMap<string, ShowcaseWar>): Finish {
+ const [batting, pitching] = dealtWar(profile, war);
+ return finishFor(finishRoleFor(profile.eligibleSlots), batting, pitching);
 }
 
 /** Card WAR below these cuts puts a season on the bust list that Mendoza Line's bust packs deal from. */
@@ -141,10 +146,7 @@ export const BUST_CUTS = { hitterStarter: -1, closer: -0.5 } as const;
  */
 export function bustSeasons(draftable: readonly Pick<Profile, 'seasonId' | 'eligibleSlots'>[], war: ReadonlyMap<string, ShowcaseWar>, valueRuns: ReadonlyMap<string, number>): string[] {
  return draftable.filter(profile => {
-  const value = war.get(profile.seasonId);
-  const batting = profile.eligibleSlots.some(slot => (HITTER_SLOTS as readonly string[]).includes(slot));
-  const pitching = profile.eligibleSlots.some(slot => slot.startsWith('SP') || slot === 'CL');
-  const values = [batting ? value?.battingWAR162 : null, pitching ? value?.pitchingWAR162 : null].filter((item): item is number => typeof item === 'number' && Number.isFinite(item));
+  const values = dealtWar(profile, war).filter((item): item is number => typeof item === 'number' && Number.isFinite(item));
   if (!values.length) return false;
   const role = finishRoleFor(profile.eligibleSlots);
   return Math.max(...values) < (role === 'closer' ? BUST_CUTS.closer : BUST_CUTS.hitterStarter);

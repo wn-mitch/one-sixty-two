@@ -148,6 +148,40 @@ describe('daily slot', () => {
   expect((await readShop(db)).balance).toBe(4);
  });
 
+ it('keeps classic and event saves isolated on the same day and pays the 2-token daily bonus once', async () => {
+  const { db } = await memoryDb();
+  const date = '2026-10-17';
+  await db.run([{ sql: "INSERT INTO shop_completions (key, completed_at, credit) VALUES ('classic:older', 'earlier', 0)" }]);
+
+  const classic = createDailyDraft(manifest, date, 'classic');
+  const event = { ...createDailyDraft(manifest, date, 'event'), theme: 'farm-system' };
+  await persistDraft(db, classic, 'draft');
+  await persistDraft(db, event, 'draft');
+  expect(await restoreDaily(db, manifest, date, 'classic')).toMatchObject({ kind: 'active', draft: { daily: date, seed: classic.seed } });
+  expect(await restoreDaily(db, manifest, date, 'event')).toMatchObject({ kind: 'active', draft: { daily: date, seed: event.seed, theme: 'farm-system' } });
+
+  const doneClassic = finish(classic);
+  await persistDraft(db, doneClassic, 'results');
+  await saveSeason(db, doneClassic, result(118), [], manifest);
+  // Classic is complete while event stays active; daily bonus pays 2 tokens.
+  expect(await restoreDaily(db, manifest, date, 'classic')).toMatchObject({ kind: 'complete', record: { wins: 118, losses: 44 } });
+  expect(await restoreDaily(db, manifest, date, 'event')).toMatchObject({ kind: 'active', draft: { seed: event.seed } });
+  expect((await readShop(db)).balance).toBe(2);
+
+  // Invalidating an active event on a dataVersion change deletes only the event row and leaves classic intact.
+  const mismatch = await restoreDaily(db, { ...manifest, dataVersion: 'daily-v2' }, date, 'event');
+  expect(mismatch).toMatchObject({ kind: 'unplayed' });
+  expect(await db.all('SELECT kind FROM daily_runs WHERE date = ?', [date])).toEqual([{ kind: 'classic' }]);
+
+  // Re-starting and finishing the event on the same day earns the 1 season token, not a second daily bonus.
+  await persistDraft(db, event, 'draft');
+  const doneEvent = finish(event);
+  await persistDraft(db, doneEvent, 'results');
+  await saveSeason(db, doneEvent, result(102), [], manifest);
+  expect(await restoreDaily(db, manifest, date, 'event')).toMatchObject({ kind: 'complete', record: { wins: 102, losses: 60 } });
+  expect((await readShop(db)).balance).toBe(3);
+ });
+
  it('starts the day over when its saved run no longer validates', async () => {
   const { db } = await memoryDb();
   await persistDraft(db, createDailyDraft(manifest, '2026-10-17'), 'draft');

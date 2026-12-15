@@ -42,6 +42,7 @@
   stadium = null,
   stadiumFranchise,
   stadiumColor,
+  blind = false,
   onSlot,
   onBench
  }: {
@@ -68,6 +69,7 @@
   stadium?: StadiumSummary | null;
   stadiumFranchise?: string;
   stadiumColor?: string;
+  blind?: boolean;
   onSlot: (slot: FieldSlot, trigger: HTMLButtonElement) => void;
   /** A bench card, or the open bench place (`null`) as a placement or move target. */
   onBench?: (seasonId: string | null, trigger: HTMLButtonElement) => void;
@@ -88,7 +90,7 @@
  }
 
  function isInspectionTrigger(state: { profile: Profile | undefined; slot: FieldSlot; source: boolean }): boolean {
-  if (!state.profile) return false;
+  if (!state.profile || blind) return false;
   return !roster.movable(state.slot) || state.source || rosterFirstClick === 'review';
  }
 
@@ -114,19 +116,20 @@
   const target = targetsBySlot.get(slot);
   const legalPlacement = !movingSeasonId && legalSlots.includes(slot);
   const occupied = Boolean(pick);
-  const inspectable = occupied && (!movingSeasonId || !movable);
+  const inspectable = !blind && occupied && (!movingSeasonId || !movable);
+  const movableNow = !movingSeasonId && occupied && movable;
   const fieldPosition = slotPoint(slot, deep);
   const highlighted = source || Boolean(target) || legalPlacement;
   const targetName = target?.swapWith ? bySeason.get(target.swapWith)?.displayName ?? 'unavailable selected season' : null;
 
   let action = 'Unavailable';
   if (isPreview) action = `Preview, confirm ${slot}`;
-  else if (source) action = 'Review card';
+  else if (source) action = blind ? 'Cancel move' : 'Review card';
   else if (target) action = targetName ? `Swap with ${targetName}` : `Move to open ${slot}`;
   else if (legalPlacement) action = `Place at open ${slot}`;
   else if (unavailable) action = 'Unavailable selected season';
-  else if (occupied && movable) action =rosterFirstClick === 'review' ? 'Review card' : 'Move or swap';
-  else if (occupied) action = 'Review card';
+  else if (occupied && movable) action = !blind && rosterFirstClick === 'review' ? 'Review card' : 'Move or swap';
+  else if (occupied) action = blind ? 'Placed' : 'Review card';
   else action = 'Open, unavailable';
 
   const actionShort = isPreview ? 'Preview'
@@ -144,7 +147,7 @@
    source,
    action,
    actionShort,
-   enabled: !busy && (source || Boolean(target) || legalPlacement || inspectable),
+   enabled: !busy && (source || Boolean(target) || legalPlacement || inspectable || movableNow),
    x: pct(fieldPosition.x, FIELD.width),
    y: pct(fieldPosition.y, FIELD.height)
   };
@@ -261,7 +264,7 @@
       onclick={event => onBench?.(card.seasonId, event.currentTarget as HTMLButtonElement)}
      >
       <span class="card-frame" aria-hidden="true">
-       {#if card.profile}<RosterItem profile={card.profile} assignedSlot={null} {manifest} {rankings} {rankingLoading} {rankingError} {media} {mediaStatus} />
+       {#if card.profile}<RosterItem profile={card.profile} assignedSlot={null} {manifest} {rankings} {rankingLoading} {rankingError} {media} {mediaStatus} {blind} />
        {:else}<span class="slot-placeholder"><b>Bench</b><span>Unavailable</span></span>{/if}
       </span>
      </button>
@@ -295,7 +298,7 @@
  >
   <span class="card-frame" aria-hidden="true">
    {#if state.profile}
-    <RosterItem profile={state.profile} assignedSlot={state.slot} {manifest} {rankings} {rankingLoading} {rankingError} {media} {mediaStatus} />
+    <RosterItem profile={state.profile} assignedSlot={state.slot} {manifest} {rankings} {rankingLoading} {rankingError} {media} {mediaStatus} {blind} />
    {:else}
     <span class="slot-placeholder">
      <b>{state.slot}</b>

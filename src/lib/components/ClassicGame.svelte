@@ -19,6 +19,7 @@
  import type { HitterSlot, ReliefAssignment, ShowcaseCard, Slot } from '#lib/game/types.ts';
  import { classicLineupView } from '#lib/game/lineup-view.ts';
  import { classicBoardSource } from '#lib/game/board-source.ts';
+ import { dailyKind } from '#lib/game/daily.ts';
  import { loadMedia } from '#lib/media/client.ts';
  import type { MediaManifest } from '#lib/media/types.ts';
  import { loadRankings } from '#lib/rankings/client.ts';
@@ -92,7 +93,8 @@
    // A `?new=1` or `?resume=1` hand-off is replaced; Start and Resume add a history entry to go back to.
    const handOff = page.url.searchParams.has('new') || page.url.searchParams.has('resume') || page.url.searchParams.has('build');
    const draft = current.draft;
-   void goto(draft?.daily === undefined ? '/classic' : draft.theme === undefined ? '/daily' : '/daily?kind=event', { replace: handOff, reset: false });
+   const kind = draft ? dailyKind(draft) : null;
+   void goto(kind === null ? '/classic' : kind === 'event' ? '/daily?kind=event' : '/daily', { replace: handOff, reset: false });
   });
  });
  $effect(() => {
@@ -344,7 +346,7 @@
    {:else if currentSession.phase === 'results' && currentSession.result}
     {#if !currentSession.shared}<GuideTip step="results" anchor={() => document.querySelector<HTMLElement>('.scoreboard .record-block')} text="Here’s your final record — 162-0 is a perfect season. Season grades your actual wins, Draft shows how many wins your roster was built for, and the gap is luck. Every finished season earns a token for the Shop." />{/if}
     {#if Results}
-     <Results result={currentSession.result} draft={currentSession.draft} profiles={currentSession.profiles} manifest={currentSession.manifest} {rankings} {rankingLoading} {rankingError} onNew={() => currentSession.requestNew()} onShare={(action, format, model) => void currentSession.share(action, format, model)} publication={currentSession.publication} sharing={currentSession.sharing} shareStatus={currentSession.shareStatus} challenge={currentSession.challenge} newStickers={currentSession.newStickers} newCards={currentSession.newCards} reward={currentSession.reward} ownSeason={!currentSession.shared} dailyStandings={currentSession.draftStandings} stadiumStandings={currentSession.stadiumStandings} onDailyName={(name) => currentSession.nameDaily(currentSession.draft!.daily!, name, currentSession.draft!.theme === undefined ? 'classic' : 'event')} />
+     <Results result={currentSession.result} draft={currentSession.draft} profiles={currentSession.profiles} manifest={currentSession.manifest} {rankings} {rankingLoading} {rankingError} onNew={() => currentSession.requestNew()} onShare={(action, format, model) => void currentSession.share(action, format, model)} publication={currentSession.publication} sharing={currentSession.sharing} shareStatus={currentSession.shareStatus} challenge={currentSession.challenge} newStickers={currentSession.newStickers} newCards={currentSession.newCards} reward={currentSession.reward} ownSeason={!currentSession.shared} dailyStandings={currentSession.draftStandings} stadiumStandings={currentSession.stadiumStandings} onDailyName={(name) => currentSession.nameDaily(currentSession.draft!.daily!, name, dailyKind(currentSession.draft!) ?? 'classic')} />
     {:else if !phaseLoadError}<ResultsSkeleton />{/if}
    {/if}
   {/if}

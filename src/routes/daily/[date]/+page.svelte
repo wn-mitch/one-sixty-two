@@ -236,9 +236,9 @@
 
 	<nav class="mobile-dock" aria-label="Leaderboard quick actions">
 		{#if backToResults}
-			<a class="dock-btn" href="/daily"><span aria-hidden="true">‹</span><span>Back to results</span></a>
+			<a class="dock-btn" href={kind === 'event' ? '/daily?kind=event' : '/daily'}><span aria-hidden="true">‹</span><span>Back to results</span></a>
 		{:else}
-			<a class="dock-btn" href="/daily"><span aria-hidden="true">‹</span><span>Today’s daily</span></a>
+			<a class="dock-btn" href={kind === 'event' ? '/daily?kind=event' : '/daily'}><span aria-hidden="true">‹</span><span>{kind === 'event' ? 'Today’s event' : 'Today’s daily'}</span></a>
 		{/if}
 		{#if !monthly && myDailyRow}
 			<button type="button" class="dock-btn primary" onclick={jumpToMyDaily}><span>Jump to You</span><span aria-hidden="true">↓</span></button>

@@ -35,6 +35,26 @@ export const load: PageServerLoad = async ({ cookies, setHeaders }): Promise<Adm
 	}
 };
 
+async function moderateName<T>(
+	request: Request,
+	cookies: Parameters<Actions['approveName']>[0]['cookies'],
+	fn: (bindings: typeof env, date: string, entry: string) => Promise<void>,
+	ok: T
+) {
+	const secret = adminSecret(env);
+	if (!secret || !(await isAdminCookieValid(cookies.get(ADMIN_COOKIE), secret))) {
+		return fail(401, { error: 'Sign in again to moderate names.' });
+	}
+	const form = await request.formData();
+	try {
+		await fn(env, String(form.get('date') ?? ''), String(form.get('entry') ?? ''));
+	} catch (caught) {
+		if (caught instanceof DailyRequestError) return fail(caught.status, { error: caught.message });
+		throw caught;
+	}
+	return ok;
+}
+
 export const actions: Actions = {
 	login: async ({ request, cookies, url }) => {
 		if (!(await uploadAllowed(env.UPLOAD_LIMIT, request))) {
@@ -56,34 +76,8 @@ export const actions: Actions = {
 		});
 		throw redirect(303, '/admin');
 	},
-	approveName: async ({ request, cookies }) => {
-		const secret = adminSecret(env);
-		if (!secret || !(await isAdminCookieValid(cookies.get(ADMIN_COOKIE), secret))) {
-			return fail(401, { error: 'Sign in again to moderate names.' });
-		}
-		const form = await request.formData();
-		try {
-			await approveName(env, String(form.get('date') ?? ''), String(form.get('entry') ?? ''));
-		} catch (caught) {
-			if (caught instanceof DailyRequestError) return fail(caught.status, { error: caught.message });
-			throw caught;
-		}
-		return { approved: true };
-	},
-	banName: async ({ request, cookies }) => {
-		const secret = adminSecret(env);
-		if (!secret || !(await isAdminCookieValid(cookies.get(ADMIN_COOKIE), secret))) {
-			return fail(401, { error: 'Sign in again to moderate names.' });
-		}
-		const form = await request.formData();
-		try {
-			await banName(env, String(form.get('date') ?? ''), String(form.get('entry') ?? ''));
-		} catch (caught) {
-			if (caught instanceof DailyRequestError) return fail(caught.status, { error: caught.message });
-			throw caught;
-		}
-		return { banned: true };
-	},
+	approveName: ({ request, cookies }) => moderateName(request, cookies, approveName, { approved: true }),
+	banName: ({ request, cookies }) => moderateName(request, cookies, banName, { banned: true }),
 	logout: async ({ cookies }) => {
 		cookies.delete(ADMIN_COOKIE, { path: '/admin' });
 		throw redirect(303, '/admin');

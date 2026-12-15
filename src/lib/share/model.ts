@@ -1,4 +1,5 @@
 import { createCardViewModel } from '../cards/view-model.ts';
+import { draftRules } from '../game/rules.ts';
 import { CURRENT_REPLAY_SCHEMA_VERSION, DEFENSE_METHOD_VERSION, HITTER_SLOTS, MODEL_VERSION, RELIEF_SLOTS, RULES_VERSION, SLOTS, STARTER_SLOTS, VALUATION_VERSION } from '../game/types.ts';
 import { ENVIRONMENT_VERSION, GEOMETRY_VERSION } from '../sim/park-types.ts';
 import type { Candidate, Draft, Manifest, Profile, Slot } from '../game/types.ts';
@@ -91,19 +92,21 @@ function validateDraftShape(draft: Draft, manifest: Manifest): ValidatedShareDra
 		if (candidates.has(candidate.seasonId)) throw new Error('Canonical manifest contains a duplicate share identity');
 		candidates.set(candidate.seasonId, candidate);
 	}
+	const { unique } = draftRules(draft.schemaVersion, draft.theme);
 	const playerIds = new Set<string>();
-	const franchiseIds = new Set<string>();
+	const groups = new Set<string>();
 	for (const pick of draft.picks) {
 		const candidate = candidates.get(pick.seasonId);
 		if (!candidate || candidate.franchiseId !== pick.franchiseId || candidate.decade !== pick.decade ||
 			!candidate.eligibleSlots.includes(pick.slot)) {
 			throw new Error('Share roster pick does not match the canonical manifest');
 		}
-		if (playerIds.has(candidate.playerId) || franchiseIds.has(candidate.franchiseId)) {
+		const group = unique === 'pack' ? `${candidate.franchiseId}-${candidate.decade}` : candidate.franchiseId;
+		if (playerIds.has(candidate.playerId) || (unique !== 'player' && groups.has(group))) {
 			throw new Error('Share roster violates unique player or franchise rules');
 		}
 		playerIds.add(candidate.playerId);
-		franchiseIds.add(candidate.franchiseId);
+		if (unique !== 'player') groups.add(group);
 	}
 	const expectedHitters = new Set(HITTER_SLOTS.map(slot => bySlot.get(slot)!.seasonId));
 	const expectedStarters = new Set(STARTER_SLOTS.map(slot => bySlot.get(slot)!.seasonId));

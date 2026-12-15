@@ -2,7 +2,12 @@
 //! calibration: seeded franchise and jackpot rolls, extra packs, and joint player/franchise legality.
 //! Rolls follow the same seeded streams as the app; calibration needs the rules, not byte parity.
 use engine::random::{random_stream, shuffle, Mulberry32};
+use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Uniqueness { Franchise, Pack, Player }
 
 pub const SLOTS: [&str; 16] = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH", "SP1", "SP2", "SP3", "CL", "RP1", "RP2", "RP3"];
 pub const ALL_OPEN: u16 = u16::MAX;
@@ -30,7 +35,7 @@ pub struct Card {
 }
 
 /// Draftable seasons, with jackpot candidates pre-ranked: best first, or worst first for a theme's bust packs.
-pub struct Pool { pub cards: Vec<Card>, pub jackpot: Vec<usize> }
+pub struct Pool { pub cards: Vec<Card>, pub jackpot: Vec<usize>, pub unique: Uniqueness }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Roll { Team { franchise: u32, decade: i32 }, Jackpot(Vec<usize>) }
@@ -68,9 +73,21 @@ pub struct Draft {
 
 fn open_slots(open: u16) -> Vec<usize> { (0..SLOTS.len()).filter(|slot| open & (1 << slot) != 0).collect() }
 
-/// Each open slot has `n` groups with `n` distinct players apiece: a sufficient completion proof.
+/// Each open slot has `n` distinct players (under `Player` uniqueness) or `n` groups with `n` distinct players apiece.
 fn plentiful(pool: &Pool, cards: &[usize], slots: &[usize]) -> bool {
     let n = slots.len();
+    if pool.unique == Uniqueness::Player {
+        return slots.iter().all(|&slot| {
+            let mut players = HashSet::new();
+            for &card in cards {
+                let item = &pool.cards[card];
+                if item.slots & (1 << slot) == 0 { continue; }
+                players.insert(item.player);
+                if players.len() >= n { return true; }
+            }
+            false
+        });
+    }
     slots.iter().all(|&slot| {
         let mut by_franchise: HashMap<u32, HashSet<u32>> = HashMap::new();
         for &card in cards {
@@ -340,7 +357,7 @@ mod tests {
     fn pool(cards: Vec<Card>) -> Pool {
         let mut jackpot: Vec<usize> = (0..cards.len()).collect();
         jackpot.sort_unstable_by(|&left, &right| cards[right].value.total_cmp(&cards[left].value).then_with(|| cards[left].season_id.cmp(&cards[right].season_id)));
-        Pool { cards, jackpot }
+        Pool { cards, jackpot, unique: Uniqueness::Franchise }
     }
 
     fn jackpot(draft: &mut Draft, pool: &Pool, rules: &Rules) -> Vec<usize> {
@@ -410,5 +427,37 @@ mod tests {
 
         assert!(!cards.contains(&1), "only the best season for a player enters the shortlist");
         assert_eq!(cards.iter().map(|&card| pool.cards[card].player).collect::<HashSet<_>>().len(), cards.len());
+    }
+
+    #[test]
+    fn viability_handles_repair_fallback_dead_ends_and_player_plentifulness() {
+        // Two open slots (0 and 1): p0 (group 0) plays 0|1, p1 (group 1) plays 0, p2 (group 2) plays 1 -> both slots viable for p0.
+        let swap_pool = pool(vec![
+            card(0, 0, (1 << 0) | (1 << 1), 10.0),
+            card(1, 1, 1 << 0, 9.0),
+            card(2, 2, 1 << 1, 8.0),
+        ]);
+        let mut draft = Draft::new(1, &rules());
+        draft.open = (1 << 0) | (1 << 1);
+        assert_eq!(draft.legal_slots(&swap_pool, 0), vec![0, 1]);
+
+        // Without p1 (group 1 at slot 0), p_dead (group 0 at slot 1) blocks p0 (group 0) and leaves nobody for slot 0.
+        let dead_pool = pool(vec![
+            card(0, 0, (1 << 0) | (1 << 1), 10.0),
+            card(2, 2, 1 << 1, 9.0),
+            card(3, 0, 1 << 1, 8.0),
+        ]);
+        let mut dead_draft = Draft::new(2, &rules());
+        dead_draft.open = (1 << 0) | (1 << 1);
+        assert_eq!(dead_draft.legal_slots(&dead_pool, 0), vec![0]);
+        assert_eq!(dead_draft.legal_slots(&dead_pool, 2), Vec::<usize>::new());
+
+        // Under Uniqueness::Player, 2 distinct players per slot is plentiful even when every card has a unique group.
+        let mut player_pool = pool(vec![
+            card(0, 0, (1 << 0) | (1 << 1), 10.0),
+            card(1, 1, (1 << 0) | (1 << 1), 9.0),
+        ]);
+        player_pool.unique = Uniqueness::Player;
+        assert!(plentiful(&player_pool, &[0, 1], &[0, 1]));
     }
 }

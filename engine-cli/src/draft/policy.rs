@@ -49,6 +49,11 @@ fn valued_pick(draft: &mut Draft, pool: &Pool, pack: usize) -> (usize, usize, f6
     best.expect("a legal pack has a selectable card")
 }
 
+/// Maps a roster slot index onto its pricing-role slot (`SP2`/`SP3` -> `SP1`, `RP1..RP3` -> `CL`).
+fn pricing_slot(slot: usize) -> usize {
+    match slot { 10 | 11 => 9, 13..=15 => 12, _ => slot }
+}
+
 /// The placement that rises furthest above what its slot usually offers (the slot's median card), so a
 /// deep slot waits for later packs; also holds out with extra packs like `packs`.
 fn scarce_pick(draft: &mut Draft, pool: &Pool, pack: usize, slot_values: &[Vec<f64>]) -> (usize, usize, f64) {
@@ -56,7 +61,7 @@ fn scarce_pick(draft: &mut Draft, pool: &Pool, pack: usize, slot_values: &[Vec<f
     let mut best: Option<(usize, usize, f64)> = None;
     for card in draft.available(pool, Some(&roll)) {
         for slot in draft.legal_slots(pool, card) {
-            let sorted = &slot_values[match slot { 10 | 11 => 9, 13..=15 => 12, _ => slot }];
+            let sorted = &slot_values[pricing_slot(slot)];
             let typical = if sorted.is_empty() { 0.0 } else { sorted[sorted.len() / 2] };
             let score = pool.cards[card].value - typical;
             if best.is_none_or(|(_, _, top)| score > top) { best = Some((card, slot, score)); }
@@ -107,7 +112,7 @@ pub fn draft(pool: &Pool, profiles: &[&Profile], rules: &Rules, policy: Policy, 
                 .reduce(|left, right| if right.1 .2 > left.1 .2 { right } else { left }).unwrap();
             let mut top = best(&mut draft);
             while matches!(policy, Policy::Packs | Policy::Scarce) && draft.extras_left(rules) > 0 && {
-                let sorted = &slot_values[top.1 .1];
+                let sorted = &slot_values[pricing_slot(top.1 .1)];
                 let value = pool.cards[top.1 .0].value;
                 !sorted.is_empty() && value < sorted[((add_below * sorted.len() as f64) as usize).min(sorted.len() - 1)]
             } {
