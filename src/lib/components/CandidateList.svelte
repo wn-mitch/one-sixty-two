@@ -133,8 +133,8 @@
    : modeSort
    ? [...filtered].sort((a, b) => modeSort.compare(defaultEntry(a).profile, defaultEntry(b).profile))
    : mixGroups(filtered, rankingSort, rankings, defaultEntry);
-  // When shown, blocked players follow every player who can still be placed on phones.
-  return wide ? mixed : [...mixed].sort((a, b) => Number(isBlocked(a)) - Number(isBlocked(b)));
+  // When shown, blocked players follow every player who can still be placed.
+  return [...mixed].sort((a, b) => Number(isBlocked(a)) - Number(isBlocked(b)));
  });
  const openSlots = $derived(source.roster.slots.filter(slot => !source.roster.placed.has(slot)));
  // A role with no open slot folds its unplaceable players away below the ranking; a bench takes anyone, so none fold there.
@@ -170,9 +170,9 @@
   }
   return defaultEntry(group);
  }
- /** The season a card shows before the player picks one. */
+ /** The season a card shows before the player picks one: its highest-ranked viable season when any fits. */
  function defaultEntry(group: CandidateGroup): CandidateEntry {
-  return (wide ? group.entries.find(entry => viableSeasonIds.has(entry.profile.seasonId)) : undefined) ?? group.entries[0];
+  return group.entries.find(entry => viableSeasonIds.has(entry.profile.seasonId)) ?? group.entries[0];
  }
  function isBlocked(group: CandidateGroup): boolean {
   return group.entries.every(entry => !viableSeasonIds.has(entry.profile.seasonId));
