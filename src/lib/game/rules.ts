@@ -7,11 +7,12 @@ import {
  type ReplaySchemaVersion,
  type Slot
 } from './types.ts';
-import { isTheme, THEMES } from './themes.ts';
+import { theme as themeOf, type Uniqueness } from './themes.ts';
 
 export interface DraftRulePolicy {
  schemaVersion: ReplaySchemaVersion;
- uniqueFranchises: true;
+ /** What the roster may hold only once besides the athlete: a franchise, except on themes that need double-ups. */
+ unique: Uniqueness;
  slots: readonly Slot[];
  minYear: number;
  maxYear: number;
@@ -28,7 +29,7 @@ export interface DraftRulePolicy {
 
 const CURRENT_RULE_POLICY: DraftRulePolicy = {
  schemaVersion: CURRENT_REPLAY_SCHEMA_VERSION,
- uniqueFranchises: true,
+ unique: 'franchise',
  slots: SLOTS,
  minYear: MIN_SEASON_YEAR,
  maxYear: MAX_SEASON_YEAR,
@@ -41,6 +42,6 @@ const CURRENT_RULE_POLICY: DraftRulePolicy = {
 export function draftRules(schemaVersion: ReplaySchemaVersion, theme?: string): DraftRulePolicy {
  if (schemaVersion !== CURRENT_REPLAY_SCHEMA_VERSION) throw new Error('Saved draft is incompatible');
  if (theme === undefined) return CURRENT_RULE_POLICY;
- if (!isTheme(theme)) throw new Error('Unknown daily theme');
- return { ...CURRENT_RULE_POLICY, ...THEMES[theme].rules };
+ const { unique = 'franchise', jackpots } = themeOf(theme);
+ return { ...CURRENT_RULE_POLICY, unique, jackpots: { ...CURRENT_RULE_POLICY.jackpots, ...jackpots } };
 }

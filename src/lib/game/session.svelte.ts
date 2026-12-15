@@ -12,7 +12,7 @@ import { loadMonthly, monthOf } from './monthly.ts';
 import { submitStadiumRun, type StadiumStandingsView } from './stadium-standings.ts';
 import { clearCompletedDraft, DAILY_STORAGE_NOTICE, persistDraft, restoreDaily, restoreDraft, RESUME_NOTICE, type DailyRun, type Restore, type SavedPhase } from './persistence.ts';
 import { dailyDate, dailyKind, dailyLabel, dailyStadium, type DailyKind } from './daily.ts';
-import { THEMES, type ThemeId } from './themes.ts';
+import { theme } from './themes.ts';
 import { deviceDb, storageNotice } from '../storage/db.ts';
 import { newSeed } from './random.ts';
 import { challengeFor, claimChallenge, type Challenge } from './challenge.ts';
@@ -411,10 +411,10 @@ export class Session {
   return kind === 'event' ? this.eventStandings : kind === 'classic' ? this.dailyStandings : null;
  }
  /** Today's event theme, once the event has been read. */
- get eventTheme(): (typeof THEMES)[ThemeId] | null {
+ get eventTheme(): { name: string; summary: string } | null {
   const date = this.event?.date;
   if (!date || !this.manifest) return null;
-  return THEMES[createDailyDraft(this.manifest, date, 'event').theme as ThemeId];
+  return theme(createDailyDraft(this.manifest, date, 'event').theme!);
  }
  /** Reads today's dailies from the device: on load, on returning home, and when the day turns over. */
  async refreshDaily(): Promise<void> {
@@ -512,7 +512,7 @@ export class Session {
   this.save('draft');
   const park = dailyStadium(date, this.manifest, kind).name;
   this.announce = kind === 'event'
-   ? `The ${THEMES[this.draft.theme as ThemeId].name} event for ${dailyLabel(date)} plays at ${park}. Open the pack for your first franchise.`
+   ? `The ${theme(this.draft.theme!).name} event for ${dailyLabel(date)} plays at ${park}. Open the pack for your first franchise.`
    : `The daily for ${dailyLabel(date)} plays at ${park}. Open the pack for your first franchise.`;
  }
  private async restoreActive(): Promise<void> {

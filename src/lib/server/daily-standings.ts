@@ -1,4 +1,4 @@
-import { dailyDate, dailyKind, dailySeed, isDailyDate, type DailyKind } from '../game/daily.ts';
+import { dailyDate, dailyKind, dailySeed, eventTheme, isDailyDate, type DailyKind } from '../game/daily.ts';
 import { THEME_FRANCHISES } from '../share/style.ts';
 import { loadCurrentDataVersion, loadReplay, REPLAY_ID_PATTERN, ReplayIncompatibleError, ReplayNotFoundError, type ReplayAssets, type ReplayBucket } from './replays.ts';
 import type { Replay } from '../game/types.ts';
@@ -333,7 +333,9 @@ export async function submitDaily(bindings: DailyBindings, date: string, body: u
 		if (error instanceof ReplayIncompatibleError) throw new DailyRequestError(409, error.message);
 		throw error;
 	}
-	if (replay.daily !== date || dailyKind(replay) !== kind || replay.seed !== dailySeed(date, kind)) throw new DailyRequestError(409, 'That replay is not this daily’s run.');
+	// The day's board ranks only the day's theme; a replay keeps playing under its stored one, but an easier theme cannot rank.
+	if (replay.daily !== date || dailyKind(replay) !== kind || replay.seed !== dailySeed(date, kind) ||
+		(kind === 'event' && replay.theme !== eventTheme(date))) throw new DailyRequestError(409, 'That replay is not this daily’s run.');
 	const db = await database(bindings);
 	const device = await deviceHash(input.token);
 	const cutoff = dailyDate(new Date(now.getTime() - RETENTION_DAYS * 86_400_000));

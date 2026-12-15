@@ -1,9 +1,15 @@
 import { compareId, type Candidate, type Draft, type Manifest, type RosterSlot, type Slot } from './types.ts';
 import { draftRules, type DraftRulePolicy } from './rules.ts';
+import { themeAllows, type Uniqueness } from './themes.ts';
 
 interface CandidatePair {
  playerId: string;
- franchiseId: string;
+ group: string;
+}
+
+/** What a pick uses up besides its athlete: its franchise, or its franchise-decade pack when a theme allows double-ups. */
+function groupOf(item: { franchiseId: string; decade: number }, unique: Uniqueness): string {
+ return unique === 'pack' ? `${item.franchiseId}-${item.decade}` : item.franchiseId;
 }
 
 export interface DraftAnalysis {
@@ -15,6 +21,9 @@ export interface DraftAnalysis {
  viability: Map<string, boolean>;
  /** Legal candidates by roll key ('' for every roll), filled by `legalCandidates` in draft.ts. */
  legal: Map<string, Candidate[]>;
+ /** When the pool is not plentiful: each open slot's player and group pairs, and one completed roster (null when none exists). */
+ pairs?: Pairs;
+ witness?: Witness | null;
 }
 
 /**
@@ -49,24 +58,26 @@ function openSlots(draft: Draft, policy: DraftRulePolicy): Slot[] {
 
 function unusedCandidates(draft: Draft, manifest: Manifest, policy: DraftRulePolicy, slots: Slot[]): Candidate[] {
  const { bySeason: candidatesBySeason, years } = candidateIndex(manifest);
+ const allows = themeAllows(manifest, draft.theme);
  const usedPlayers = new Set<string>();
- const usedFranchises = new Set<string>();
+ const usedGroups = new Set<string>();
  for (const pick of draft.picks) {
   const candidate = candidatesBySeason.get(pick.seasonId);
   if (candidate) usedPlayers.add(candidate.playerId);
-  if (policy.uniqueFranchises) usedFranchises.add(pick.franchiseId);
+  if (policy.unique !== 'player') usedGroups.add(groupOf(pick, policy.unique));
  }
  const openSlotSet = new Set<RosterSlot>(slots);
  return manifest.candidates.filter((candidate, index) => {
   const year = years[index];
   return year >= 0 && year >= policy.minYear && year <= policy.maxYear &&
+   (!allows || allows[index] === 1) &&
    !usedPlayers.has(candidate.playerId) &&
-   !usedFranchises.has(candidate.franchiseId) &&
+   (policy.unique === 'player' || !usedGroups.has(groupOf(candidate, policy.unique))) &&
    candidate.eligibleSlots.some(slot => openSlotSet.has(slot));
  });
 }
 
-/** Hall's condition for legacy drafts, where only athlete identity is unique. */
+/** Hall's condition for themes where only athlete identity is unique. */
 function canFinishByPlayer(candidates: Candidate[], slots: Slot[]): boolean {
  const players = new Map<RosterSlot, Set<string>>(slots.map(slot => [slot, new Set()]));
  for (const candidate of candidates) {
@@ -103,16 +114,17 @@ function playerPoolIsPlentiful(candidates: Candidate[], slots: Slot[]): boolean 
  * This sufficient proof is intentionally stronger than a matching: each open
  * slot needs n deep franchises with n athletes apiece.
  */
-function jointPoolIsPlentiful(candidates: Candidate[], slots: Slot[]): boolean {
+function jointPoolIsPlentiful(candidates: Candidate[], slots: Slot[], unique: Uniqueness): boolean {
  const bySlot = new Map<RosterSlot, Map<string, Set<string>>>(slots.map(slot => [slot, new Map<string, Set<string>>()]));
  for (const candidate of candidates) {
   for (const slot of candidate.eligibleSlots) {
    const franchises = bySlot.get(slot);
    if (!franchises) continue;
-   let players = franchises.get(candidate.franchiseId);
+   const group = groupOf(candidate, unique);
+   let players = franchises.get(group);
    if (!players) {
     players = new Set();
-    franchises.set(candidate.franchiseId, players);
+    franchises.set(group, players);
    }
    if (players.size < slots.length) players.add(candidate.playerId);
   }
@@ -127,51 +139,47 @@ function jointPoolIsPlentiful(candidates: Candidate[], slots: Slot[]): boolean {
  });
 }
 
-/** Exact joint athlete/franchise search used when the sufficient proof fails. */
-function canFinishJointly(candidates: Candidate[], slots: Slot[]): boolean {
- if (slots.length === 0) return true;
- if (jointPoolIsPlentiful(candidates, slots)) return true;
+type Pairs = Map<RosterSlot, CandidatePair[]>;
+type Witness = Map<Slot, CandidatePair>;
 
- const pairsBySlot = new Map<RosterSlot, CandidatePair[]>(slots.map(slot => [slot, []]));
- const seenBySlot = new Map<RosterSlot, Map<string, Set<string>>>(slots.map(slot => [slot, new Map()]));
+/** Each open slot's distinct player and group pairs, in a stable order. */
+function jointPairs(candidates: Candidate[], slots: Slot[], unique: Uniqueness): Pairs {
+ const pairsBySlot: Pairs = new Map(slots.map(slot => [slot, []]));
+ const seenBySlot = new Map<RosterSlot, Set<string>>(slots.map(slot => [slot, new Set()]));
  for (const candidate of candidates) {
+  const group = groupOf(candidate, unique);
+  const key = `${group}|${candidate.playerId}`;
   for (const slot of candidate.eligibleSlots) {
-   const seenByFranchise = seenBySlot.get(slot);
-   if (!seenByFranchise) continue;
-   let players = seenByFranchise.get(candidate.franchiseId);
-   if (!players) {
-    players = new Set();
-    seenByFranchise.set(candidate.franchiseId, players);
-   }
-   if (players.has(candidate.playerId)) continue;
-   players.add(candidate.playerId);
-   pairsBySlot.get(slot)!.push({ playerId: candidate.playerId, franchiseId: candidate.franchiseId });
+   const seen = seenBySlot.get(slot);
+   if (!seen || seen.has(key)) continue;
+   seen.add(key);
+   pairsBySlot.get(slot)!.push({ playerId: candidate.playerId, group });
   }
  }
  for (const pairs of pairsBySlot.values()) {
-  pairs.sort((a, b) => compareId(a.franchiseId, b.franchiseId) || compareId(a.playerId, b.playerId));
+  pairs.sort((a, b) => compareId(a.group, b.group) || compareId(a.playerId, b.playerId));
  }
+ return pairsBySlot;
+}
 
- const usedPlayers = new Set<string>();
- const usedFranchises = new Set<string>();
+/** Exact joint athlete/group search: a full assignment of `slots` avoiding the used players and groups, or null. */
+function searchJointly(pairsBySlot: Pairs, slots: Slot[], usedPlayers: Set<string>, usedGroups: Set<string>): Witness | null {
  const failed = new Set<string>();
+ const assigned: Witness = new Map();
+ const free = (pair: CandidatePair) => !usedPlayers.has(pair.playerId) && !usedGroups.has(pair.group);
  const search = (remaining: Slot[]): boolean => {
   if (remaining.length === 0) return true;
   const key = JSON.stringify([
    remaining,
    [...usedPlayers].sort(compareId),
-   [...usedFranchises].sort(compareId)
+   [...usedGroups].sort(compareId)
   ]);
   if (failed.has(key)) return false;
 
   let chosen = remaining[0];
-  let options = pairsBySlot.get(chosen)!.filter(pair =>
-   !usedPlayers.has(pair.playerId) && !usedFranchises.has(pair.franchiseId)
-  );
+  let options = pairsBySlot.get(chosen)!.filter(free);
   for (const slot of remaining.slice(1)) {
-   const available = pairsBySlot.get(slot)!.filter(pair =>
-    !usedPlayers.has(pair.playerId) && !usedFranchises.has(pair.franchiseId)
-   );
+   const available = pairsBySlot.get(slot)!.filter(free);
    if (available.length < options.length) {
     chosen = slot;
     options = available;
@@ -184,28 +192,47 @@ function canFinishJointly(candidates: Candidate[], slots: Slot[]): boolean {
   const next = remaining.filter(slot => slot !== chosen);
   for (const pair of options) {
    usedPlayers.add(pair.playerId);
-   usedFranchises.add(pair.franchiseId);
-   const possible = next.every(slot => pairsBySlot.get(slot)!.some(option =>
-    !usedPlayers.has(option.playerId) && !usedFranchises.has(option.franchiseId)
-   ));
+   usedGroups.add(pair.group);
+   assigned.set(chosen, pair);
+   const possible = next.every(slot => pairsBySlot.get(slot)!.some(free));
    if (possible && search(next)) return true;
    usedPlayers.delete(pair.playerId);
-   usedFranchises.delete(pair.franchiseId);
+   usedGroups.delete(pair.group);
+   assigned.delete(chosen);
   }
   failed.add(key);
   return false;
  };
- return search(slots);
+ return search(slots) ? assigned : null;
 }
 
-function canFinishAfterPick(candidates: Candidate[], slots: Slot[], candidate: Candidate, policy: DraftRulePolicy): boolean {
- const remaining = candidates.filter(item =>
-  item.playerId !== candidate.playerId &&
-  (!policy.uniqueFranchises || item.franchiseId !== candidate.franchiseId)
- );
- return policy.uniqueFranchises
-  ? canFinishJointly(remaining, slots)
-  : canFinishByPlayer(remaining, slots);
+/**
+ * Whether the completed roster `witness` still fills `slots` once `player` and `group` are taken: the slots
+ * that clash with them (at most two) each get another free pair, greedily. False only means "search instead".
+ */
+function repairs(pairsBySlot: Pairs, witness: Witness, slots: Slot[], player: string, group: string): boolean {
+ const clash = slots.filter(slot => witness.get(slot)!.playerId === player || witness.get(slot)!.group === group);
+ if (!clash.length) return true;
+ const players = new Set([player]);
+ const groups = new Set([group]);
+ for (const slot of slots) {
+  if (clash.includes(slot)) continue;
+  players.add(witness.get(slot)!.playerId);
+  groups.add(witness.get(slot)!.group);
+ }
+ return clash.every(slot => {
+  const pair = pairsBySlot.get(slot)!.find(option => !players.has(option.playerId) && !groups.has(option.group));
+  if (!pair) return false;
+  players.add(pair.playerId);
+  groups.add(pair.group);
+  return true;
+ });
+}
+
+function canFinishJointly(candidates: Candidate[], slots: Slot[], unique: Uniqueness): boolean {
+ if (slots.length === 0) return true;
+ if (jointPoolIsPlentiful(candidates, slots, unique)) return true;
+ return searchJointly(jointPairs(candidates, slots, unique), slots, new Set(), new Set()) !== null;
 }
 
 export function analyzeDraft(draft: Draft, manifest: Manifest): DraftAnalysis {
@@ -214,11 +241,11 @@ export function analyzeDraft(draft: Draft, manifest: Manifest): DraftAnalysis {
   byPicks = new Map();
   analysisCache.set(manifest, byPicks);
  }
- const key = JSON.stringify([draft.schemaVersion, draft.picks.map(pick => [pick.slot, pick.seasonId, pick.franchiseId])]);
+ const key = JSON.stringify([draft.schemaVersion, draft.theme ?? null, draft.picks.map(pick => [pick.slot, pick.seasonId, pick.franchiseId])]);
  const cached = byPicks.get(key);
  if (cached) return cached;
  if (byPicks.size >= ANALYSIS_CACHE_LIMIT) byPicks.clear();
- const policy = draftRules(draft.schemaVersion);
+ const policy = draftRules(draft.schemaVersion, draft.theme);
  const slots = openSlots(draft, policy);
  const unused = unusedCandidates(draft, manifest, policy, slots);
  const analysis: DraftAnalysis = {
@@ -226,9 +253,9 @@ export function analyzeDraft(draft: Draft, manifest: Manifest): DraftAnalysis {
   slots,
   unused,
   unusedSeasons: new Set(unused.map(candidate => candidate.seasonId)),
-  plentiful: policy.uniqueFranchises
-   ? jointPoolIsPlentiful(unused, slots)
-   : playerPoolIsPlentiful(unused, slots),
+  plentiful: policy.unique === 'player'
+   ? playerPoolIsPlentiful(unused, slots)
+   : jointPoolIsPlentiful(unused, slots, policy.unique),
   viability: new Map<string, boolean>(),
   legal: new Map<string, Candidate[]>()
  };
@@ -240,24 +267,33 @@ export function isViableForSlot(analysis: DraftAnalysis, candidate: Candidate, s
  if (analysis.plentiful) return true;
  const key = JSON.stringify([
   candidate.playerId,
-  analysis.policy.uniqueFranchises ? candidate.franchiseId : '',
+  analysis.policy.unique === 'player' ? '' : groupOf(candidate, analysis.policy.unique),
   slot
  ]);
  const cached = analysis.viability.get(key);
  if (cached !== undefined) return cached;
- const viable = canFinishAfterPick(
-  analysis.unused,
-  analysis.slots.filter(other => other !== slot),
-  candidate,
-  analysis.policy
- );
+ const others = analysis.slots.filter(other => other !== slot);
+ const { unique } = analysis.policy;
+ let viable: boolean;
+ if (unique === 'player') {
+  viable = canFinishByPlayer(analysis.unused.filter(item => item.playerId !== candidate.playerId), others);
+ } else {
+  // One completed roster answers most seasons at once: a season that shares no player or group with its
+  // other slots can take its slot. Only the rest need their own search.
+  const group = groupOf(candidate, unique);
+  analysis.pairs ??= jointPairs(analysis.unused, analysis.slots, unique);
+  if (analysis.witness === undefined) analysis.witness = searchJointly(analysis.pairs, analysis.slots, new Set(), new Set());
+  const witness = analysis.witness;
+  viable = !!witness && (repairs(analysis.pairs, witness, others, candidate.playerId, group) ||
+   searchJointly(analysis.pairs, others, new Set([candidate.playerId]), new Set([group])) !== null);
+ }
  analysis.viability.set(key, viable);
  return viable;
 }
 
 export function canFinishDraft(draft: Draft, manifest: Manifest): boolean {
  const analysis = analyzeDraft(draft, manifest);
- return analysis.policy.uniqueFranchises
-  ? canFinishJointly(analysis.unused, analysis.slots)
-  : canFinishByPlayer(analysis.unused, analysis.slots);
+ return analysis.policy.unique === 'player'
+  ? canFinishByPlayer(analysis.unused, analysis.slots)
+  : canFinishJointly(analysis.unused, analysis.slots, analysis.policy.unique);
 }

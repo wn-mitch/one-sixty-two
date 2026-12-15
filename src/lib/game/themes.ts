@@ -1,26 +1,342 @@
+import type { Candidate, Manifest } from './types.ts';
 import type { DraftRulePolicy } from './rules.ts';
 
 /**
- * The themes a day's event daily can play under (`design/daily/themes.md`). Each overrides part of the
- * draft rules; a replay stores its theme, so adding one here never changes a past day.
+ * The themes a day's event daily can play under (`design/daily/themes.md`). A theme narrows the seasons
+ * a draft can deal, loosens what must be unique on the roster when that narrowed pool needs double-ups,
+ * and can change the jackpot packs. A replay stores its theme id, so adding one never changes a past day.
  */
-export const THEMES = {
+
+/**
+ * What a roster may hold only once besides the athlete: a franchise (Classic), a franchise-decade pack
+ * (the same franchise twice from different decades), or nothing more (any pack may repeat).
+ */
+export type Uniqueness = 'franchise' | 'pack' | 'player';
+
+/** A season as a theme reads it: the candidate plus its season ID's year, league and team. */
+export interface ThemeSeason extends Candidate {
+	year: number;
+	league: string;
+	team: TeamSeason;
+	hitter: boolean;
+	gem: boolean;
+}
+
+export interface Theme {
+	name: string;
+	summary: string;
+	unique?: Uniqueness;
+	jackpots?: Partial<DraftRulePolicy['jackpots']>;
+	allows?: (season: ThemeSeason) => boolean;
+}
+
+/** A theme with variants counts once in the day's pick; the same seed then picks the variant (`id:variant`). */
+interface ThemeFamily {
+	variants: readonly string[];
+	theme: (variant: string) => Theme;
+}
+
+export interface TeamSeason { city: string; name: string; region: string }
+
+type Era = [from: number, to: number, city: string, name: string];
+const ALL = [0, 9999] as const;
+
+/** Each Lahman team code in the pool: its city and nickname that season, and its state or province. */
+const TEAMS: Record<string, { region: string; eras: Era[] }> = {
+	ANA: { region: 'CA', eras: [[...ALL, 'Anaheim', 'Angels']] },
+	ARI: { region: 'AZ', eras: [[...ALL, 'Arizona', 'Diamondbacks']] },
+	ATH: { region: 'CA', eras: [[...ALL, 'Sacramento', 'Athletics']] },
+	ATL: { region: 'GA', eras: [[...ALL, 'Atlanta', 'Braves']] },
+	BAL: { region: 'MD', eras: [[...ALL, 'Baltimore', 'Orioles']] },
+	BOS: { region: 'MA', eras: [[...ALL, 'Boston', 'Red Sox']] },
+	BRO: { region: 'NY', eras: [[...ALL, 'Brooklyn', 'Dodgers']] },
+	BSN: { region: 'MA', eras: [[...ALL, 'Boston', 'Braves']] },
+	CAL: { region: 'CA', eras: [[...ALL, 'California', 'Angels']] },
+	CHA: { region: 'IL', eras: [[...ALL, 'Chicago', 'White Sox']] },
+	CHN: { region: 'IL', eras: [[...ALL, 'Chicago', 'Cubs']] },
+	CIN: { region: 'OH', eras: [[...ALL, 'Cincinnati', 'Reds']] },
+	CLE: { region: 'OH', eras: [[0, 2021, 'Cleveland', 'Indians'], [2022, 9999, 'Cleveland', 'Guardians']] },
+	COL: { region: 'CO', eras: [[...ALL, 'Colorado', 'Rockies']] },
+	DET: { region: 'MI', eras: [[...ALL, 'Detroit', 'Tigers']] },
+	FLO: { region: 'FL', eras: [[...ALL, 'Florida', 'Marlins']] },
+	HOU: { region: 'TX', eras: [[0, 1964, 'Houston', 'Colt .45s'], [1965, 9999, 'Houston', 'Astros']] },
+	KC1: { region: 'MO', eras: [[...ALL, 'Kansas City', 'Athletics']] },
+	KCA: { region: 'MO', eras: [[...ALL, 'Kansas City', 'Royals']] },
+	LAA: { region: 'CA', eras: [[...ALL, 'Los Angeles', 'Angels']] },
+	LAN: { region: 'CA', eras: [[...ALL, 'Los Angeles', 'Dodgers']] },
+	MIA: { region: 'FL', eras: [[...ALL, 'Miami', 'Marlins']] },
+	MIL: { region: 'WI', eras: [[...ALL, 'Milwaukee', 'Brewers']] },
+	ML1: { region: 'WI', eras: [[...ALL, 'Milwaukee', 'Braves']] },
+	ML4: { region: 'WI', eras: [[...ALL, 'Milwaukee', 'Brewers']] },
+	MIN: { region: 'MN', eras: [[...ALL, 'Minnesota', 'Twins']] },
+	MON: { region: 'QC', eras: [[...ALL, 'Montreal', 'Expos']] },
+	NY1: { region: 'NY', eras: [[...ALL, 'New York', 'Giants']] },
+	NYA: { region: 'NY', eras: [[...ALL, 'New York', 'Yankees']] },
+	NYN: { region: 'NY', eras: [[...ALL, 'New York', 'Mets']] },
+	OAK: { region: 'CA', eras: [[...ALL, 'Oakland', 'Athletics']] },
+	PHA: { region: 'PA', eras: [[...ALL, 'Philadelphia', 'Athletics']] },
+	PHI: { region: 'PA', eras: [[...ALL, 'Philadelphia', 'Phillies']] },
+	PIT: { region: 'PA', eras: [[...ALL, 'Pittsburgh', 'Pirates']] },
+	SDN: { region: 'CA', eras: [[...ALL, 'San Diego', 'Padres']] },
+	SE1: { region: 'WA', eras: [[...ALL, 'Seattle', 'Pilots']] },
+	SEA: { region: 'WA', eras: [[...ALL, 'Seattle', 'Mariners']] },
+	SFN: { region: 'CA', eras: [[...ALL, 'San Francisco', 'Giants']] },
+	SLA: { region: 'MO', eras: [[...ALL, 'St. Louis', 'Browns']] },
+	SLN: { region: 'MO', eras: [[...ALL, 'St. Louis', 'Cardinals']] },
+	TBA: { region: 'FL', eras: [[0, 2007, 'Tampa Bay', 'Devil Rays'], [2008, 9999, 'Tampa Bay', 'Rays']] },
+	TEX: { region: 'TX', eras: [[...ALL, 'Texas', 'Rangers']] },
+	TOR: { region: 'ON', eras: [[...ALL, 'Toronto', 'Blue Jays']] },
+	WAS: { region: 'DC', eras: [[...ALL, 'Washington', 'Nationals']] },
+	WS1: { region: 'DC', eras: [[...ALL, 'Washington', 'Senators']] },
+	WS2: { region: 'DC', eras: [[...ALL, 'Washington', 'Senators']] }
+};
+
+/** States and provinces with an ocean shore; the Gulf counts, the Great Lakes do not, and Ontario reaches Hudson Bay. */
+const COASTAL = new Set(['CA', 'WA', 'NY', 'MA', 'MD', 'GA', 'FL', 'TX', 'ON', 'QC']);
+const PACIFIC = new Set(['CA', 'WA']);
+
+const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020] as const;
+const FRANCHISES: Record<string, string> = {
+	ANA: 'Angels', ARI: 'Diamondbacks', ATL: 'Braves', BAL: 'Orioles', BOS: 'Red Sox', CHC: 'Cubs', CHW: 'White Sox', CIN: 'Reds',
+	CLE: 'Guardians', COL: 'Rockies', DET: 'Tigers', FLA: 'Marlins', HOU: 'Astros', KCR: 'Royals', LAD: 'Dodgers', MIL: 'Brewers',
+	MIN: 'Twins', NYM: 'Mets', NYY: 'Yankees', OAK: 'Athletics', PHI: 'Phillies', PIT: 'Pirates', SDP: 'Padres', SEA: 'Mariners',
+	SFG: 'Giants', STL: 'Cardinals', TBD: 'Rays', TEX: 'Rangers', TOR: 'Blue Jays', WSN: 'Nationals'
+};
+const RIVALS: Record<string, [string, string]> = { 'NYY-BOS': ['NYY', 'BOS'], 'LAD-SFG': ['LAD', 'SFG'], 'CHC-STL': ['CHC', 'STL'] };
+
+const named = (...names: string[]) => {
+	const set = new Set(names);
+	return (season: ThemeSeason) => set.has(season.team.name);
+};
+const franchises = (...ids: string[]) => {
+	const set = new Set(ids);
+	return (season: ThemeSeason) => set.has(season.franchiseId);
+};
+const decadeLabel = (decade: string) => `${decade}s`;
+
+const THEMES: Record<string, Theme | ThemeFamily> = {
+	'loaded-slots': {
+		name: 'Loaded Slots',
+		summary: 'Every pack is a jackpot.',
+		jackpots: { guaranteed: 0, chance: 1 }
+	},
 	'farm-system': {
 		name: 'Farm System',
 		summary: 'No jackpot packs today. Every pack is a franchise.',
-		rules: { jackpots: { guaranteed: 0, chance: 0, size: 6, shortlist: 8 } }
+		jackpots: { guaranteed: 0, chance: 0 }
+	},
+	'short-stack': {
+		name: 'Short Stack',
+		summary: 'Jackpot packs deal three players instead of six.',
+		jackpots: { size: 3 }
+	},
+	'no-gems': {
+		name: 'No Gems Allowed',
+		summary: 'Gem seasons are off the board, and no jackpots roll.',
+		jackpots: { guaranteed: 0, chance: 0 },
+		allows: season => !season.gem
+	},
+	versatile: {
+		name: 'Versatile',
+		summary: 'Hitters must play two or more positions in the field. Any pitcher is fine.',
+		allows: season => !season.hitter || season.eligibleSlots.filter(slot => FIELD.has(slot)).length >= 2
+	},
+	'report-card': {
+		name: 'Report Card',
+		summary: 'Only teams whose city or name starts with A, B, C, D or F.',
+		allows: season => [season.team.city, season.team.name].some(word => 'ABCDF'.includes(word[0]))
+	},
+	'animal-kingdom': {
+		name: 'Animal Kingdom',
+		summary: 'Birds, cats, bears, fish and snakes: Cardinals, Orioles, Blue Jays, Tigers, Cubs, Marlins, Rays and Diamondbacks.',
+		unique: 'pack',
+		allows: named('Cardinals', 'Orioles', 'Blue Jays', 'Tigers', 'Cubs', 'Marlins', 'Devil Rays', 'Rays', 'Diamondbacks')
+	},
+	circuit: {
+		variants: ['AL', 'NL'],
+		theme: league => ({
+			name: league === 'AL' ? 'Junior Circuit' : 'Senior Circuit',
+			summary: `${league === 'AL' ? 'American' : 'National'} League seasons only, by the league that team played in that year.`,
+			unique: 'pack',
+			allows: season => season.league === league
+		})
+	},
+	'time-capsule': {
+		variants: DECADES.map(String),
+		theme: decade => ({
+			name: `Time Capsule: the ${decadeLabel(decade)}`,
+			summary: `Every pack comes from the ${decadeLabel(decade)}.`,
+			// The 1950s had sixteen clubs, exactly one per roster slot, so that decade's packs may repeat.
+			unique: decade === '1950' ? 'player' : 'franchise',
+			allows: season => season.decade === Number(decade)
+		})
+	},
+	'original-sixteen': {
+		name: 'Original Sixteen',
+		summary: 'Only the sixteen franchises that were playing in 1901.',
+		unique: 'pack',
+		allows: franchises('ATL', 'BAL', 'BOS', 'CHC', 'CHW', 'CIN', 'CLE', 'DET', 'LAD', 'MIN', 'NYY', 'OAK', 'PHI', 'PIT', 'SFG', 'STL')
+	},
+	'expansion-draft': {
+		name: 'Expansion Draft',
+		summary: 'Only franchises born in 1961 or later.',
+		unique: 'pack',
+		allows: franchises('ANA', 'ARI', 'COL', 'FLA', 'HOU', 'KCR', 'MIL', 'NYM', 'SDP', 'SEA', 'TBD', 'TEX', 'TOR', 'WSN')
+	},
+	'moving-vans': {
+		name: 'Moving Vans',
+		summary: 'Only franchises that relocated: Braves, Athletics, Dodgers, Giants, Orioles, Twins, Rangers, Brewers and Nationals.',
+		unique: 'pack',
+		allows: franchises('ATL', 'OAK', 'LAD', 'SFG', 'BAL', 'MIN', 'TEX', 'MIL', 'WSN')
+	},
+	'west-coast-swing': {
+		name: 'West Coast Swing',
+		summary: 'Only seasons played in the Pacific time zone.',
+		unique: 'pack',
+		allows: season => PACIFIC.has(season.team.region)
+	},
+	'coast-or-toast': {
+		name: 'Coast or Toast',
+		summary: 'Only seasons played in a state or province on the ocean. The Great Lakes don’t count.',
+		allows: season => COASTAL.has(season.team.region)
+	},
+	landlubber: {
+		name: 'Landlubber',
+		summary: 'Only seasons played in a state with no ocean shore.',
+		allows: season => !COASTAL.has(season.team.region)
+	},
+	'jobs-draft': {
+		name: 'Jobs Draft',
+		summary: 'Everyone has a day job: Guardians, Royals, Brewers and Pirates only.',
+		unique: 'pack',
+		// Cleveland counts in every era; the Guardians name only started in 2022.
+		allows: season => season.franchiseId === 'CLE' || ['Royals', 'Brewers', 'Pirates'].includes(season.team.name)
+	},
+	'dynasty-day': {
+		variants: Object.keys(FRANCHISES).sort(),
+		theme: franchise => ({
+			name: `Dynasty Day: the ${FRANCHISES[franchise]}`,
+			summary: `Every pack is the ${FRANCHISES[franchise]}, from any era. Packs may repeat.`,
+			unique: 'player',
+			allows: season => season.franchiseId === franchise
+		})
+	},
+	'rivalry-week': {
+		variants: Object.keys(RIVALS),
+		theme: pair => {
+			const [home, away] = RIVALS[pair];
+			return {
+				name: `Rivalry Week: ${FRANCHISES[home]} vs. ${FRANCHISES[away]}`,
+				summary: `Only the ${FRANCHISES[home]} and the ${FRANCHISES[away]}, from any era. Packs may repeat.`,
+				unique: 'player',
+				allows: season => season.franchiseId === home || season.franchiseId === away
+			};
+		}
+	},
+	'throwback-night': {
+		name: 'Throwback Night',
+		summary: 'Only seasons under a name or city the franchise has left behind.',
+		unique: 'pack',
+		allows: season => THROWBACKS.has(season.seasonId.split(':')[3]) ||
+			['Colt .45s', 'Devil Rays'].includes(season.team.name)
+	},
+	'saints-and-sinners': {
+		name: 'Saints and Sinners',
+		summary: 'Padres, Angels, Cardinals, Pirates and Devil Rays.',
+		unique: 'pack',
+		allows: named('Padres', 'Angels', 'Cardinals', 'Pirates', 'Devil Rays')
+	},
+	'even-steven': {
+		name: 'Even Steven',
+		summary: 'Only even-numbered seasons.',
+		allows: season => season.year % 2 === 0
+	},
+	asterisk: {
+		name: 'Asterisk',
+		summary: 'Only the short seasons: 1981, 1994, 1995 and 2020.',
+		allows: season => SHORT_SEASONS.has(season.year)
 	}
-} as const satisfies Record<string, { name: string; summary: string; rules: Partial<Pick<DraftRulePolicy, 'jackpots' | 'extraPacks'>> }>;
+};
 
-export type ThemeId = keyof typeof THEMES;
+const FIELD = new Set<string>(['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']);
+const HITTING = new Set<string>([...FIELD, 'DH']);
+/** Team codes of old names and cities; the Colt .45s and Devil Rays share a code with today's name, so they match by name. */
+const THROWBACKS = new Set(['BRO', 'NY1', 'SLA', 'BSN', 'ML1', 'PHA', 'KC1', 'WS1', 'WS2', 'SE1', 'MON', 'FLO', 'CAL', 'ANA']);
+const SHORT_SEASONS = new Set([1981, 1994, 1995, 2020]);
 
-const IDS = (Object.keys(THEMES) as ThemeId[]).sort();
+const BASES = Object.keys(THEMES).sort();
 
-export function isTheme(value: unknown): value is ThemeId {
-	return typeof value === 'string' && Object.prototype.hasOwnProperty.call(THEMES, value);
+function resolve(id: string): Theme | null {
+	const [base, variant, extra] = id.split(':');
+	const entry = Object.prototype.hasOwnProperty.call(THEMES, base) ? THEMES[base] : undefined;
+	if (!entry || extra !== undefined) return null;
+	if ('variants' in entry) return variant !== undefined && entry.variants.includes(variant) ? entry.theme(variant) : null;
+	return variant === undefined ? entry : null;
 }
 
-/** The theme a seed picks from the built themes; repeats across days are expected. */
+const resolved = new Map<string, Theme | null>();
+function lookup(id: string): Theme | null {
+	if (!resolved.has(id)) resolved.set(id, resolve(id));
+	return resolved.get(id)!;
+}
+
+export type ThemeId = string;
+
+export function isTheme(value: unknown): value is ThemeId {
+	return typeof value === 'string' && lookup(value) !== null;
+}
+
+/** The theme for a stored id; throws on an unknown one. */
+export function theme(id: ThemeId): Theme {
+	const found = lookup(id);
+	if (!found) throw new Error('Unknown daily theme');
+	return found;
+}
+
+/** The theme a seed picks: one of the built themes, then its variant; repeats across days are expected. */
 export function themeFor(random: () => number): ThemeId {
-	return IDS[Math.floor(random() * IDS.length)];
+	const base = BASES[Math.floor(random() * BASES.length)];
+	const entry = THEMES[base];
+	if (!('variants' in entry)) return base;
+	return `${base}:${entry.variants[Math.floor(random() * entry.variants.length)]}`;
+}
+
+/** Every theme id a seed can pick, variants included. */
+export function themeIds(): ThemeId[] {
+	return BASES.flatMap(base => {
+		const entry = THEMES[base];
+		return 'variants' in entry ? entry.variants.map(variant => `${base}:${variant}`) : [base];
+	});
+}
+
+function teamSeason(code: string, year: number): TeamSeason {
+	const team = TEAMS[code];
+	if (!team) throw new Error(`Dataset error: unknown team ${code}`);
+	const era = team.eras.find(([from, to]) => year >= from && year <= to)!;
+	return { city: era[2], name: era[3], region: team.region };
+}
+
+const allowed = new WeakMap<Manifest, Map<string, Uint8Array | null>>();
+
+/** For each of the manifest's candidates, whether the theme deals it; null when the theme deals every season. */
+export function themeAllows(manifest: Manifest, id: ThemeId | undefined): Uint8Array | null {
+	if (id === undefined) return null;
+	let byTheme = allowed.get(manifest);
+	if (!byTheme) allowed.set(manifest, byTheme = new Map());
+	if (!byTheme.has(id)) {
+		const allows = theme(id).allows;
+		let flags: Uint8Array | null = null;
+		if (allows) {
+			const gems = new Set(manifest.jackpot);
+			flags = Uint8Array.from(manifest.candidates, candidate => {
+				const [, year, league, code] = candidate.seasonId.split(':');
+				return allows({
+					...candidate, year: Number(year), league, team: teamSeason(code, Number(year)),
+					hitter: candidate.eligibleSlots.some(slot => HITTING.has(slot)), gem: gems.has(candidate.seasonId)
+				}) ? 1 : 0;
+			});
+		}
+		byTheme.set(id, flags);
+	}
+	return byTheme.get(id)!;
 }

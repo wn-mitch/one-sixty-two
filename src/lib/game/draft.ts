@@ -477,7 +477,7 @@ function replayActions(input: Replay, manifest: Manifest, onPick?: PickObserver)
   else if (action.type === 'pick') {
    aside = null;
    onPick?.(draft, action.slot, table);
-   draft = commitPickWithPolicy(draft, manifest, action.seasonId, action.slot, draftRules(CURRENT_REPLAY_SCHEMA_VERSION), true);
+   draft = commitPickWithPolicy(draft, manifest, action.seasonId, action.slot, draftRules(CURRENT_REPLAY_SCHEMA_VERSION, draft.theme), true);
   } else {
    draft = reassignedDraft(draft, manifest, action.seasonId, action.slot, true);
    if (draft === previous) throw new Error('Invalid draft action');

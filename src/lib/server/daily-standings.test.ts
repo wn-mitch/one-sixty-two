@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDailyDraft, createDraft, selectHomeStadium } from '../game/draft.ts';
+import { eventTheme } from '../game/daily.ts';
 import { dailyStandings, setDeviceTeam, submitDaily } from './daily-standings.ts';
 import { monthlyBoard } from './monthly-board.ts';
 import { complete, d1, DATE, manifest, NOON, record, setup, stored, token } from './daily-test-fixtures.ts';
@@ -48,9 +49,16 @@ describe('daily standings', () => {
 
 	it('keeps the day’s event on its own board, apart from the classic daily and Ball Knower', async () => {
 		const { sqlite, bindings } = setup();
+		// A Farm System day: its rules fit the fixture's synthetic teams.
+		const DATE = '2026-10-14';
+		const NOON = new Date('2026-10-14T16:00:00Z');
+		expect(eventTheme(DATE)).toBe('farm-system');
 		const classic = await stored(bindings, complete(createDailyDraft(manifest, DATE), 5));
 		const event = await stored(bindings, complete(createDailyDraft(manifest, DATE, 'event'), 5));
+		const easier = await stored(bindings, complete({ ...createDailyDraft(manifest, DATE, 'event'), theme: 'short-stack' }, 5));
 		const reject = (body: unknown, kind: 'classic' | 'event') => submitDaily(bindings, DATE, body, NOON, kind).then(() => 200, (error: { status: number }) => error.status);
+		// The event board ranks only the day's theme.
+		expect(await reject({ replayId: easier, token: token(1), record: record(100) }, 'event')).toBe(409);
 		// Each board takes only its own daily's replay.
 		expect(await reject({ replayId: event, token: token(1), record: record(100) }, 'classic')).toBe(409);
 		expect(await reject({ replayId: classic, token: token(1), record: record(100) }, 'event')).toBe(409);

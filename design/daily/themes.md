@@ -1,6 +1,6 @@
 # Themed dailies
 
-This document specifies themed dailies: every day adds a second daily, the event, played under a theme that changes which packs roll or which seasons a pack offers. T01 is implemented, with Farm System as the only built theme; the rest is not. The classic daily is unchanged, and the [daily standings](README.md) apply to the event except where this document says otherwise.
+This document specifies themed dailies: every day adds a second daily, the event, played under a theme that changes which packs roll or which seasons a pack offers. T01 to T04 are implemented: the event daily, the rule-value themes, the pack-pool themes and the season-ID filters. T05 to T07 are not. The classic daily is unchanged, and the [daily standings](README.md) apply to the event except where this document says otherwise.
 
 ## Goals
 
@@ -25,7 +25,11 @@ A theme is part of the day's rules. The browser draft, the Worker's replay check
 
 The pick list (`Manifest.candidates`) knows each season's franchise, decade and eligible positions, and `Manifest.jackpot` lists the gems. Each season ID also carries its year, league and team code (`mantlmi01:1956:AL:NYA`). Themes that filter on these need no new data. The other themes need fields added to the pick list, listed with each theme.
 
-**Pack double-ups** (the same franchise rolling more than once, in different decades) are allowed only on themes whose pool can't fill a draft without them.
+**Pack double-ups** (the same franchise rolling more than once, in different decades) are allowed only on themes whose pool can't fill a draft without them. A theme sets what the roster may hold once besides the athlete: a franchise (Classic), a franchise-decade pack (most narrow pool themes), or nothing (Dynasty Day, Rivalry Week and the 1950s Time Capsule, whose pools have too few franchises or packs). A theme's variant is part of its stored id, such as `circuit:AL`, `time-capsule:1990` or `dynasty-day:NYY`.
+
+**No Gems Allowed also turns off jackpots**, since every jackpot season is a gem. **Jobs Draft takes Cleveland in every era**, because the Guardians name only started in 2022.
+
+**The event board ranks only the day's theme.** A replay plays under its stored theme, but the Worker refuses an event submission whose theme differs from the date's.
 
 ## Themes
 
@@ -108,10 +112,10 @@ These hide some seasons inside packs.
 
 | Step | Usable result |
 | --- | --- |
-| T01: Event daily and theme rules | A second daily each day with its own seed, its own board and one attempt per device; a theme field on its rules, stored in the draft and replay and read by verification and the native port. The Worker's `daily_submissions` row (keyed by date and device) and the device's daily record must tell the two dailies apart, which needs a device migration |
-| T02: Rule values | Loaded Slots, Farm System, Short Stack, No Gems Allowed, Versatile |
-| T03: Pack pool and double-ups | The pack-pool themes |
-| T04: Season-ID filters | Even Steven, Asterisk, and the season-city filtering for geography themes |
+| T01: Event daily and theme rules (implemented) | A second daily each day with its own seed, its own board and one attempt per device; a theme field on its rules, stored in the draft and replay and read by verification and the native port. The Worker's `daily_submissions` row (keyed by date and device) and the device's daily record must tell the two dailies apart, which needs a device migration |
+| T02: Rule values (implemented) | Loaded Slots, Farm System, Short Stack, No Gems Allowed, Versatile |
+| T03: Pack pool and double-ups (implemented) | The pack-pool themes |
+| T04: Season-ID filters (implemented) | Even Steven, Asterisk, and the season-city filtering for geography themes |
 | T05: Finish tier | Diamonds in the Rough, Silver Screen, Gold Rush |
 | T06: Stat, team-result and biography fields | The remaining card filters, one field at a time; Mendoza Line with bust packs and the poop finish |
 | T07: Display themes | Blindfolded and Bullpen Day |

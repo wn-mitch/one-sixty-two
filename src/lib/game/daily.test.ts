@@ -90,8 +90,10 @@ describe('daily draft', () => {
  it('plays the day’s event on its own seed under its theme, and keeps the theme through the replay', () => {
   const elite = { ...manifest, jackpot: candidates.map(candidate => candidate.seasonId) } as Manifest;
   const classic = finish(createDailyDraft(elite, '2026-10-17'), elite);
-  const event = finish(createDailyDraft(elite, '2026-10-17', 'event'), elite);
-  expect(event).toMatchObject({ seed: dailySeed('2026-10-17', 'event'), theme: eventTheme('2026-10-17'), daily: '2026-10-17' });
+  const today = createDailyDraft(elite, '2026-10-17', 'event');
+  expect(today).toMatchObject({ seed: dailySeed('2026-10-17', 'event'), theme: eventTheme('2026-10-17'), daily: '2026-10-17' });
+  // The replay's stored theme sets the rules; this fixture's synthetic teams fit only a rule-only theme.
+  const event = finish({ ...today, theme: 'farm-system' }, elite);
   expect(event.seed).not.toBe(classic.seed);
   // Farm System deals no jackpots; the classic daily's guaranteed ones still come.
   expect(classic.picks.some(pick => pick.jackpot)).toBe(true);

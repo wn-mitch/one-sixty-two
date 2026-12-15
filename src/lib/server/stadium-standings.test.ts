@@ -32,7 +32,8 @@ describe('stadium standings', () => {
 
 	it('refuses an event run at its park', async () => {
 		const { bindings } = setup();
-		const event = createDailyDraft(manifest, DATE, 'event');
+		// The fixture's synthetic teams fit only a rule-only theme.
+		const event = { ...createDailyDraft(manifest, DATE, 'event'), theme: 'farm-system' };
 		const replay = await stored(bindings, complete(event, 0));
 		await expect(submitStadiumRun(bindings, { replayId: replay, token: token(1), wins: 111 }, NOON)).rejects.toMatchObject({ status: 409 });
 		expect((await stadiumStandings(bindings, event.homeStadium!.id, null)).total).toBe(0);
