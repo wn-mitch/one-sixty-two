@@ -12,7 +12,7 @@ import { loadMonthly, monthOf } from './monthly.ts';
 import { submitStadiumRun, type StadiumStandingsView } from './stadium-standings.ts';
 import { clearCompletedDraft, DAILY_STORAGE_NOTICE, persistDraft, restoreDaily, restoreDraft, RESUME_NOTICE, type DailyRun, type Restore, type SavedPhase } from './persistence.ts';
 import { dailyDate, dailyKind, dailyLabel, dailyStadium, type DailyKind } from './daily.ts';
-import { theme } from './themes.ts';
+import { isBustTheme, theme } from './themes.ts';
 import { deviceDb, storageNotice } from '../storage/db.ts';
 import { newSeed } from './random.ts';
 import { challengeFor, claimChallenge, type Challenge } from './challenge.ts';
@@ -646,7 +646,7 @@ export class Session {
    this.save('draft');
    this.pool = [];
    this.error = '';
-   this.announce = `Added ${rollLabel(this.draft.packs.at(-1)!, this.manifest)}. Choose one of ${this.draft.packs.length} packs.`;
+   this.announce = `Added ${rollLabel(this.draft.packs.at(-1)!, this.manifest, isBustTheme(this.draft.theme))}. Choose one of ${this.draft.packs.length} packs.`;
   } catch (error) {
    this.error = error instanceof Error ? error.message : 'Could not add a pack';
   }
@@ -701,7 +701,7 @@ export class Session {
   await this.loadPool();
   if (epoch !== this.epoch || !this.draft.currentRoll) return;
   this.phase = 'choosing';
-  this.announce = `${rollLabel(this.draft.currentRoll, this.manifest)}. Choose your player season.`;
+  this.announce = `${rollLabel(this.draft.currentRoll, this.manifest, isBustTheme(this.draft.theme))}. Choose your player season.`;
  }
  private async loadPool(): Promise<void> {
   if (!this.manifest || !this.draft?.currentRoll) return;

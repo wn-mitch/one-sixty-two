@@ -131,6 +131,26 @@ export function dealtFinish(profile: Pick<Profile, 'seasonId' | 'eligibleSlots'>
  return finishFor(finishRoleFor(profile.eligibleSlots), batting ? value?.battingWAR162 : null, pitching ? value?.pitchingWAR162 : null);
 }
 
+/** Card WAR below these cuts puts a season on the bust list that Mendoza Line's bust packs deal from. */
+export const BUST_CUTS = { hitterStarter: -1, closer: -0.5 } as const;
+
+/**
+ * Draftable seasons a Mendoza Line bust pack may deal: those whose unslotted card falls under the bust cut,
+ * worst valueRuns first, then ascending season identity.
+ */
+export function bustSeasons(draftable: readonly Pick<Profile, 'seasonId' | 'eligibleSlots'>[], war: ReadonlyMap<string, ShowcaseWar>, valueRuns: ReadonlyMap<string, number>): string[] {
+ return draftable.filter(profile => {
+  const value = war.get(profile.seasonId);
+  const batting = profile.eligibleSlots.some(slot => (HITTER_SLOTS as readonly string[]).includes(slot));
+  const pitching = profile.eligibleSlots.some(slot => slot.startsWith('SP') || slot === 'CL');
+  const values = [batting ? value?.battingWAR162 : null, pitching ? value?.pitchingWAR162 : null].filter((item): item is number => typeof item === 'number' && Number.isFinite(item));
+  if (!values.length) return false;
+  const role = finishRoleFor(profile.eligibleSlots);
+  return Math.max(...values) < (role === 'closer' ? BUST_CUTS.closer : BUST_CUTS.hitterStarter);
+ }).map(profile => profile.seasonId)
+  .sort((left, right) => valueRuns.get(left)! - valueRuns.get(right)! || compareId(left, right));
+}
+
 /**
  * Draftable seasons a jackpot may deal, ranked by descending valueRuns, then ascending season identity:
  * only those whose unslotted card, as the pack shows it, prints in the gem finish. WAR counts only for
@@ -291,13 +311,17 @@ export function compileData(tables: Tables, attribution: Attribution, sourceComm
  const diagnostics = { ...diagnosticCounts, defense: defenseDiagnostics, contactFits, messages: compiled.diagnostics };
  const showcase = buildShowcase(candidates, cardWar);
  const jackpot = jackpotSeasons(draftable, cardWar, valueRuns);
+ const bust = bustSeasons(draftable, cardWar, valueRuns);
  const gallery = buildGallery(chunks);
  // The manifest's pick list is hashed too, so a new candidate field moves the immutable data path.
  const manifestCandidates: Manifest['candidates'] = candidates.map(profile => ({
   seasonId: profile.seasonId, playerId: profile.playerId, franchiseId: profile.franchiseId, decade: Math.floor(profile.year / 10) * 10, eligibleSlots: profile.eligibleSlots,
-  ...(profile.bullpen ? {} : { finish: dealtFinish(profile, cardWar) })
+  ...(profile.bullpen ? {} : { finish: dealtFinish(profile, cardWar) }),
+  // Batting average and ERA for the stat themes, rounded as a card prints them.
+  ...(profile.bullpen || !profile.batting?.AB ? {} : { avg: Math.round(1000 * profile.batting.H / profile.batting.AB) / 1000 }),
+  ...(profile.bullpen || !profile.pitching?.IPouts ? {} : { era: Math.round(100 * 27 * profile.pitching.ER / profile.pitching.IPouts) / 100 })
  }));
- const payload = { schemaVersion: 1, sourceCommit, candidates: manifestCandidates, chunks, gallery, showcase, simulation: simulationBase, draftCards, parkFits, jackpot, franchises, coverage, attribution, defensiveMethod: DEFENSE_METHOD, approximations: APPROXIMATIONS, diagnostics };
+ const payload = { schemaVersion: 1, sourceCommit, candidates: manifestCandidates, chunks, gallery, showcase, simulation: simulationBase, draftCards, parkFits, jackpot, bust, franchises, coverage, attribution, defensiveMethod: DEFENSE_METHOD, approximations: APPROXIMATIONS, diagnostics };
  const dataVersion = createHash('sha256').update(canonicalJSON(payload)).digest('hex');
  const prefix = `/data/${dataVersion}`;
  const manifest: Manifest = {
@@ -307,7 +331,8 @@ export function compileData(tables: Tables, attribution: Attribution, sourceComm
   simulationUrl: `${prefix}/simulation.json`, showcaseUrl: `${prefix}/showcase.json`, attributionUrl: `${prefix}/attribution.json`, archiveUrl: `${prefix}/transformed-data.tar.gz`, attribution, approximations: APPROXIMATIONS,
   diagnostics: { ...diagnosticCounts, reportUrl: `${prefix}/diagnostics.json` },
   stadiums: stadiums.summaries,
-  jackpot
+  jackpot,
+  bust
  };
  const simulation: SimulationData = { ...simulationBase, dataVersion };
  const files: Record<string, unknown> = { 'manifest.json': manifest, 'simulation.json': simulation, 'showcase.json': showcase, 'attribution.json': attribution, 'defense-source.json': DEFENSE_METHOD, 'diagnostics.json': diagnostics, 'draft-cards.json': { ...draftCards, dataVersion } };

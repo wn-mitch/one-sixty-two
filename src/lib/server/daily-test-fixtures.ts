@@ -16,7 +16,7 @@ const candidates = Array.from({ length: 3 }, (_, copy) => SLOTS.map((slot, index
 }))).flat();
 const franchiseIds = [...new Set(candidates.map(candidate => candidate.franchiseId))];
 export const manifest = {
-	jackpot: [], schemaVersion: 1, dataVersion, sourceCommit: 'synthetic',
+	jackpot: [], bust: [], schemaVersion: 1, dataVersion, sourceCommit: 'synthetic',
 	franchises: franchiseIds.map(id => ({ id, name: `Club ${id}`, decades: [1980] })),
 	candidates, stadiums: syntheticStadiumSummaries(franchiseIds),
 	chunks: {}, simulationUrl: '', showcaseUrl: '', attributionUrl: '', archiveUrl: '', approximations: [], coverage: [],

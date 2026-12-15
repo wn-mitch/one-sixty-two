@@ -19,6 +19,7 @@ export interface ThemeSeason extends Candidate {
 	league: string;
 	team: TeamSeason;
 	hitter: boolean;
+	pitcher: boolean;
 	gem: boolean;
 }
 
@@ -266,6 +267,15 @@ const THEMES: Record<string, Theme | ThemeFamily> = {
 			allows: season => season.finish === finish
 		})
 	},
+	'mendoza-line': {
+		name: 'Mendoza Line',
+		summary: 'Only hitters batting under .200 and pitchers with an ERA over 5.50. Jackpots are bust packs.',
+		// About two qualifying hitters per pack, so a pack can repeat its franchise from another decade.
+		unique: 'pack',
+		jackpots: { pool: 'bust' },
+		allows: season => (season.hitter && season.avg !== undefined && season.avg < 0.2) ||
+			(season.pitcher && season.era !== undefined && season.era > 5.5)
+	},
 	asterisk: {
 		name: 'Asterisk',
 		summary: 'Only the short seasons: 1981, 1994, 1995 and 2020.',
@@ -299,6 +309,11 @@ export type ThemeId = string;
 
 export function isTheme(value: unknown): value is ThemeId {
 	return typeof value === 'string' && lookup(value) !== null;
+}
+
+/** Whether a theme's jackpots are bust packs (Mendoza Line). */
+export function isBustTheme(id: ThemeId | undefined): boolean {
+	return id !== undefined && theme(id).jackpots?.pool === 'bust';
 }
 
 /** The theme for a stored id; throws on an unknown one. */
@@ -347,7 +362,8 @@ export function themeAllows(manifest: Manifest, id: ThemeId | undefined): Uint8A
 				const [, year, league, code] = candidate.seasonId.split(':');
 				return allows({
 					...candidate, year: Number(year), league, team: teamSeason(code, Number(year)),
-					hitter: candidate.eligibleSlots.some(slot => HITTING.has(slot)), gem: gems.has(candidate.seasonId)
+					hitter: candidate.eligibleSlots.some(slot => HITTING.has(slot)),
+					pitcher: candidate.eligibleSlots.some(slot => !HITTING.has(slot) && slot !== 'BP'), gem: gems.has(candidate.seasonId)
 				}) ? 1 : 0;
 			});
 		}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { GEMHOLO, SILVER } from '../cards/finish.ts';
+	import { GEMHOLO, BUST, SILVER } from '../cards/finish.ts';
 	import { tilt } from '../cards/motion.ts';
 	import { CardLight, LightEngine, lightCanvas } from '../cards/surface/card-light.ts';
 	import PackSeal from './PackSeal.svelte';
@@ -23,9 +23,11 @@
 		color?: string;
 	}
 
-	let { packs, pickNumber, pickCount, marks = [], disabled = false, extraPacks, addDisabled = false, returning = false, flyTarget, onOpen, onAddPack, onChoose, onArrive, onDealt }: {
+	let { packs, pickNumber, pickCount, marks = [], disabled = false, extraPacks, addDisabled = false, returning = false, bust = false, flyTarget, onOpen, onAddPack, onChoose, onArrive, onDealt }: {
 		/** The open packs, in dealt order; the first arrives after `onOpen` commits the roll. */
 		packs: readonly DealtPack[];
+		/** Jackpots are Mendoza Line's bust packs, dealt in brown instead of the gem holo. */
+		bust?: boolean;
 		pickNumber: number;
 		pickCount: number;
 		/** Franchise ids the sealed pack's coin turns through. */
@@ -420,7 +422,7 @@
 					bind:this={cards[packKey(pack)]}
 					style={cardStyle(pack)}
 					aria-hidden={stage === 'dealt' ? undefined : 'true'}
-					aria-label={isJackpot(pack.roll) ? `Take the jackpot pack, ${pack.roll.jackpot.length} elite seasons` : `Take ${pack.name ?? pack.roll.franchiseId}${pack.years ? `, ${pack.years.first}–${pack.years.last}` : ''}`}
+					aria-label={isJackpot(pack.roll) ? `Take the ${bust ? 'bust' : 'jackpot'} pack, ${pack.roll.jackpot.length} ${bust ? 'terrible' : 'elite'} seasons` : `Take ${pack.name ?? pack.roll.franchiseId}${pack.years ? `, ${pack.years.first}–${pack.years.last}` : ''}`}
 					tabindex={stage === 'dealt' ? 0 : -1}
 					disabled={stage !== 'dealt'}
 					onclick={() => void take(pack)}
@@ -429,8 +431,8 @@
 					<div class="flipper" bind:this={flippers[packKey(pack)]}>
 						<div class="face back"><span class="back-mark"></span></div>
 						{#if isJackpot(pack.roll)}
-							<div class="face front jackpot" class:lit={shaded} style:--foil={GEMHOLO}>
-								{#if shaded}
+							<div class="face front jackpot" class:lit={shaded && !bust} style:--foil={bust ? BUST : GEMHOLO}>
+								{#if shaded && !bust}
 									<!-- The light covers only the holo sheet, which fades through every era's film; the lettering prints above it. -->
 									<span class="plate" data-light-root data-finish="gem" data-card="2020s" data-film="jackpot" data-identity={packKey(pack)} aria-hidden="true">
 										<span class="sheet" data-surface="ring" data-surface-shape="box"></span>
@@ -438,8 +440,8 @@
 									</span>
 								{/if}
 								<span class="jackpot-mark" aria-hidden="true"></span>
-								<strong>Jackpot</strong>
-								<span class="years">{pack.roll.jackpot.length} elite seasons</span>
+								<strong>{bust ? 'Bust pack' : 'Jackpot'}</strong>
+								<span class="years">{pack.roll.jackpot.length} {bust ? 'terrible' : 'elite'} seasons</span>
 							</div>
 						{:else}
 							<!-- The franchise's decade prints the card: its era's foil plate pressed into a silver frame. -->

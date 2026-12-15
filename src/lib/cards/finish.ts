@@ -21,6 +21,8 @@ const GOLD = 'linear-gradient(115deg, #9a6c22 0%, #f7df9a 15%, #c4953a 29%, #fff
 export const GEMHOLO = 'linear-gradient(115deg, #ffd0ee 0%, #ffffff 9%, #8fe6ff 19%, #ffe07a 30%, #a8ffc0 41%, #e2b0ff 52%, #ffffff 62%, #ffc2a8 74%, #9fe0ff 87%, #ffd0ee 100%) var(--mx) var(--my) / 300% 300%';
 /** The holo ring behind a Gem photo window; templates fall back to no ring when the light canvas draws it. */
 export const GEM_RING = 'conic-gradient(from var(--ang, 200deg), #ff6fc1, #ffe27a, #8dffb0, #6fd6ff, #b48cff, #ff6fc1)';
+/** The brown foil a Mendoza Line bust pack deals in, where a jackpot would show the gem holo. */
+export const BUST = 'linear-gradient(115deg, #3b2412 0%, #8a5a2b 14%, #5a3818 28%, #a8743c 42%, #4a2d14 56%, #7d5026 72%, #34200f 100%) var(--mx) var(--my) / 300% 300%';
 const EMB = 'calc(var(--lx) * 0.22cqw) calc(var(--ly) * 0.22cqw) 0 rgba(255,255,255,0.5), calc(var(--lx) * -0.32cqw) calc(var(--ly) * -0.32cqw) 0.18cqw rgba(0,0,0,0.5)';
 
 export const FIN = Object.freeze({

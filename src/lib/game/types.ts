@@ -88,6 +88,9 @@ export interface Candidate {
  seasonId: string; playerId: string; franchiseId: string; decade: number; eligibleSlots: RosterSlot[];
  /** The finish the season's card prints as a pack deals it; absent for collected team bullpens. Themes filter on it. */
  finish?: Finish;
+ /** Batting average (3 places) with any at-bats, and ERA (2 places) with any innings; the stat themes read them. */
+ avg?: number;
+ era?: number;
 }
 /** Every candidate but the collected team bullpens; Draft Mode prices and deals only these. */
 export const draftableCandidates = <T extends { eligibleSlots: readonly RosterSlot[] }>(candidates: readonly T[]): T[] => candidates.filter(candidate => !candidate.eligibleSlots.includes('BP'));
@@ -104,6 +107,8 @@ export interface Manifest {
  stadiums: StadiumSummary[];
  /** Draftable seasons whose dealt card is a gem, ranked by descending draft-card valueRuns, then ascending season identity. */
  jackpot: string[];
+ /** Draftable seasons whose card WAR is under the bust cut, ranked by ascending valueRuns: Mendoza Line's bust packs deal from it. */
+ bust: string[];
 }
 /** A 2025 club: the closer, its next three relievers by relief outs as named relievers, and the rest of its relief pooled as the remainder arm. */
 export interface Opponent { id: string; name: string; homeStadium: ParkRef; hitters: Profile[]; starters: Profile[]; closer: Profile; relievers: Profile[]; bullpen: Profile }

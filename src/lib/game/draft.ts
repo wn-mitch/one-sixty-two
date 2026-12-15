@@ -90,9 +90,9 @@ export function rollKey(roll: Roll): string {
  return isJackpot(roll) ? `jackpot:${roll.jackpot.join('|')}` : `${roll.franchiseId}-${roll.decade}`;
 }
 
-/** A pack's spoken name: the franchise and era, or the jackpot. */
-export function rollLabel(roll: Roll, manifest: Manifest): string {
- if (isJackpot(roll)) return `Jackpot pack of ${roll.jackpot.length} elite seasons`;
+/** A pack's spoken name: the franchise and era, or the jackpot (a bust pack on Mendoza Line). */
+export function rollLabel(roll: Roll, manifest: Manifest, bust = false): string {
+ if (isJackpot(roll)) return bust ? `Bust pack of ${roll.jackpot.length} terrible seasons` : `Jackpot pack of ${roll.jackpot.length} elite seasons`;
  return `${manifest.franchises.find(franchise => franchise.id === roll.franchiseId)?.name}, ${manifest.coverage.find(coverage => coverage.decade === roll.decade)?.label}`;
 }
 
@@ -153,7 +153,7 @@ function nextTeamRoll(all: readonly Candidate[], random: () => number, table: re
  */
 function nextJackpot(analysis: DraftAnalysis, legal: readonly Candidate[], manifest: Manifest, random: () => number, shown: ReadonlySet<string>, policy: DraftRulePolicy['jackpots']): Roll | null {
  const bySeason = new Map(legal.map(candidate => [candidate.seasonId, candidate]));
- const ranked = manifest.jackpot.flatMap(seasonId => {
+ const ranked = manifest[policy.pool === 'bust' ? 'bust' : 'jackpot'].flatMap(seasonId => {
   const candidate = bySeason.get(seasonId);
   return candidate ? [candidate] : [];
  });

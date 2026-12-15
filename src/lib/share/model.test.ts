@@ -34,7 +34,7 @@ function fixture(): CreateShareRenderModelInput {
 		passed: []
 	};
 	const manifest: Manifest = {
-		jackpot: [],
+		jackpot: [], bust: [],
 		schemaVersion: 1,
 		dataVersion: season.data.dataVersion,
 		sourceCommit: 'synthetic',

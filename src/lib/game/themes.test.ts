@@ -8,7 +8,7 @@ import { SLOTS, type Candidate, type Draft, type Manifest } from './types.ts';
 function manifestOf(candidates: Candidate[], jackpot: string[] = []): Manifest {
  const franchiseIds = [...new Set(candidates.map(candidate => candidate.franchiseId))];
  return {
-  jackpot, schemaVersion: 1, dataVersion: 'themes-v1', sourceCommit: 'synthetic', candidates,
+  jackpot, bust: [], schemaVersion: 1, dataVersion: 'themes-v1', sourceCommit: 'synthetic', candidates,
   franchises: franchiseIds.map(id => ({ id, name: id, decades: [] })),
   chunks: {}, stadiums: syntheticStadiumSummaries(franchiseIds), simulationUrl: '', attributionUrl: '', showcaseUrl: '', archiveUrl: '',
   approximations: [], coverage: [], diagnostics: { excludedBatting: 0, excludedPitching: 0, excludedProfiles: 0, estimatedProfiles: 0, reportUrl: '' },
@@ -55,6 +55,34 @@ describe('daily themes', () => {
   expect(dealt('diamonds-in-the-rough')).toBe('a');
   expect(dealt('shiny:foil')).toBe('b');
   expect(dealt('shiny:emboss')).toBe('c');
+ });
+
+ it('keeps Mendoza Line to hitters under .200 and pitchers over a 5.50 ERA, and deals its jackpots from the bust list', () => {
+  const seasons: Candidate[] = [
+   { ...season('a:1990:AL:NYA', 'NYY'), avg: 0.199 }, { ...season('b:1990:AL:NYA', 'NYY'), avg: 0.2 },
+   { ...season('c:1990:AL:NYA', 'NYY', ['SP1', 'SP2', 'SP3']), era: 5.51 }, { ...season('d:1990:AL:NYA', 'NYY', ['CL', 'RP1']), era: 5.5 },
+   // A hitter's ERA from mop-up innings does not qualify him.
+   { ...season('e:1990:AL:NYA', 'NYY'), avg: 0.25, era: 9 }
+  ];
+  expect(seasons.filter((_, index) => themeAllows(manifestOf(seasons), 'mendoza-line')![index]).map(item => item.playerId).join('')).toBe('ac');
+
+  // Two qualifiers per slot from different packs; the worse one of each is on the bust list.
+  const pool = SLOTS.flatMap((slot, index) => [0, 1].map(copy => {
+   const pitcher = !['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'].includes(slot);
+   return { ...season(`m${copy}x${index}:19${70 + copy * 10 + (index % 10)}:AL:NYA`, `F${copy}${index}`, [slot]), ...(pitcher ? { era: 6 } : { avg: 0.18 }) };
+  }));
+  const bust = pool.filter(item => item.playerId.startsWith('m0')).map(item => item.seasonId);
+  const data = { ...manifestOf(pool, pool.map(item => item.seasonId)), bust };
+  let packs = 0;
+  let draft: Draft = { ...createDailyDraft(data, '2026-10-17', 'event'), theme: 'mendoza-line' };
+  while (draft.picks.length < SLOTS.length) {
+   draft = rollDraft(draft, data);
+   const roll = draft.currentRoll!;
+   if ('jackpot' in roll) { packs++; expect(roll.jackpot.every(id => bust.includes(id))).toBe(true); }
+   const candidate = availableCandidates(draft, data)[0];
+   draft = commitPick(draft, data, candidate.seasonId, legalSlots(draft, candidate, data)[0]);
+  }
+  expect(packs).toBeGreaterThanOrEqual(2);
  });
 
  it('deals only the theme\'s seasons and lets a narrow pool repeat a franchise from another decade', () => {

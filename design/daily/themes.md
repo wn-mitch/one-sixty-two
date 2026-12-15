@@ -1,6 +1,6 @@
 # Themed dailies
 
-This document specifies themed dailies: every day adds a second daily, the event, played under a theme that changes which packs roll or which seasons a pack offers. T01 to T05 are implemented: the event daily, the rule-value themes, the pack-pool themes, the season-ID filters and the finish-tier themes. T06 and T07 are not. The classic daily is unchanged, and the [daily standings](README.md) apply to the event except where this document says otherwise.
+This document specifies themed dailies: every day adds a second daily, the event, played under a theme that changes which packs roll or which seasons a pack offers. T01 to T05 are implemented: the event daily, the rule-value themes, the pack-pool themes, the season-ID filters and the finish-tier themes. From T06 only Mendoza Line is built, and T07 is not. The classic daily is unchanged, and the [daily standings](README.md) apply to the event except where this document says otherwise.
 
 ## Goals
 
@@ -23,7 +23,7 @@ Non-goals: comparing scores across themed days, a monthly themed-day ladder, and
 
 A theme is part of the day's rules. The browser draft, the Worker's replay check and the native draft port in `engine-cli/src/draft/` all enforce it, as they do for any rule change in `src/lib/game/draft.ts` or `rules.ts`.
 
-The pick list (`Manifest.candidates`) knows each season's franchise, decade, eligible positions and dealt finish (`finish`, the tier its card prints as a pack shows it), and `Manifest.jackpot` lists the gems. Each season ID also carries its year, league and team code (`mantlmi01:1956:AL:NYA`). Themes that filter on these need no new data. The other themes need fields added to the pick list, listed with each theme.
+The pick list (`Manifest.candidates`) knows each season's franchise, decade, eligible positions and dealt finish (`finish`, the tier its card prints as a pack shows it), batting average (`avg`) and ERA (`era`), and `Manifest.jackpot` lists the gems. Each season ID also carries its year, league and team code (`mantlmi01:1956:AL:NYA`). Themes that filter on these need no new data. The other themes need fields added to the pick list, listed with each theme.
 
 **Pack double-ups** (the same franchise rolling more than once, in different decades) are allowed only on themes whose pool can't fill a draft without them. A theme sets what the roster may hold once besides the athlete: a franchise (Classic), a franchise-decade pack (most narrow pool themes), or nothing (Dynasty Day, Rivalry Week and the 1950s Time Capsule, whose pools have too few franchises or packs). A theme's variant is part of its stored id, such as `circuit:AL`, `time-capsule:1990` or `dynasty-day:NYY`.
 
@@ -77,7 +77,7 @@ These hide some seasons inside packs.
 | Asterisk | The short seasons: 1981, 1994, 1995, 2020 | None. Only 1980s, 1990s and 2020s packs may roll |
 | Diamonds in the Rough | Base cards only; no jackpots | None (`finish`) |
 | Silver Screen / Gold Rush | Foil only, or foil + emboss only; no jackpots | None (`finish`). Two variants |
-| Mendoza Line | Hitters under .200, pitchers with an ERA over 5.50 | Batting average, ERA |
+| Mendoza Line | Hitters under .200, pitchers with an ERA over 5.50; bust packs instead of jackpots | None (`avg`, `era`, `Manifest.bust`) |
 | Small Ball | No hitter with 20+ home runs; pitchers with an ERA under 3.50 | Home runs, ERA |
 | Southpaw Sunday | Left-handed pitchers only | Handedness |
 | Rookie Card | Each player's first season | Season index per player |
@@ -95,9 +95,9 @@ These hide some seasons inside packs.
 
 **On hitter-stat themes, pitchers qualify on ERA.** Mendoza Line wants bad pitchers, over 5.50; Small Ball wants good ones, under 3.50.
 
-**Mendoza Line is a bad-team day.** The current pool has 506 hitter seasons under .200 (73 to 139 per position, about two per pack), 840 starter seasons and 1,730 reliever seasons over a 5.50 ERA. Hitters are the bottleneck, so the theme needs double-ups. If it proves unplayable, the hitter cutoff can loosen to .220 (1,861 seasons).
+**Mendoza Line is a bad-team day.** The current pool has 506 hitter seasons under .200 (73 to 139 per position, about two per pack), 840 starter seasons and 1,730 reliever seasons over a 5.50 ERA. Hitters are the bottleneck, so the theme lets a pack repeat its franchise from another decade, which fills a legal roster. If it proves unplayable, the hitter cutoff can loosen to .220 (1,861 seasons).
 
-**Bust packs replace jackpots on Mendoza Line.** No gem season qualifies, so a bust pack deals a handful of the worst qualifying seasons instead. Bust-pack cards wear a **poop finish**, a tier below base (for example WAR under −1 on the role's cut points in `src/lib/cards/finish.ts`). Poop shows only on Mendoza Line days. The same seasons keep their usual finish everywhere else, including the binder. Like every finish, it is cosmetic and never reaches the simulation.
+**Bust packs replace jackpots on Mendoza Line.** No gem season qualifies, so a bust pack deals six of the worst qualifying seasons instead, drawn the way a jackpot draws from the gems: from `Manifest.bust`, the seasons whose card WAR is under −1 (−0.5 for closers), worst first. The pack deals in brown foil, and its cards keep their usual finishes. About 800 Mendoza seasons are on the bust list.
 
 **One-Club Man and Journeyman have enough players.** Measured on the current pool of 8,516 players: One-Club Man covers 1,256 retired players (15%) and 8% of seasons, with every position filled; players still active are left out. Journeyman covers 1,064 players (12.5%) and 22% of seasons, mostly pitchers; seven or more franchises would leave 560 players.
 
@@ -117,7 +117,7 @@ These hide some seasons inside packs.
 | T03: Pack pool and double-ups (implemented) | The pack-pool themes |
 | T04: Season-ID filters (implemented) | Even Steven, Asterisk, and the season-city filtering for geography themes |
 | T05: Finish tier (implemented) | Diamonds in the Rough, Silver Screen, Gold Rush |
-| T06: Stat, team-result and biography fields | The remaining card filters, one field at a time; Mendoza Line with bust packs and the poop finish |
+| T06: Stat, team-result and biography fields (Mendoza Line implemented) | The remaining card filters, one field at a time; Mendoza Line with bust packs |
 | T07: Display themes | Blindfolded and Bullpen Day |
 
 Each step adds its themes to the pick. Before a theme joins, a few native drafts under its rules (`just draft-spread`) should show that it can fill a legal roster.

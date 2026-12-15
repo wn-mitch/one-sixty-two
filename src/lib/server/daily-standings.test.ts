@@ -49,10 +49,9 @@ describe('daily standings', () => {
 
 	it('keeps the day’s event on its own board, apart from the classic daily and Ball Knower', async () => {
 		const { sqlite, bindings } = setup();
-		// A Farm System day: its rules fit the fixture's synthetic teams.
-		const DATE = '2026-10-14';
-		const NOON = new Date('2026-10-14T16:00:00Z');
-		expect(eventTheme(DATE)).toBe('farm-system');
+		// A Farm System day: its rules fit the fixture's synthetic teams. Adding a theme moves which days pick it.
+		const DATE = Array.from({ length: 365 }, (_, day) => new Date(Date.UTC(2026, 9, 1 + day)).toISOString().slice(0, 10)).find(date => eventTheme(date) === 'farm-system')!;
+		const NOON = new Date(`${DATE}T16:00:00Z`);
 		const classic = await stored(bindings, complete(createDailyDraft(manifest, DATE), 5));
 		const event = await stored(bindings, complete(createDailyDraft(manifest, DATE, 'event'), 5));
 		const easier = await stored(bindings, complete({ ...createDailyDraft(manifest, DATE, 'event'), theme: 'short-stack' }, 5));

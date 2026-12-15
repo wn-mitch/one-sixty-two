@@ -3,6 +3,7 @@
  import { canReopenPacks, extraPackAllowance, extraPacksLeft, maxPacks, rollYears } from '../game/draft.ts';
  import type { BoardSource } from '../game/board-source.ts';
  import { draftRules } from '../game/rules.ts';
+ import { isBustTheme } from '../game/themes.ts';
  import { HITTER_SLOTS, compareId, isJackpot, type Draft, type FieldSlot, type HitterSlot, type Manifest, type Profile } from '../game/types.ts';
  import { loadMedia } from '../media/client.ts';
  import type { MediaManifest } from '../media/types.ts';
@@ -824,7 +825,7 @@
 {/snippet}
 {#snippet reveal()}
  {#if draft}
-  <Reveal {roll} {manifest} compact={wide} bar={!wide} revealing={phase === 'revealing'} concealed={dealing && !dealtArrived} pickNumber={source.pickNumber} schemaVersion={draft.schemaVersion} teamColor={rollColor} />
+  <Reveal {roll} {manifest} bust={isBustTheme(draft?.theme)} compact={wide} bar={!wide} revealing={phase === 'revealing'} concealed={dealing && !dealtArrived} pickNumber={source.pickNumber} schemaVersion={draft.schemaVersion} teamColor={rollColor} />
  {:else if pile}
   <div class="pile-status">{@render pile.status()}</div>
  {/if}
@@ -893,6 +894,7 @@
    {:else if classic && draft && (phase === 'ready' || dealing || draft.packs.length > 1)}
     <FoilPack
      packs={dealtPacks}
+     bust={isBustTheme(draft.theme)}
      pickNumber={source.pickNumber}
      pickCount={pickTotal}
      marks={manifest.franchises.map(franchise => franchise.id)}

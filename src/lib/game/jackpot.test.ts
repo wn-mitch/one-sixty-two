@@ -14,7 +14,7 @@ function manifest(ranked: Candidate[]): Manifest {
  const franchiseIds = [...new Set(ranked.map(value => value.franchiseId))];
  return {
   schemaVersion: 1, dataVersion: 'jackpot-fixture', sourceCommit: 'synthetic',
-  candidates: [...ranked].reverse(), jackpot: ranked.map(value => value.seasonId),
+  candidates: [...ranked].reverse(), jackpot: ranked.map(value => value.seasonId), bust: [],
   franchises: franchiseIds.map(id => ({ id, name: `Club ${id}`, decades: [1980] })),
   chunks: {}, stadiums: syntheticStadiumSummaries(franchiseIds), simulationUrl: '', showcaseUrl: '', attributionUrl: '', archiveUrl: '',
   approximations: [], coverage: [],
@@ -170,7 +170,7 @@ describe('seeded jackpot action replay', () => {
  it('preserves guaranteed positions, seeded deals, exact picks and current-version replay', () => {
   const { draft, dealt } = finish(5);
   const policy = draftRules(CURRENT_REPLAY_SCHEMA_VERSION).jackpots;
-  expect(policy).toEqual({ guaranteed: 2, chance: .2, size: 6, shortlist: 8 });
+  expect(policy).toEqual({ guaranteed: 2, chance: .2, size: 6, shortlist: 8, pool: 'gem' });
   expect(RULES_VERSION).toBe('classic-v9');
   expect(draft.rulesVersion).toBe(RULES_VERSION);
   expect(dealt.length).toBeGreaterThanOrEqual(policy.guaranteed);

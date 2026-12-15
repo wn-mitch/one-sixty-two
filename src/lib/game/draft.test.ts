@@ -29,7 +29,7 @@ import { syntheticStadiumSummaries } from '../sim/fixtures.ts';
 function makeManifest(candidates: Candidate[], dataVersion = 'synthetic-v1'): Manifest {
  const franchiseIds = [...new Set(candidates.map(candidate => candidate.franchiseId))].sort();
  return {
-  jackpot: [],
+  jackpot: [], bust: [],
   schemaVersion: 1,
   dataVersion,
   sourceCommit: 'synthetic',

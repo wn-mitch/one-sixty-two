@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { STOCK, roles } from '../cards/tokens.ts';
 	import { isJackpot, type Manifest, type ReplaySchemaVersion, type Roll } from '../game/types.ts';
-	import { GEMHOLO } from '../cards/finish.ts';
+	import { GEMHOLO, BUST } from '../cards/finish.ts';
 	import { rollYears } from '../game/draft.ts';
 	import { draftRules } from '../game/rules.ts';
 	import TeamLogo from './TeamLogo.svelte';
 
-	let { roll, manifest, revealing, pickNumber, schemaVersion, teamColor, concealed = false, compact = false, bar = false }: {
+	let { roll, manifest, revealing, pickNumber, schemaVersion, teamColor, concealed = false, compact = false, bar = false, bust = false }: {
 		roll: Roll | null;
 		manifest: Manifest;
 		revealing: boolean;
@@ -19,6 +19,8 @@
 		compact?: boolean;
 		/** One-line phone toolbar form: the pick count over a truncating franchise name and era. */
 		bar?: boolean;
+		/** Jackpots are Mendoza Line's bust packs. */
+		bust?: boolean;
 	} = $props();
 
 	const team = $derived(roll && !isJackpot(roll) ? roll : null);
@@ -61,17 +63,17 @@
 			<TeamLogo franchiseId={team.franchiseId} label={franchise?.name ?? team.franchiseId} size={compact || bar ? 'small' : 'medium'} />
 		</div>
 	{:else if jackpot}
-		<div class="team-mark jackpot-mark" data-roll-mark style:--foil={GEMHOLO}><span aria-hidden="true"></span></div>
+		<div class="team-mark jackpot-mark" data-roll-mark style:--foil={bust ? BUST : GEMHOLO}><span aria-hidden="true"></span></div>
 	{/if}
 	<div class="reveal-copy" onanimationend={event => { if (event.animationName.endsWith('grow-sideways')) unveiling = false; }}>
 		<!-- The wide header shows a rolled pick's count beside its controls instead. -->
 		{#if !(compact && roll)}<p class="eyebrow">Pick {pickNumber} of {policy.slots.length}</p>{/if}
 		{#if jackpot}
 			<div class="roll-copy">
-				<h2>Jackpot</h2>
-				<p class="era">{jackpot.jackpot.length} elite seasons</p>
+				<h2>{bust ? 'Bust pack' : 'Jackpot'}</h2>
+				<p class="era">{jackpot.jackpot.length} {bust ? 'terrible' : 'elite'} seasons</p>
 			</div>
-			<p class="status">{concealed ? 'Dealing a pack…' : revealing ? 'Loading players…' : 'Pick one elite season from any team.'}</p>
+			<p class="status">{concealed ? 'Dealing a pack…' : revealing ? 'Loading players…' : `Pick one ${bust ? 'terrible' : 'elite'} season from any team.`}</p>
 		{:else if team}
 			<div class="roll-copy">
 				<h2 style:--chars={(franchise?.name ?? team.franchiseId).length}>{franchise?.name ?? team.franchiseId}</h2>
