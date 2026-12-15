@@ -9,12 +9,17 @@ import {
 import { sitePreviewImage } from '#lib/share/site-preview.ts';
 import { article } from '#lib/article.ts';
 import { dailyKind, type DailyKind } from '#lib/game/daily.ts';
+import { theme as themeOf } from '#lib/game/themes.ts';
 import { loadCurrentDataVersion, loadReplay } from '#lib/server/replays.ts';
 
-/** Which daily run the challenger played, if any; a replay that no longer loads answers with Classic. */
-async function challengeDailyKind(replayId: string): Promise<DailyKind | null> {
-	try { return dailyKind(await loadReplay(env.REPLAYS, replayId, await loadCurrentDataVersion(env.ASSETS))); }
-	catch { return null; }
+/** Which daily run (and event theme, if any) the challenger played; a replay that no longer loads answers with Classic. */
+async function challengeRunInfo(replayId: string): Promise<{ daily: DailyKind | null; themeName: string | null }> {
+	try {
+		const replay = await loadReplay(env.REPLAYS, replayId, await loadCurrentDataVersion(env.ASSETS));
+		return { daily: dailyKind(replay), themeName: replay.theme ? themeOf(replay.theme).name : null };
+	} catch {
+		return { daily: null, themeName: null };
+	}
 }
 
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
@@ -36,12 +41,15 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		const publication = await readSharePublication(env, replayId);
 		if (!publication) return generic;
 		const { wins, losses } = publication.record;
+		const { daily, themeName } = await challengeRunInfo(publication.replayId);
 		return {
 			replayId: publication.replayId,
 			record: { wins, losses },
-			daily: await challengeDailyKind(publication.replayId),
-			title: `Beat ${wins}-${losses} | 162-0`,
-			description: `Draft your own club, play 162 games, then take on this ${wins}-${losses} club in a best-of-five.`,
+			daily,
+			title: themeName ? `Beat ${wins}-${losses} · ${themeName} event | 162-0` : `Beat ${wins}-${losses} | 162-0`,
+			description: themeName
+				? `Today’s ${themeName} event: draft your own club, play 162 games, then take on this ${wins}-${losses} club in a best-of-five.`
+				: `Draft your own club, play 162 games, then take on this ${wins}-${losses} club in a best-of-five.`,
 			canonical,
 			image: {
 				url: new URL(publication.images.og.url, env.PUBLIC_ORIGIN).href,

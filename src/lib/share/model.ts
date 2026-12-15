@@ -1,5 +1,6 @@
 import { createCardViewModel } from '../cards/view-model.ts';
 import { draftRules } from '../game/rules.ts';
+import { theme as themeOf } from '../game/themes.ts';
 import { CURRENT_REPLAY_SCHEMA_VERSION, DEFENSE_METHOD_VERSION, HITTER_SLOTS, MODEL_VERSION, RELIEF_SLOTS, RULES_VERSION, SLOTS, STARTER_SLOTS, VALUATION_VERSION } from '../game/types.ts';
 import { ENVIRONMENT_VERSION, GEOMETRY_VERSION } from '../sim/park-types.ts';
 import type { Candidate, Draft, Manifest, Profile, Slot } from '../game/types.ts';
@@ -244,6 +245,7 @@ export function createShareRenderModel(input: CreateShareRenderModelInput): Shar
 		battingOrder: [...draft.battingOrder],
 		starterOrder: [...draft.starterOrder],
 		...(draft.daily === undefined ? {} : { daily: draft.daily }),
+		...(draft.theme === undefined ? {} : { theme: draft.theme }),
 		...(input.scouting ? { scouting: input.scouting } : {}),
 		...(input.style ? { style: input.style } : {})
 	};
@@ -265,7 +267,7 @@ export function shareAltText(model: ShareRenderModel, format: ShareFormat): stri
 	const { wins, losses } = model.record;
 	const layout = format === 'field' ? `The roster stands on the field at ${model.homeStadium.name}.` : `The roster's ${model.cards.length} cards are laid out in a grid.`;
 	return [
-		`162-0 share image for a ${wins}–${losses} season${model.daily ? ` in the ${model.daily} daily` : ''}, home park ${model.homeStadium.name}.`,
+		`162-0 share image for a ${wins}–${losses} season${model.daily ? model.theme ? ` in the ${model.daily} ${themeOf(model.theme).name} event` : ` in the ${model.daily} daily` : ''}, home park ${model.homeStadium.name}.`,
 		layout,
 		`Batting order: ${lineup.join(', ')}.`,
 		rotation.length ? `Rotation: ${rotation.join(', ')}.` : '',

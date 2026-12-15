@@ -2,6 +2,7 @@
 	import { GEM_RING, GEMHOLO, materialFor } from '../cards/finish.ts';
 	import { roles } from '../cards/tokens.ts';
 	import { dailyLabel } from '../game/daily.ts';
+	import { theme as themeOf } from '../game/themes.ts';
 	import { gradeRange, seasonGrade } from '../game/grade.ts';
 	import EraPennant from './EraPennant.svelte';
 	import ShareFan from './ShareFan.svelte';
@@ -49,7 +50,7 @@
 	const brags = $derived((style.brags ?? []).slice(0, 2));
 	const record = $derived(model.record);
 	const grade = $derived(seasonGrade(record.wins, record.losses));
-	const subline = $derived([model.homeStadium.name, model.daily ? `Daily ${dailyLabel(model.daily)}` : null].filter(Boolean).join(' · '));
+	const subline = $derived([model.homeStadium.name, model.daily ? (model.theme ? `Event · ${themeOf(model.theme).name} · ${dailyLabel(model.daily)}` : `Daily ${dailyLabel(model.daily)}`) : null].filter(Boolean).join(' · '));
 	const stats = $derived([
 		{ label: 'Runs scored', value: record.runsFor.toLocaleString('en-US') },
 		{ label: 'Allowed', value: record.runsAgainst.toLocaleString('en-US') },

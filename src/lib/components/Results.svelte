@@ -41,6 +41,7 @@
 	import ShareBlock from './ShareBlock.svelte';
 	import SeasonTotals from './SeasonTotals.svelte';
 	import { dailyLabel } from '../game/daily.ts';
+	import { theme as themeOf } from '../game/themes.ts';
 	import { countUp } from './count-up.ts';
 
 	interface Props {
@@ -251,7 +252,7 @@
 	{/if}
 	<ResultsScoreboard wins={result.wins} losses={result.losses} bind:heading={resultsHeading} busy={sharing}>
 		{#snippet badge()}
-			{#if draft.daily}<p class="daily-stamp">Daily <span>{dailyLabel(draft.daily)}</span></p>{/if}
+			{#if draft.daily}<p class="daily-stamp">{draft.theme ? 'Event' : 'Daily'} <span>{draft.theme ? `${themeOf(draft.theme).name} · ${dailyLabel(draft.daily)}` : dailyLabel(draft.daily)}</span></p>{/if}
 		{/snippet}
 		{#snippet record()}
 			{#if phrase}<SeasonClipping {phrase} />{/if}

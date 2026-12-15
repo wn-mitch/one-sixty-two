@@ -3,6 +3,7 @@ import type { Action } from 'svelte/action';
 import { GEM_RING, GEMHOLO, materialFor } from '../cards/finish.ts';
 import { contrast, roles } from '../cards/tokens.ts';
 import { dailyLabel } from '../game/daily.ts';
+import { theme as themeOf } from '../game/themes.ts';
 import { seasonGrade } from '../game/grade.ts';
 import { THEME_FRANCHISES, type ShareTier } from './style.ts';
 import type { ShareRenderModel } from './types.ts';
@@ -28,6 +29,7 @@ export function eraParts(model: ShareRenderModel) {
 		// Standard prints its trim flat in the club's second colour where the metals stamp foil.
 		'--stamp': tier === 'base' ? k.accent : material.stamp, '--emb': material.emb, '--ring': GEM_RING, '--holo': GEMHOLO
 	};
+	const stamp = model.daily ? (model.theme ? `Event · ${themeOf(model.theme).name} · ${dailyLabel(model.daily)}` : `Daily ${dailyLabel(model.daily)}`) : null;
 	return {
 		tier,
 		k,
@@ -41,9 +43,9 @@ export function eraParts(model: ShareRenderModel) {
 		grade: seasonGrade(record.wins, record.losses),
 		park: model.homeStadium.name,
 		/** The park with the daily date, for eras that show the date with the park. */
-		parkLine: [model.homeStadium.name, model.daily ? `Daily ${dailyLabel(model.daily)}` : null].filter(Boolean).join(' · '),
-		daily: model.daily ? `Daily ${dailyLabel(model.daily)}` : null,
-		subline: [model.homeStadium.name, model.daily ? `Daily ${dailyLabel(model.daily)}` : null, club].filter(Boolean).join(' · '),
+		parkLine: [model.homeStadium.name, stamp].filter(Boolean).join(' · '),
+		daily: stamp,
+		subline: [model.homeStadium.name, stamp, club].filter(Boolean).join(' · '),
 		stats: [
 			{ label: 'Scored', value: record.runsFor.toLocaleString('en-US') },
 			{ label: 'Allowed', value: record.runsAgainst.toLocaleString('en-US') },

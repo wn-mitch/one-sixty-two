@@ -3,6 +3,7 @@
 	import Card from '../cards/Card.svelte';
 	import GradeBadge from '../components/GradeBadge.svelte';
 	import { dailyLabel } from '../game/daily.ts';
+	import { theme as themeOf } from '../game/themes.ts';
 	import { gradeRange, seasonGrade } from '../game/grade.ts';
 	import EraPennant from './EraPennant.svelte';
 	import { eraParts } from './era.ts';
@@ -39,7 +40,9 @@
 		const [bg, ink, accent] = ground === 'stock' ? ['var(--stock)', 'var(--ink)', 'var(--accent-ink)'] : ground === 'field' ? ['var(--field)', 'var(--on-field)', 'var(--echo)'] : ['var(--dark)', 'var(--paper)', 'var(--accent)'];
 		return `${parts.vars};--share-bg:${bg};--share-raised:color-mix(in oklch, ${bg} 88%, ${ink});--share-ink:${ink};--share-muted:color-mix(in oklch, ${ink} 72%, ${bg});--share-dim:color-mix(in oklch, ${ink} 42%, ${bg});--share-accent:${accent}`;
 	});
+	const eventName = $derived(model.theme ? themeOf(model.theme).name : null);
 	const facts = $derived([
+		...(eventName ? [eventName] : []),
 		record.firstLoss === null ? 'No losses' : `First loss: Game ${record.firstLoss}`,
 		`${record.longestWinningStreak}-game win streak`
 	]);
@@ -58,12 +61,12 @@
 	data-share-ready="false"
 	data-share-state="idle"
 	role="img"
-	aria-label={`${model.daily ? `Daily ${dailyLabel(model.daily)}: ` : ''}${record.wins} wins, ${record.losses} losses${grade ? `, grade ${grade}` : ''} season link preview`}
+	aria-label={`${model.daily ? `${eventName ? `Event ${eventName} ${dailyLabel(model.daily)}` : `Daily ${dailyLabel(model.daily)}`}: ` : ''}${record.wins} wins, ${record.losses} losses${grade ? `, grade ${grade}` : ''} season link preview`}
 >
 	<div class="copy">
 		<div class="masthead">
 			<strong class="wordmark"><i aria-hidden="true"></i>162-0</strong>
-			{#if model.daily}<span class="daily">Daily <b>{dailyLabel(model.daily)}</b></span>{/if}
+			{#if model.daily}<span class="daily">{model.theme ? 'Event' : 'Daily'} <b>{dailyLabel(model.daily)}</b></span>{/if}
 		</div>
 		<div class="final">
 			<small>Final record</small>

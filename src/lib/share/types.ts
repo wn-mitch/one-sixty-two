@@ -82,6 +82,8 @@ export interface ShareRenderModel {
 	starterOrder: readonly string[];
 	/** The daily run's day, `YYYY-MM-DD`; absent for any other season. */
 	daily?: string;
+	/** The event daily's theme id; absent for classic dailies and standard runs. */
+	theme?: string;
 	/** The draft's scouting label as Results grades it; absent when card values or rankings were unavailable. */
 	scouting?: ScoutingLabel;
 	/** The player's share theme, era look, finish and nameplate; absent for the stock look. */

@@ -3,6 +3,7 @@
 	import GradeBadge from '../components/GradeBadge.svelte';
 	import { gradeRange, seasonGrade } from '../game/grade.ts';
 	import { dailyLabel } from '../game/daily.ts';
+	import { theme as themeOf } from '../game/themes.ts';
 	import EraBrags from './EraBrags.svelte';
 	import EraPennant from './EraPennant.svelte';
 	import { eraParts } from './era.ts';
@@ -83,8 +84,8 @@
 	<header class="share-header">
 		<div class="title">
 			<strong class="wordmark"><i aria-hidden="true"></i>162-0</strong>
-			<span class="park">{model.homeStadium.name}</span>
-			{#if model.daily}<span class="daily">Daily <b>{dailyLabel(model.daily)}</b></span>{/if}
+			<span class="park">{model.theme ? `${themeOf(model.theme).name} · ${model.homeStadium.name}` : model.homeStadium.name}</span>
+			{#if model.daily}<span class="daily">{model.theme ? 'Event' : 'Daily'} <b>{dailyLabel(model.daily)}</b></span>{/if}
 		</div>
 		<div class="result">
 			<div class="final"><small>Final record</small><div class="record" aria-label={`${record.wins} wins and ${record.losses} losses`}>
