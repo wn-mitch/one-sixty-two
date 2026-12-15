@@ -84,7 +84,11 @@ export interface Profile {
  /** A Draft Mode card's dealt pack rarity, which its front prints instead of the finish its WAR earns. */
  finish?: Finish;
 }
-export interface Candidate { seasonId: string; playerId: string; franchiseId: string; decade: number; eligibleSlots: RosterSlot[] }
+export interface Candidate {
+ seasonId: string; playerId: string; franchiseId: string; decade: number; eligibleSlots: RosterSlot[];
+ /** The finish the season's card prints as a pack deals it; absent for collected team bullpens. Themes filter on it. */
+ finish?: Finish;
+}
 /** Every candidate but the collected team bullpens; Draft Mode prices and deals only these. */
 export const draftableCandidates = <T extends { eligibleSlots: readonly RosterSlot[] }>(candidates: readonly T[]): T[] => candidates.filter(candidate => !candidate.eligibleSlots.includes('BP'));
 export interface ShowcaseCard { profile: Profile; slot: Slot }

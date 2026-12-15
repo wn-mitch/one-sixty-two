@@ -251,6 +251,21 @@ const THEMES: Record<string, Theme | ThemeFamily> = {
 		summary: 'Only even-numbered seasons.',
 		allows: season => season.year % 2 === 0
 	},
+	'diamonds-in-the-rough': {
+		name: 'Diamonds in the Rough',
+		summary: 'Base cards only: no foil, no emboss, no gems, and no jackpots.',
+		jackpots: { guaranteed: 0, chance: 0 },
+		allows: season => season.finish === 'base'
+	},
+	shiny: {
+		variants: ['foil', 'emboss'],
+		theme: finish => ({
+			name: finish === 'foil' ? 'Silver Screen' : 'Gold Rush',
+			summary: `${finish === 'foil' ? 'Silver foil' : 'Gold foil + emboss'} cards only. No gems, so no jackpots.`,
+			jackpots: { guaranteed: 0, chance: 0 },
+			allows: season => season.finish === finish
+		})
+	},
 	asterisk: {
 		name: 'Asterisk',
 		summary: 'Only the short seasons: 1981, 1994, 1995 and 2020.',

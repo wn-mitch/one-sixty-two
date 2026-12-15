@@ -1,6 +1,6 @@
 # Themed dailies
 
-This document specifies themed dailies: every day adds a second daily, the event, played under a theme that changes which packs roll or which seasons a pack offers. T01 to T04 are implemented: the event daily, the rule-value themes, the pack-pool themes and the season-ID filters. T05 to T07 are not. The classic daily is unchanged, and the [daily standings](README.md) apply to the event except where this document says otherwise.
+This document specifies themed dailies: every day adds a second daily, the event, played under a theme that changes which packs roll or which seasons a pack offers. T01 to T05 are implemented: the event daily, the rule-value themes, the pack-pool themes, the season-ID filters and the finish-tier themes. T06 and T07 are not. The classic daily is unchanged, and the [daily standings](README.md) apply to the event except where this document says otherwise.
 
 ## Goals
 
@@ -23,7 +23,7 @@ Non-goals: comparing scores across themed days, a monthly themed-day ladder, and
 
 A theme is part of the day's rules. The browser draft, the Worker's replay check and the native draft port in `engine-cli/src/draft/` all enforce it, as they do for any rule change in `src/lib/game/draft.ts` or `rules.ts`.
 
-The pick list (`Manifest.candidates`) knows each season's franchise, decade and eligible positions, and `Manifest.jackpot` lists the gems. Each season ID also carries its year, league and team code (`mantlmi01:1956:AL:NYA`). Themes that filter on these need no new data. The other themes need fields added to the pick list, listed with each theme.
+The pick list (`Manifest.candidates`) knows each season's franchise, decade, eligible positions and dealt finish (`finish`, the tier its card prints as a pack shows it), and `Manifest.jackpot` lists the gems. Each season ID also carries its year, league and team code (`mantlmi01:1956:AL:NYA`). Themes that filter on these need no new data. The other themes need fields added to the pick list, listed with each theme.
 
 **Pack double-ups** (the same franchise rolling more than once, in different decades) are allowed only on themes whose pool can't fill a draft without them. A theme sets what the roster may hold once besides the athlete: a franchise (Classic), a franchise-decade pack (most narrow pool themes), or nothing (Dynasty Day, Rivalry Week and the 1950s Time Capsule, whose pools have too few franchises or packs). A theme's variant is part of its stored id, such as `circuit:AL`, `time-capsule:1990` or `dynasty-day:NYY`.
 
@@ -75,8 +75,8 @@ These hide some seasons inside packs.
 | No Gems Allowed | Anything but gems | None (gem list) |
 | Even Steven | Even-numbered seasons | None (year in the season ID) |
 | Asterisk | The short seasons: 1981, 1994, 1995, 2020 | None. Only 1980s, 1990s and 2020s packs may roll |
-| Diamonds in the Rough | Base cards only | Finish tier |
-| Silver Screen / Gold Rush | Foil only, or foil + emboss only | Finish tier. Two variants |
+| Diamonds in the Rough | Base cards only; no jackpots | None (`finish`) |
+| Silver Screen / Gold Rush | Foil only, or foil + emboss only; no jackpots | None (`finish`). Two variants |
 | Mendoza Line | Hitters under .200, pitchers with an ERA over 5.50 | Batting average, ERA |
 | Small Ball | No hitter with 20+ home runs; pitchers with an ERA under 3.50 | Home runs, ERA |
 | Southpaw Sunday | Left-handed pitchers only | Handedness |
@@ -116,7 +116,7 @@ These hide some seasons inside packs.
 | T02: Rule values (implemented) | Loaded Slots, Farm System, Short Stack, No Gems Allowed, Versatile |
 | T03: Pack pool and double-ups (implemented) | The pack-pool themes |
 | T04: Season-ID filters (implemented) | Even Steven, Asterisk, and the season-city filtering for geography themes |
-| T05: Finish tier | Diamonds in the Rough, Silver Screen, Gold Rush |
+| T05: Finish tier (implemented) | Diamonds in the Rough, Silver Screen, Gold Rush |
 | T06: Stat, team-result and biography fields | The remaining card filters, one field at a time; Mendoza Line with bust packs and the poop finish |
 | T07: Display themes | Blindfolded and Bullpen Day |
 

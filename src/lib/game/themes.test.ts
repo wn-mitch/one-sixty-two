@@ -44,6 +44,19 @@ describe('daily themes', () => {
   expect(dealt('saints-and-sinners')).toBe('a');
  });
 
+ it('filters on the finish the card prints as dealt, leaving out finishless team bullpens', () => {
+  const seasons: Candidate[] = [
+   { ...season('a:1990:AL:NYA', 'NYY'), finish: 'base' }, { ...season('b:1990:AL:NYA', 'NYY'), finish: 'foil' },
+   { ...season('c:1990:AL:NYA', 'NYY'), finish: 'emboss' }, { ...season('d:1990:AL:NYA', 'NYY'), finish: 'gem' },
+   season('e:1990:AL:NYA', 'NYY', ['BP'])
+  ];
+  const data = manifestOf(seasons);
+  const dealt = (theme: string) => seasons.filter((_, index) => themeAllows(data, theme)![index]).map(item => item.playerId).join('');
+  expect(dealt('diamonds-in-the-rough')).toBe('a');
+  expect(dealt('shiny:foil')).toBe('b');
+  expect(dealt('shiny:emboss')).toBe('c');
+ });
+
  it('deals only the theme\'s seasons and lets a narrow pool repeat a franchise from another decade', () => {
   // Four franchises across sixteen packs, one season per pack, beside a Yankee for every slot. Classic's
   // one-per-franchise rule could not fill this roster without the Yankees.

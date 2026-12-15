@@ -123,18 +123,21 @@ function showcaseFinish(option: ShowcaseOption, value: ShowcaseWar | undefined):
  return finishFor(role, value?.battingWAR162, value?.pitchingWAR162);
 }
 
+/** The finish a draftable season's unslotted card prints, as a pack shows it; WAR counts only for roles the season can fill. */
+export function dealtFinish(profile: Pick<Profile, 'seasonId' | 'eligibleSlots'>, war: ReadonlyMap<string, ShowcaseWar>): Finish {
+ const value = war.get(profile.seasonId);
+ const batting = profile.eligibleSlots.some(slot => (HITTER_SLOTS as readonly string[]).includes(slot));
+ const pitching = profile.eligibleSlots.some(slot => slot.startsWith('SP') || slot === 'CL');
+ return finishFor(finishRoleFor(profile.eligibleSlots), batting ? value?.battingWAR162 : null, pitching ? value?.pitchingWAR162 : null);
+}
+
 /**
  * Draftable seasons a jackpot may deal, ranked by descending valueRuns, then ascending season identity:
  * only those whose unslotted card, as the pack shows it, prints in the gem finish. WAR counts only for
  * roles the season can fill, matching the published rankings the cards read.
  */
 export function jackpotSeasons(draftable: readonly Pick<Profile, 'seasonId' | 'eligibleSlots'>[], war: ReadonlyMap<string, ShowcaseWar>, valueRuns: ReadonlyMap<string, number>): string[] {
- return draftable.filter(profile => {
-  const value = war.get(profile.seasonId);
-  const batting = profile.eligibleSlots.some(slot => (HITTER_SLOTS as readonly string[]).includes(slot));
-  const pitching = profile.eligibleSlots.some(slot => slot.startsWith('SP') || slot === 'CL');
-  return finishFor(finishRoleFor(profile.eligibleSlots), batting ? value?.battingWAR162 : null, pitching ? value?.pitchingWAR162 : null) === 'gem';
- }).map(profile => profile.seasonId)
+ return draftable.filter(profile => dealtFinish(profile, war) === 'gem').map(profile => profile.seasonId)
   .sort((left, right) => valueRuns.get(right)! - valueRuns.get(left)! || compareId(left, right));
 }
 
@@ -289,12 +292,17 @@ export function compileData(tables: Tables, attribution: Attribution, sourceComm
  const showcase = buildShowcase(candidates, cardWar);
  const jackpot = jackpotSeasons(draftable, cardWar, valueRuns);
  const gallery = buildGallery(chunks);
- const payload = { schemaVersion: 1, sourceCommit, chunks, gallery, showcase, simulation: simulationBase, draftCards, parkFits, jackpot, franchises, coverage, attribution, defensiveMethod: DEFENSE_METHOD, approximations: APPROXIMATIONS, diagnostics };
+ // The manifest's pick list is hashed too, so a new candidate field moves the immutable data path.
+ const manifestCandidates: Manifest['candidates'] = candidates.map(profile => ({
+  seasonId: profile.seasonId, playerId: profile.playerId, franchiseId: profile.franchiseId, decade: Math.floor(profile.year / 10) * 10, eligibleSlots: profile.eligibleSlots,
+  ...(profile.bullpen ? {} : { finish: dealtFinish(profile, cardWar) })
+ }));
+ const payload = { schemaVersion: 1, sourceCommit, candidates: manifestCandidates, chunks, gallery, showcase, simulation: simulationBase, draftCards, parkFits, jackpot, franchises, coverage, attribution, defensiveMethod: DEFENSE_METHOD, approximations: APPROXIMATIONS, diagnostics };
  const dataVersion = createHash('sha256').update(canonicalJSON(payload)).digest('hex');
  const prefix = `/data/${dataVersion}`;
  const manifest: Manifest = {
   schemaVersion: 1, dataVersion, sourceCommit, franchises, coverage,
-  candidates: candidates.map(profile => ({ seasonId: profile.seasonId, playerId: profile.playerId, franchiseId: profile.franchiseId, decade: Math.floor(profile.year / 10) * 10, eligibleSlots: profile.eligibleSlots })),
+  candidates: manifestCandidates,
   chunks: Object.fromEntries(Object.keys(chunks).sort(compareId).map(key => [key, `${prefix}/${key}.json`])),
   simulationUrl: `${prefix}/simulation.json`, showcaseUrl: `${prefix}/showcase.json`, attributionUrl: `${prefix}/attribution.json`, archiveUrl: `${prefix}/transformed-data.tar.gz`, attribution, approximations: APPROXIMATIONS,
   diagnostics: { ...diagnosticCounts, reportUrl: `${prefix}/diagnostics.json` },
