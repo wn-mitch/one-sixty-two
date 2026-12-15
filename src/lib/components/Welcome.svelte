@@ -147,8 +147,8 @@
      <p class="daily-rules">{event.run.message}</p>
     {:else}
      <p class="daily-park">{eventTheme.summary}</p>
-     <p class="daily-rules">A second daily with its own board. One attempt. Doesn’t count toward Ball Knower.</p>
-     <button class="start secondary" disabled={loading || !manifest} onclick={onEvent}>{event.run.kind === 'active' ? 'Resume today’s event' : 'Play today’s event'} <span aria-hidden="true">↗</span></button>
+     <p class="daily-rules">One attempt on its own leaderboard, separate from Ball Knower.</p>
+     <button class="start daily-start secondary" disabled={loading || !manifest} onclick={onEvent}>{event.run.kind === 'active' ? 'Resume today’s event' : 'Play today’s event'} <span aria-hidden="true">↗</span></button>
     {/if}
    </section>
   {/if}
@@ -250,9 +250,10 @@
  .daily p { margin: 0; }
  .daily-park { font-size: var(--text-base); }
  .daily-rules, .daily-next { color: var(--muted); font-size: var(--text-sm); }
- .daily-start { position: relative; isolation: isolate; overflow: hidden; max-width: none; margin-top: var(--space-2); }
- /* Every few seconds a sheen crosses the daily button and its arrow nudges, so the card reads as one tap. */
- .daily-start:not(:disabled)::after {
+ .daily-start { max-width: none; margin-top: var(--space-2); }
+ /* Every few seconds a sheen crosses the primary start button and its arrow nudges. */
+ .start.primary { position: relative; isolation: isolate; overflow: hidden; }
+ .start.primary:not(:disabled)::after {
   content: '';
   position: absolute;
   inset: -20% auto -20% 0;
@@ -263,8 +264,8 @@
   animation: daily-sheen 3.6s cubic-bezier(.45, 0, .25, 1) 1.2s infinite;
   pointer-events: none;
  }
- .daily-start span { display: inline-block; }
- .daily-start:not(:disabled) span { animation: daily-nudge 3.6s var(--ease-out, ease-out) 1.2s infinite; }
+ .start.primary span { display: inline-block; }
+ .start.primary:not(:disabled) span { animation: daily-nudge 3.6s var(--ease-out, ease-out) 1.2s infinite; }
  @keyframes daily-sheen {
   0% { transform: translateX(-120%) skewX(-18deg); }
   40%, 100% { transform: translateX(260%) skewX(-18deg); }
@@ -274,8 +275,8 @@
   26% { transform: translate(3px, -3px); }
  }
  @media (prefers-reduced-motion: reduce) {
-  .daily-start::after { display: none; }
-  .daily-start span { animation: none; }
+  .start.primary::after { display: none; }
+  .start.primary span { animation: none; }
  }
  .daily-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); }
  .daily-head .daily-next { font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
