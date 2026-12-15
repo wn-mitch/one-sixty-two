@@ -127,6 +127,8 @@
     {/if}
    </section>
   {/if}
+  <!-- The event is a second daily, so Classic play stays above the fold on a phone. -->
+  {#if !newcomer}{@render actions()}{/if}
   {#if event && eventTheme}
    <section class="daily done event" aria-labelledby="event-heading">
     <div class="daily-head">
@@ -150,7 +152,6 @@
     {/if}
    </section>
   {/if}
-  {#if !newcomer}{@render actions()}{/if}
   {#snippet actions()}
    <div class="actions" class:secondary-actions={dailyLeads}>
     {#if hasSavedDraft}
