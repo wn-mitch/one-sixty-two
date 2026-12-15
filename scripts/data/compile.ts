@@ -14,6 +14,7 @@ import { buildBullpenCandidates } from './bullpens.ts';
 import { leagueFielding } from './fielding.ts';
 import { buildOpponents } from './opponents.ts';
 import { compileProfiles } from './profiles.ts';
+import { buildBios } from './bios.ts';
 import type { CsvRow } from './acquire.ts';
 import { groupJoinedWarRows, sourceRole, sumComplete, type GroupedWarRows } from './source-join.ts';
 import {
@@ -314,14 +315,18 @@ export function compileData(tables: Tables, attribution: Attribution, sourceComm
  const bust = bustSeasons(draftable, cardWar, valueRuns);
  const gallery = buildGallery(chunks);
  // The manifest's pick list is hashed too, so a new candidate field moves the immutable data path.
+ const bios = buildBios(tables, candidates);
  const manifestCandidates: Manifest['candidates'] = candidates.map(profile => ({
   seasonId: profile.seasonId, playerId: profile.playerId, franchiseId: profile.franchiseId, decade: Math.floor(profile.year / 10) * 10, eligibleSlots: profile.eligibleSlots,
   ...(profile.bullpen ? {} : { finish: dealtFinish(profile, cardWar) }),
   // Batting average and ERA for the stat themes, rounded as a card prints them.
   ...(profile.bullpen || !profile.batting?.AB ? {} : { avg: Math.round(1000 * profile.batting.H / profile.batting.AB) / 1000 }),
-  ...(profile.bullpen || !profile.pitching?.IPouts ? {} : { era: Math.round(100 * 27 * profile.pitching.ER / profile.pitching.IPouts) / 100 })
+  ...(profile.bullpen || !profile.pitching?.IPouts ? {} : { era: Math.round(100 * 27 * profile.pitching.ER / profile.pitching.IPouts) / 100 }),
+  ...(profile.bullpen || !profile.batting ? {} : { hr: profile.batting.HR }),
+  ...(profile.bullpen || !profile.pitching ? {} : { relief: profile.pitching.G - profile.pitching.GS }),
+  ...(!profile.bullpen && bios.honored.has(`${profile.playerId}:${profile.year}`) ? { honored: true as const } : {})
  }));
- const payload = { schemaVersion: 1, sourceCommit, candidates: manifestCandidates, chunks, gallery, showcase, simulation: simulationBase, draftCards, parkFits, jackpot, bust, franchises, coverage, attribution, defensiveMethod: DEFENSE_METHOD, approximations: APPROXIMATIONS, diagnostics };
+ const payload = { schemaVersion: 1, sourceCommit, candidates: manifestCandidates, players: bios.players, teams: bios.teams, chunks, gallery, showcase, simulation: simulationBase, draftCards, parkFits, jackpot, bust, franchises, coverage, attribution, defensiveMethod: DEFENSE_METHOD, approximations: APPROXIMATIONS, diagnostics };
  const dataVersion = createHash('sha256').update(canonicalJSON(payload)).digest('hex');
  const prefix = `/data/${dataVersion}`;
  const manifest: Manifest = {
@@ -332,7 +337,9 @@ export function compileData(tables: Tables, attribution: Attribution, sourceComm
   diagnostics: { ...diagnosticCounts, reportUrl: `${prefix}/diagnostics.json` },
   stadiums: stadiums.summaries,
   jackpot,
-  bust
+  bust,
+  players: bios.players,
+  teams: bios.teams
  };
  const simulation: SimulationData = { ...simulationBase, dataVersion };
  const files: Record<string, unknown> = { 'manifest.json': manifest, 'simulation.json': simulation, 'showcase.json': showcase, 'attribution.json': attribution, 'defense-source.json': DEFENSE_METHOD, 'diagnostics.json': diagnostics, 'draft-cards.json': { ...draftCards, dataVersion } };

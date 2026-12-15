@@ -56,7 +56,7 @@ pub fn sticker_sample(arguments: &[String]) -> Result<(), String> {
     let (Some(from), Some(to)) = (from, to) else { return Err(USAGE.into()) };
     if policies.is_empty() || to < from { return Err(USAGE.into()); }
     let engine = Engine::from_json(&std::fs::read_to_string(simulation_path(Path::new("."))?).map_err(|error| error.to_string())?)?;
-    let (pool, profiles, park) = load(Path::new("."))?;
+    let (pool, profiles, park) = load(Path::new("."), None)?;
     let (rules, slot_values) = (Rules::default(), policy::slot_values(&pool));
     let refs: Vec<_> = profiles.iter().collect();
     let jobs: Vec<(Policy, u32)> = (from..=to).flat_map(|seed| policies.iter().map(move |&policy| (policy, seed))).collect();
@@ -94,7 +94,7 @@ mod tests {
     fn feat_counters_agree_with_the_box_scores_and_replay_identically() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let engine = Engine::from_json(&std::fs::read_to_string(simulation_path(root).unwrap()).unwrap()).unwrap();
-        let (pool, profiles, park) = load(root).expect("prepared data (run `npm run data:prepare`)");
+        let (pool, profiles, park) = load(root, None).expect("prepared data (run `npm run data:prepare`)");
         let refs: Vec<_> = profiles.iter().collect();
         let picks = policy::draft(&pool, &refs, &Rules::default(), Policy::Best, 3, 0.85, &policy::slot_values(&pool));
         let request = SeasonRequest { seed: 7, ..request(&picks, &pool, &profiles, &park) };

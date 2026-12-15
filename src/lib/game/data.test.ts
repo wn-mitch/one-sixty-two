@@ -30,7 +30,7 @@ function manifest(version: string, profiles: Profile[] = []): Manifest {
  const chunkKeys = new Set(candidates.map(candidate => `${candidate.franchiseId}-${candidate.decade}`));
  const chunks = Object.fromEntries([...chunkKeys].map(key => [key, `/data/${version}/${key}.json`]));
  return {
-  jackpot: [], bust: [],
+  jackpot: [], bust: [], players: {}, teams: {},
   schemaVersion: 1,
   dataVersion: version,
   sourceCommit: 'fixture',

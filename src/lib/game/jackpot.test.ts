@@ -14,7 +14,7 @@ function manifest(ranked: Candidate[]): Manifest {
  const franchiseIds = [...new Set(ranked.map(value => value.franchiseId))];
  return {
   schemaVersion: 1, dataVersion: 'jackpot-fixture', sourceCommit: 'synthetic',
-  candidates: [...ranked].reverse(), jackpot: ranked.map(value => value.seasonId), bust: [],
+  candidates: [...ranked].reverse(), jackpot: ranked.map(value => value.seasonId), bust: [], players: {}, teams: {},
   franchises: franchiseIds.map(id => ({ id, name: `Club ${id}`, decades: [1980] })),
   chunks: {}, stadiums: syntheticStadiumSummaries(franchiseIds), simulationUrl: '', showcaseUrl: '', attributionUrl: '', archiveUrl: '',
   approximations: [], coverage: [],

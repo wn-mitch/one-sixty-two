@@ -91,7 +91,30 @@ export interface Candidate {
  /** Batting average (3 places) with any at-bats, and ERA (2 places) with any innings; the stat themes read them. */
  avg?: number;
  era?: number;
+ /** Home runs with any batting line, and relief appearances (games minus starts) with any pitching line. */
+ hr?: number;
+ relief?: number;
+ /** An MVP, a Cy Young or an All-Star selection that year. */
+ honored?: true;
 }
+/** A pool player's biography from Lahman's People, Appearances and HallOfFame tables, for the bio themes. */
+export interface PlayerBio {
+ bats: 'L' | 'R' | 'B' | '';
+ throws: 'L' | 'R' | '';
+ birthYear?: number;
+ birthMonth?: number;
+ country: string;
+ /** First and last seasons played. */
+ debut: number;
+ final: number;
+ /** Franchises the player appeared for across his whole career. */
+ franchises: number;
+ hof?: true;
+ /** First and last names share an initial. */
+ alliterative?: true;
+}
+/** A team-season's record and postseason. */
+export interface TeamRecord { w: number; l: number; ws?: true; pennant?: true }
 /** Every candidate but the collected team bullpens; Draft Mode prices and deals only these. */
 export const draftableCandidates = <T extends { eligibleSlots: readonly RosterSlot[] }>(candidates: readonly T[]): T[] => candidates.filter(candidate => !candidate.eligibleSlots.includes('BP'));
 export interface ShowcaseCard { profile: Profile; slot: Slot }
@@ -109,6 +132,10 @@ export interface Manifest {
  jackpot: string[];
  /** Draftable seasons whose card WAR is under the bust cut, ranked by ascending valueRuns: Mendoza Line's bust packs deal from it. */
  bust: string[];
+ /** Each pool player's biography, by player id. */
+ players: Record<string, PlayerBio>;
+ /** Each pool team-season's record, keyed `year:team` with the season ID's team code. */
+ teams: Record<string, TeamRecord>;
 }
 /** A 2025 club: the closer, its next three relievers by relief outs as named relievers, and the rest of its relief pooled as the remainder arm. */
 export interface Opponent { id: string; name: string; homeStadium: ParkRef; hitters: Profile[]; starters: Profile[]; closer: Profile; relievers: Profile[]; bullpen: Profile }

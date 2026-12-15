@@ -1,6 +1,6 @@
 # Themed dailies
 
-This document specifies themed dailies: every day adds a second daily, the event, played under a theme that changes which packs roll or which seasons a pack offers. T01 to T05 are implemented: the event daily, the rule-value themes, the pack-pool themes, the season-ID filters and the finish-tier themes. From T06 only Mendoza Line is built, and T07 is not. The classic daily is unchanged, and the [daily standings](README.md) apply to the event except where this document says otherwise.
+This document specifies themed dailies: every day adds a second daily, the event, played under a theme that changes which packs roll or which seasons a pack offers. T01 to T07 are implemented: every theme below is built. The classic daily is unchanged, and the [daily standings](README.md) apply to the event except where this document says otherwise.
 
 ## Goals
 
@@ -23,7 +23,7 @@ Non-goals: comparing scores across themed days, a monthly themed-day ladder, and
 
 A theme is part of the day's rules. The browser draft, the Worker's replay check and the native draft port in `engine-cli/src/draft/` all enforce it, as they do for any rule change in `src/lib/game/draft.ts` or `rules.ts`.
 
-The pick list (`Manifest.candidates`) knows each season's franchise, decade, eligible positions and dealt finish (`finish`, the tier its card prints as a pack shows it), batting average (`avg`) and ERA (`era`), and `Manifest.jackpot` lists the gems. Each season ID also carries its year, league and team code (`mantlmi01:1956:AL:NYA`). Themes that filter on these need no new data. The other themes need fields added to the pick list, listed with each theme.
+The pick list (`Manifest.candidates`) knows each season's franchise, decade, eligible positions and dealt finish (`finish`, the tier its card prints as a pack shows it), batting average (`avg`), ERA (`era`), home runs (`hr`), relief appearances (`relief`) and whether it won an MVP, a Cy Young or an All-Star selection (`honored`), and `Manifest.jackpot` lists the gems. Each season ID also carries its year, league and team code (`mantlmi01:1956:AL:NYA`). `Manifest.players` holds each player's career facts (batting and throwing hand, birth year, month and country, first and last seasons, career franchises, Hall of Fame, alliterative name), and `Manifest.teams` each team-season's record and postseason result, keyed by year and team code. Data preparation builds them from the Lahman People, Teams and Appearances tables plus AwardsPlayers, AllstarFull and HallOfFame. The data column below names the field each theme reads.
 
 **Pack double-ups** (the same franchise rolling more than once, in different decades) are allowed only on themes whose pool can't fill a draft without them. A theme sets what the roster may hold once besides the athlete: a franchise (Classic), a franchise-decade pack (most narrow pool themes), or nothing (Dynasty Day, Rivalry Week and the 1950s Time Capsule, whose pools have too few franchises or packs). A theme's variant is part of its stored id, such as `circuit:AL`, `time-capsule:1990` or `dynasty-day:NYY`.
 
@@ -79,8 +79,8 @@ These hide some seasons inside packs.
 | Silver Screen / Gold Rush | Foil only, or foil + emboss only; no jackpots | None (`finish`). Two variants |
 | Mendoza Line | Hitters under .200, pitchers with an ERA over 5.50; bust packs instead of jackpots | None (`avg`, `era`, `Manifest.bust`) |
 | Small Ball | No hitter with 20+ home runs; pitchers with an ERA under 3.50 | Home runs, ERA |
-| Southpaw Sunday | Left-handed pitchers only | Handedness |
-| Rookie Card | Each player's first season | Season index per player |
+| Southpaws | Hitters who bat left-handed or switch-hit, and pitchers who throw left-handed | Batting and throwing hand |
+| Rookie Card | Each player's first season | Debut year |
 | Young Guns | Players 24 or younger that season | Age |
 | Grey Beards | Players 35 or older that season | Age |
 | Hall of Very Good | No Hall of Famers | Hall of Fame flag |
@@ -105,8 +105,8 @@ These hide some seasons inside packs.
 
 | Theme | Rule | Notes |
 | --- | --- | --- |
-| Blindfolded | Cards show name, team and year only, with no stats | Display only. The Worker and the native draft need nothing |
-| Bullpen Day | Starters must be pitchers who also relieved | Needs a role split per season |
+| Blindfolded | Cards show name, team and year only, with no stats | Display only. The pick list sorts by name, cards show "?" for stats in base finish and don't flip. The Worker and the native draft need nothing |
+| Bullpen Day | Every pitcher, starters included, must have come out of the bullpen that season | `relief` (games minus games started) |
 
 ## Delivery
 
@@ -117,10 +117,10 @@ These hide some seasons inside packs.
 | T03: Pack pool and double-ups (implemented) | The pack-pool themes |
 | T04: Season-ID filters (implemented) | Even Steven, Asterisk, and the season-city filtering for geography themes |
 | T05: Finish tier (implemented) | Diamonds in the Rough, Silver Screen, Gold Rush |
-| T06: Stat, team-result and biography fields (Mendoza Line implemented) | The remaining card filters, one field at a time; Mendoza Line with bust packs |
-| T07: Display themes | Blindfolded and Bullpen Day |
+| T06: Stat, team-result and biography fields (implemented) | The remaining card filters, one field at a time; Mendoza Line with bust packs |
+| T07: Display themes (implemented) | Blindfolded and Bullpen Day |
 
-Each step adds its themes to the pick. Before a theme joins, a few native drafts under its rules (`just draft-spread`) should show that it can fill a legal roster.
+Each step adds its themes to the pick. Before a theme joins, a few native drafts under its rules should show that it can fill a legal roster: `node scripts/theme-pool.ts <theme id> > theme.json` writes the theme's allowed seasons, roster rule and jackpot list, and `just draft-spread vorp 1 20 --theme theme.json` drafts under it. Every built theme fills a legal roster under its rule; the T06 and T07 themes all keep Classic's one-per-franchise rule.
 
 ## Rejected
 

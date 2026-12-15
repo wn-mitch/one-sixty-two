@@ -20,7 +20,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::Path;
 
-const USAGE: &str = "Usage: engine draft-spread --policy random,best,vorp,packs,chalk,scarce --from N --to N [--seasons N] [--seed N] [--jackpots guaranteed,chance] [--add-below Q]";
+const USAGE: &str = "Usage: engine draft-spread --policy random,best,vorp,packs,chalk,scarce --from N --to N [--seasons N] [--seed N] [--jackpots guaranteed,chance] [--add-below Q] [--theme FILE]";
 const RULES_VERSION: &str = "classic-v9";
 
 fn read_json(path: &Path) -> Result<Value, String> {
@@ -28,9 +28,29 @@ fn read_json(path: &Path) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
+/// An event theme as `scripts/theme-pool.ts` writes it: what the roster may repeat, the jackpot rules,
+/// and the seasons the theme deals (null for all).
+pub struct Theme { unique: String, bust: bool, allowed: Option<HashSet<String>>, data_version: Value }
+
+impl Theme {
+    fn read(path: &Path, rules: &mut Rules) -> Result<Self, String> {
+        let file = read_json(path)?;
+        let unique = file["unique"].as_str().filter(|value| ["franchise", "pack", "player"].contains(value)).ok_or("theme file has no valid unique")?.to_string();
+        let jackpots = &file["jackpots"];
+        let number = |key: &str| jackpots[key].as_f64().ok_or(format!("theme file has no jackpots.{key}"));
+        rules.guaranteed = number("guaranteed")? as usize;
+        rules.chance = number("chance")?;
+        rules.size = number("size")? as usize;
+        rules.shortlist = number("shortlist")? as usize;
+        let allowed = file["allowed"].as_array().map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect());
+        Ok(Self { unique, bust: jackpots["pool"] == "bust", allowed, data_version: file["dataVersion"].clone() })
+    }
+}
+
 /// The manifest's draftable seasons with their prepared card values, plus every profile and the
-/// home stadium every calibration draft uses (the first by id).
-fn load(root: &Path) -> Result<(Pool, Vec<Profile>, ParkRef), String> {
+/// home stadium every calibration draft uses (the first by id). A theme narrows the seasons, sets the
+/// groups a roster may hold once, and draws jackpots from the bust list on Mendoza Line.
+fn load(root: &Path, theme: Option<&Theme>) -> Result<(Pool, Vec<Profile>, ParkRef), String> {
     let data_dir = simulation_path(root)?.parent().unwrap().to_path_buf();
     let manifest = read_json(&data_dir.join("manifest.json"))?;
     let table = read_json(&data_dir.join("draft-cards.json"))?;
@@ -38,10 +58,13 @@ fn load(root: &Path) -> Result<(Pool, Vec<Profile>, ParkRef), String> {
     let values: HashMap<String, (f64, usize)> = column("seasonId")?.iter().zip(column("valueRuns")?).zip(column("pricedSlot")?)
         .filter_map(|((id, value), slot)| Some((id.as_str()?.to_string(), (value.as_f64()?, SLOTS.iter().position(|name| Some(*name) == slot.as_str())?))))
         .collect();
-    let jackpot: HashSet<&str> = manifest["jackpot"].as_array().ok_or("manifest has no jackpot pool")?.iter().filter_map(Value::as_str).collect();
+    if let Some(theme) = theme { if theme.data_version != manifest["dataVersion"] { return Err("the theme file belongs to another data version (rerun scripts/theme-pool.ts)".into()); } }
+    let pool_key = if theme.is_some_and(|theme| theme.bust) { "bust" } else { "jackpot" };
+    let jackpot: HashSet<&str> = manifest[pool_key].as_array().ok_or(format!("manifest has no {pool_key} pool"))?.iter().filter_map(Value::as_str).collect();
     let mut rows: Vec<&Value> = manifest["candidates"].as_array().ok_or("manifest has no candidates")?.iter().filter(|row| {
         let year: i32 = row["seasonId"].as_str().and_then(|id| id.split(':').nth(1)).and_then(|year| year.parse().ok()).unwrap_or(0);
-        (1950..=2025).contains(&year) && values.contains_key(row["seasonId"].as_str().unwrap_or(""))
+        let id = row["seasonId"].as_str().unwrap_or("");
+        (1950..=2025).contains(&year) && values.contains_key(id) && theme.and_then(|theme| theme.allowed.as_ref()).is_none_or(|allowed| allowed.contains(id))
     }).collect();
     rows.sort_by(|a, b| a["seasonId"].as_str().cmp(&b["seasonId"].as_str()));
     let intern = |key: &str| { let mut ids: Vec<&str> = rows.iter().filter_map(|row| row[key].as_str()).collect(); ids.sort_unstable(); ids.dedup(); ids };
@@ -50,19 +73,30 @@ fn load(root: &Path) -> Result<(Pool, Vec<Profile>, ParkRef), String> {
     let rankings_pointer = read_json(&root.join("static/rankings/current.json"))?;
     let rankings = read_json(&root.join("static").join(rankings_pointer["manifestUrl"].as_str().ok_or("rankings pointer has no manifestUrl")?.trim_start_matches('/')))?;
     if rankings["dataVersion"] != manifest["dataVersion"] { return Err("WAR rankings belong to another data version (run `npm run data:prepare`)".into()); }
-    let cards = rows.iter().map(|row| {
+    let unique = theme.map_or("franchise", |theme| theme.unique.as_str());
+    let mut groups: HashMap<String, u32> = HashMap::new();
+    let cards = rows.iter().enumerate().map(|(position, row)| {
         let season_id = row["seasonId"].as_str().unwrap().to_string();
         let ranking = &rankings["seasons"][season_id.as_str()];
         let war = [ranking["battingWAR162"].as_f64(), ranking["pitchingWAR162"].as_f64()];
         let (value, priced) = values[&season_id];
+        let group_key = match unique {
+            "pack" => format!("{}-{}", row["franchiseId"].as_str().unwrap(), row["decade"]),
+            "player" => position.to_string(),
+            _ => row["franchiseId"].as_str().unwrap().to_string(),
+        };
+        let next = groups.len() as u32;
+        let group = *groups.entry(group_key).or_insert(next);
         let slots = row["eligibleSlots"].as_array().unwrap().iter().filter_map(|slot| SLOTS.iter().position(|name| Some(*name) == slot.as_str())).fold(0u16, |mask, slot| mask | 1 << slot);
         Card {
-            player: index(&players, row["playerId"].as_str().unwrap()), franchise: index(&franchises, row["franchiseId"].as_str().unwrap()),
+            player: index(&players, row["playerId"].as_str().unwrap()), franchise: index(&franchises, row["franchiseId"].as_str().unwrap()), group,
             decade: row["decade"].as_i64().unwrap() as i32, slots, value, priced, war, season_id,
         }
     }).collect::<Vec<Card>>();
     let mut jackpot: Vec<usize> = cards.iter().enumerate().filter_map(|(index, card)| jackpot.contains(card.season_id.as_str()).then_some(index)).collect();
-    jackpot.sort_unstable_by(|&left, &right| cards[right].value.total_cmp(&cards[left].value).then_with(|| cards[left].season_id.cmp(&cards[right].season_id)));
+    // Bust packs deal the worst seasons first, as the manifest's bust list ranks them.
+    let bust = pool_key == "bust";
+    jackpot.sort_unstable_by(|&left, &right| (if bust { cards[left].value.total_cmp(&cards[right].value) } else { cards[right].value.total_cmp(&cards[left].value) }).then_with(|| cards[left].season_id.cmp(&cards[right].season_id)));
     let mut profiles: HashMap<String, Profile> = HashMap::new();
     for url in manifest["chunks"].as_object().ok_or("manifest has no chunks")?.values() {
         let path = root.join("static").join(url.as_str().ok_or("invalid chunk url")?.trim_start_matches('/'));
@@ -91,6 +125,7 @@ fn request(picks: &[(usize, usize, bool)], pool: &Pool, profiles: &[Profile], pa
 pub fn draft_spread(arguments: &[String]) -> Result<(), String> {
     let (mut policies, mut from, mut to, mut seasons, mut base, mut add_below) = (Vec::new(), None, None, 100u32, 162u32, 0.85f64);
     let mut rules = Rules::default();
+    let mut theme = None;
     let mut rest = arguments.iter();
     while let Some(flag) = rest.next() {
         let value = rest.next().ok_or(format!("{flag} requires a value\n{USAGE}"))?;
@@ -101,6 +136,7 @@ pub fn draft_spread(arguments: &[String]) -> Result<(), String> {
             "--to" => to = Some(number()?),
             "--seasons" => seasons = number()?.max(1),
             "--seed" => base = number()?,
+            "--theme" => theme = Some(Theme::read(Path::new(value), &mut rules)?),
             "--add-below" => add_below = value.parse().map_err(|_| "--add-below must be a number")?,
             "--jackpots" => {
                 let (guaranteed, chance) = value.split_once(',').ok_or("--jackpots takes guaranteed,chance")?;
@@ -113,7 +149,7 @@ pub fn draft_spread(arguments: &[String]) -> Result<(), String> {
     let (Some(from), Some(to)) = (from, to) else { return Err(USAGE.into()) };
     if policies.is_empty() || to < from || !(0.0..=1.0).contains(&rules.chance) { return Err(USAGE.into()); }
     let engine = Engine::from_json(&std::fs::read_to_string(simulation_path(Path::new("."))?).map_err(|error| error.to_string())?)?;
-    let (pool, profiles, park) = load(Path::new("."))?;
+    let (pool, profiles, park) = load(Path::new("."), theme.as_ref())?;
     let slot_values = policy::slot_values(&pool);
     let refs: Vec<&Profile> = profiles.iter().collect();
     // Seed-major, so a partial run covers every policy evenly.
@@ -156,7 +192,7 @@ mod tests {
     #[test]
     fn native_drafts_fill_legal_rosters_and_deal_the_guaranteed_jackpots() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let (pool, profiles, _) = load(root).expect("prepared data (run `npm run data:prepare`)");
+        let (pool, profiles, _) = load(root, None).expect("prepared data (run `npm run data:prepare`)");
         let (rules, refs, values) = (Rules::default(), profiles.iter().collect::<Vec<_>>(), policy::slot_values(&pool));
         let mut jackpots = 0;
         for policy in [Policy::Random, Policy::Best, Policy::Vorp, Policy::Packs, Policy::Chalk, Policy::Scarce] {

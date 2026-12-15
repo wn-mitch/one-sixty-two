@@ -119,7 +119,7 @@ function fixture(): Fixture {
 		lowlightTrace: null
 	};
 	const manifest: Manifest = {
-		jackpot: [], bust: [],
+		jackpot: [], bust: [], players: {}, teams: {},
 		schemaVersion: 1,
 		dataVersion: input.data.dataVersion,
 		sourceCommit: 'test',

@@ -4,7 +4,7 @@ import type { Row, Tables } from '../../../scripts/data/counts.ts';
 export const syntheticAttribution: Attribution = { title: 'Synthetic test data', credit: 'Anonymous fixtures', sourceUrl: 'https://example.invalid/source', license: 'Synthetic test licence', licenseUrl: 'https://example.invalid/license', sourceCommit: 'fixture', changes: 'Synthetic counts only', fullNotice: 'Synthetic test notice' };
 
 export function syntheticTables(): Tables {
- const tables: Tables = { Teams: [], TeamsFranchises: [], People: [], Batting: [], Pitching: [], Appearances: [], Fielding: [], FieldingOFsplit: [] };
+ const tables: Tables = { Teams: [], TeamsFranchises: [], People: [], Batting: [], Pitching: [], Appearances: [], Fielding: [], FieldingOFsplit: [], AwardsPlayers: [], AllstarFull: [], HallOfFame: [] };
  for (let index = 0; index < 30; index++) tables.TeamsFranchises.push({ franchID: `F${index}`, franchName: 'Old unused label' });
  const years = [1950, 1960, 1961, 1970, 1980, 1990, 2000, 2010, 2025];
  for (const year of years) {

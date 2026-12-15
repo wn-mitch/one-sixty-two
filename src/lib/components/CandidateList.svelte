@@ -87,6 +87,7 @@
  let sort = $state('war');
  /** A mode's own sort, when one is chosen; WAR and OPS / ERA rank through `rankGroups`. */
  const modeSort = $derived(source.sorts.find(option => option.value === sort));
+ const blind = $derived(!!source.blind);
  const rankingSort = $derived<RankingSort>(sort === 'metrics' ? 'metrics' : 'war');
  const candidateIndex = $derived(new Set(source.offer.map(profile => profile.seasonId)));
  const viableSeasonIds = $derived(new Set(source.offer.map(profile => profile.seasonId).filter(seasonId => source.viable(seasonId))));
@@ -127,7 +128,9 @@
   }
   // Hitters and pitchers share one ranking, led by each player's default season, so choosing another exact
   // season never moves the card out from under the player.
-  const mixed = modeSort
+  const mixed = blind
+   ? [...filtered].sort((a, b) => defaultEntry(a).profile.displayName.localeCompare(defaultEntry(b).profile.displayName) || defaultEntry(a).profile.year - defaultEntry(b).profile.year)
+   : modeSort
    ? [...filtered].sort((a, b) => modeSort.compare(defaultEntry(a).profile, defaultEntry(b).profile))
    : mixGroups(filtered, rankingSort, rankings, defaultEntry);
   // When shown, blocked players follow every player who can still be placed on phones.
@@ -321,9 +324,10 @@
       legalSlots={directSlots}
       bench={source.viable(profile.seasonId) && source.benches(profile.seasonId)}
       onPlace={(slot, trigger) => placeSeason(profile.seasonId, group, slot, trigger)}
-      war={warValue({ profile, slots: profile.eligibleSlots }, cardKind, rankings)}
-      ranking={rankingForSeason(rankings, profile.seasonId)}
-      {rankings}
+      war={blind ? null : warValue({ profile, slots: profile.eligibleSlots }, cardKind, rankings)}
+      ranking={blind ? null : rankingForSeason(rankings, profile.seasonId)}
+      rankings={blind ? null : rankings}
+      {blind}
       {manifest}
       {rankingLoading}
       {rankingError}
@@ -340,14 +344,16 @@
 <svelte:window onpointerdown={handlePointerDown} onfocusin={handleFocusIn} />
 <div use:candidateGridMotion={gridMotion} class:candidates-wide={wide} class="candidates">
 <CardBrowser label="Choose a historical player season" {wide} {busy} searchable={false}
- sorts={[{ value: 'war', label: 'WAR' }, { value: 'metrics', label: 'OPS / ERA' }, ...source.sorts.map(({ value, label }) => ({ value, label }))]} {sort}
+ sorts={blind ? [] : [{ value: 'war', label: 'WAR' }, { value: 'metrics', label: 'OPS / ERA' }, ...source.sorts.map(({ value, label }) => ({ value, label }))]} {sort}
  sortHelp="WAR/162 measures overall value (higher is better). OPS measures hitting (higher is better) and ERA measures pitching runs allowed (lower is better)."
  onSort={value => reshuffle(() => sort = value)}
  filters={filterOptions.map(option => ({ value: option, title: option === 'All' ? 'All positions' : `${option} — ${positionName(option)}`, count: option === 'All' ? visibleGroups.length : filterCounts.get(option) ?? 0 }))}
  filter={activeFilter} filterLegend="Open positions" filterToggle="Positions" onFilter={value => reshuffle(() => filter = value as FilterSlot)}
  resultsId="{uid}-results">
  {#snippet rail()}
-  {#if rankingLoading}
+  {#if blind}
+   <p class="ranking-status muted" role="status">Blindfolded: no stats until the season starts.</p>
+  {:else if rankingLoading}
    <!-- A small spinner says rankings are on the way; the full explanation is for screen readers and the tooltip. -->
    {@const rankingNote = `Loading WAR rankings.${sort === 'war' ? ' You can sort by OPS / ERA or start drafting now.' : ''} Drafting is available.`}
    <p class="ranking-status ranking-loading muted" role="status" title={rankingNote}><span class="ranking-spinner" aria-hidden="true"></span><span aria-hidden="true">Ranking WAR</span><span class="sr-only">{rankingNote}</span></p>

@@ -16,7 +16,10 @@ export const CHECKSUMS = {
 	'Fielding.csv': '0b4dc11fab05f59fd281ea716c9b1f9ead3fe6b838a33914998d1727d31e0135',
 	'FieldingOFsplit.csv': 'c566d92027432dfa88527bf95721cd30fb0115c4163d009394d0454aa3bbb926',
 	'Appearances.csv': '4aa1883276a86b9b8ceaa08b3d030044d187766fb758fc973ec12d3a24f6fe08',
-	'People.csv': '9ee97110fc88b2c4ad72684577d696875035049e74a45cb93238458df8563c58'
+	'People.csv': '9ee97110fc88b2c4ad72684577d696875035049e74a45cb93238458df8563c58',
+	'AwardsPlayers.csv': '9afc0d3ab78462ddf9e234485dbee5406654aacb2b381e8acd86d34f351945cb',
+	'AllstarFull.csv': '9e89c77213a54f97785a79fa3898a69a72f6fb8203e27ddc63b9dc91f5a934b8',
+	'HallOfFame.csv': '0d0c8ddecbe789254651a8cad379dd949d343eba5e15cc17e6234ca0e4fcf456'
 } as const satisfies Record<string, string>;
 
 export type CsvRow = Record<string, string>;

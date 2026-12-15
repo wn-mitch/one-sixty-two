@@ -59,7 +59,7 @@ export function dailySeed(date: string, kind: DailyKind = 'classic'): number {
 
 /** The theme every player gets on `date`'s event, picked by its seed. */
 export function eventTheme(date: string): ThemeId {
- return themeFor(randomStream(dailySeed(date, 'event'), 'theme'));
+ return themeFor(randomStream(dailySeed(date, 'event'), 'theme'), date);
 }
 
 /** The home stadium every player gets on `date` for that kind of daily, drawn from the whole deck in a fixed order. */

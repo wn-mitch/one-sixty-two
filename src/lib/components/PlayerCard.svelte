@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { materialFor } from '../cards/finish.ts';
 	import FlipIcon from '../cards/FlipIcon.svelte';
 	import { onMount, tick } from 'svelte';
 	import Card from '../cards/Card.svelte';
@@ -30,6 +31,7 @@
 		rankings = null,
 		rankingLoading = false,
 		rankingError = false,
+		blind = false,
 		inspectionReturnFocus = null
 	}: {
 		profile: Profile;
@@ -54,6 +56,8 @@
 		rankingLoading?: boolean;
 		rankingError?: boolean;
 		inspectionReturnFocus?: HTMLElement | null;
+		/** Blindfolded: the front's stats read "?", it prints as base, and it cannot turn to its back. */
+		blind?: boolean;
 	} = $props();
 
 	const uid = $props.id();
@@ -95,7 +99,7 @@
 		if (bench) placed.push({ label: 'Bench', target: null, bench: true });
 		return placed;
 	});
-	const card = $derived(createCardViewModel({
+	const printed = $derived(createCardViewModel({
 		profile,
 		slot: assignedSlot ?? null,
 		war,
@@ -105,8 +109,11 @@
 		media,
 		mediaStatus
 	}));
+	const hide = (stat: typeof printed.st1) => ({ ...stat, v: '?' });
+	// Finish follows WAR, so a blindfolded card prints as base too.
+	const card = $derived(blind ? { ...printed, st1: hide(printed.st1), st2: hide(printed.st2), st3: hide(printed.st3), fin: materialFor('base') } : printed);
 	const rankingStatus = $derived.by(() => {
-		if (card.cardRole === 'bullpen' || card.st1.v !== '—') return null;
+		if (blind || card.cardRole === 'bullpen' || card.st1.v !== '—') return null;
 		if (rankingLoading) return 'WAR/162 is loading. Drafting remains available.';
 		if (rankingError) return 'WAR/162 is unavailable. Drafting remains available.';
 		return 'WAR/162 is unavailable. Drafting remains available.';
@@ -251,7 +258,7 @@
 
 	<div class="art-frame">
 		{#if draftMode}
-			{#if wide}
+			{#if wide && !blind}
 				<CardReview
 					bind:turned
 					s={card}

@@ -1,4 +1,5 @@
 import { availableCandidates, legalReassignments, legalSlots, rollContains, rollKey } from './draft.ts';
+import { isBlindTheme } from './themes.ts';
 import { draftRules } from './rules.ts';
 import { classicRosterView, type RosterMove, type RosterView } from './roster-view.ts';
 import type { Draft, FieldSlot, Manifest, Profile } from './types.ts';
@@ -23,6 +24,8 @@ export interface BoardSource {
  /** Shown in place of the offer while there is none yet. */
  readonly waiting: string | null;
  readonly sorts: readonly BoardSort[];
+ /** Blindfolded: offered cards show name, team and year only, in name order, with no stat sorts. */
+ readonly blind?: boolean;
  /** Whether `seasonId` can be drafted now. */
  viable(seasonId: string): boolean;
  /** Open slots `seasonId` could be drafted into. */
@@ -53,6 +56,7 @@ export function classicBoardSource(draft: Draft, manifest: Manifest, pool: reado
   pickCount: draftRules(draft.schemaVersion).slots.length,
   waiting: roll ? null : 'Roll a franchise and era to open your next player pool.',
   sorts: [],
+  blind: isBlindTheme(draft.theme),
   viable: seasonId => viable.has(seasonId),
   destinations: seasonId => {
    const candidate = bySeason.get(seasonId);

@@ -1,4 +1,4 @@
-import type { Candidate, Manifest } from './types.ts';
+import type { Candidate, Manifest, PlayerBio, TeamRecord } from './types.ts';
 import type { DraftRulePolicy } from './rules.ts';
 
 /**
@@ -21,6 +21,9 @@ export interface ThemeSeason extends Candidate {
 	hitter: boolean;
 	pitcher: boolean;
 	gem: boolean;
+	/** The player's biography and the team-season's record; absent only for data the source lacks. */
+	bio?: PlayerBio;
+	record?: TeamRecord;
 }
 
 export interface Theme {
@@ -29,12 +32,16 @@ export interface Theme {
 	unique?: Uniqueness;
 	jackpots?: Partial<DraftRulePolicy['jackpots']>;
 	allows?: (season: ThemeSeason) => boolean;
+	/** Changes only what cards show while drafting (Blindfolded); the rules are untouched. */
+	blind?: true;
 }
 
 /** A theme with variants counts once in the day's pick; the same seed then picks the variant (`id:variant`). */
 interface ThemeFamily {
 	variants: readonly string[];
 	theme: (variant: string) => Theme;
+	/** Sets the variant from the day instead of the seed (Birthday Month's month). */
+	variantFor?: (date: string) => string;
 }
 
 export interface TeamSeason { city: string; name: string; region: string }
@@ -96,6 +103,7 @@ const TEAMS: Record<string, { region: string; eras: Era[] }> = {
 const COASTAL = new Set(['CA', 'WA', 'NY', 'MA', 'MD', 'GA', 'FL', 'TX', 'ON', 'QC']);
 const PACIFIC = new Set(['CA', 'WA']);
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020] as const;
 const FRANCHISES: Record<string, string> = {
 	ANA: 'Angels', ARI: 'Diamondbacks', ATL: 'Braves', BAL: 'Orioles', BOS: 'Red Sox', CHC: 'Cubs', CHW: 'White Sox', CIN: 'Reds',
@@ -276,6 +284,94 @@ const THEMES: Record<string, Theme | ThemeFamily> = {
 		allows: season => (season.hitter && season.avg !== undefined && season.avg < 0.2) ||
 			(season.pitcher && season.era !== undefined && season.era > 5.5)
 	},
+	'small-ball': {
+		name: 'Small Ball',
+		summary: 'No hitter with 20 or more home runs that season, and only pitchers with an ERA under 3.50.',
+		allows: season => (season.hitter && season.hr !== undefined && season.hr < 20) ||
+			(season.pitcher && season.era !== undefined && season.era < 3.5)
+	},
+	southpaws: {
+		name: 'Southpaws',
+		summary: 'Lefties only: hitters who bat left-handed (switch hitters count) and pitchers who throw left-handed.',
+		allows: season => season.pitcher ? season.bio?.throws === 'L' : season.bio?.bats === 'L' || season.bio?.bats === 'B'
+	},
+	'rookie-card': {
+		name: 'Rookie Card',
+		summary: 'Only each player’s first season in the majors.',
+		allows: season => season.bio?.debut === season.year
+	},
+	'young-guns': {
+		name: 'Young Guns',
+		summary: 'Only players 24 or younger that season.',
+		allows: season => { const age = seasonAge(season); return age !== null && age <= 24; }
+	},
+	'grey-beards': {
+		name: 'Grey Beards',
+		summary: 'Only players 35 or older that season.',
+		allows: season => { const age = seasonAge(season); return age !== null && age >= 35; }
+	},
+	'hall-of-very-good': {
+		name: 'Hall of Very Good',
+		summary: 'No Hall of Famers.',
+		allows: season => !season.bio?.hof
+	},
+	'alliteration-nation': {
+		name: 'Alliteration Nation',
+		summary: 'Only players whose first and last names share an initial, like Mickey Mantle.',
+		allows: season => !!season.bio?.alliterative
+	},
+	'award-show': {
+		name: 'Award Show',
+		summary: 'Only seasons with an MVP, a Cy Young or an All-Star selection.',
+		allows: season => !!season.honored
+	},
+	'lovable-losers': {
+		name: 'Lovable Losers',
+		summary: 'Only seasons from teams that finished under .500.',
+		allows: season => !!season.record && season.record.w < season.record.l
+	},
+	postseason: {
+		variants: ['champions', 'runners-up'],
+		theme: variant => ({
+			name: variant === 'champions' ? 'Champagne Showers' : 'Always a Bridesmaid',
+			summary: variant === 'champions' ? 'Only seasons from World Series winners.' : 'Only seasons from pennant winners that lost the World Series.',
+			allows: season => variant === 'champions' ? !!season.record?.ws : !!season.record?.pennant && !season.record.ws
+		})
+	},
+	'birthday-month': {
+		variants: MONTHS.map((_, index) => String(index + 1)),
+		variantFor: date => String(Number(date.slice(5, 7))),
+		theme: month => ({
+			name: 'Birthday Month',
+			summary: `Only players born in ${MONTHS[Number(month) - 1]}.`,
+			allows: season => season.bio?.birthMonth === Number(month)
+		})
+	},
+	'passport-stamp': {
+		name: 'Passport Stamp',
+		summary: 'Only players born outside the United States.',
+		allows: season => !!season.bio?.country && season.bio.country !== 'USA'
+	},
+	'one-club-man': {
+		name: 'One-Club Man',
+		summary: 'Only retired players who spent their whole career with one franchise.',
+		allows: season => !!season.bio && season.bio.franchises === 1 && season.bio.final < 2025
+	},
+	journeyman: {
+		name: 'Journeyman',
+		summary: 'Only players who suited up for six or more franchises.',
+		allows: season => !!season.bio && season.bio.franchises >= 6
+	},
+	'bullpen-day': {
+		name: 'Bullpen Day',
+		summary: 'Every pitcher must have come out of the bullpen that season, starters included.',
+		allows: season => !season.pitcher || (season.relief ?? 0) > 0
+	},
+	blindfolded: {
+		name: 'Blindfolded',
+		summary: 'Cards show only name, team and year while you draft. No stats, no sorting.',
+		blind: true
+	},
 	asterisk: {
 		name: 'Asterisk',
 		summary: 'Only the short seasons: 1981, 1994, 1995 and 2020.',
@@ -288,6 +384,13 @@ const HITTING = new Set<string>([...FIELD, 'DH']);
 /** Team codes of old names and cities; the Colt .45s and Devil Rays share a code with today's name, so they match by name. */
 const THROWBACKS = new Set(['BRO', 'NY1', 'SLA', 'BSN', 'ML1', 'PHA', 'KC1', 'WS1', 'WS2', 'SE1', 'MON', 'FLO', 'CAL', 'ANA']);
 const SHORT_SEASONS = new Set([1981, 1994, 1995, 2020]);
+
+/** A player's age that season, as of June 30 (the usual baseball age); null without a birth date. */
+function seasonAge(season: ThemeSeason): number | null {
+	const { birthYear, birthMonth } = season.bio ?? {};
+	if (birthYear === undefined || birthMonth === undefined) return null;
+	return season.year - birthYear - (birthMonth > 6 ? 1 : 0);
+}
 
 const BASES = Object.keys(THEMES).sort();
 
@@ -311,6 +414,11 @@ export function isTheme(value: unknown): value is ThemeId {
 	return typeof value === 'string' && lookup(value) !== null;
 }
 
+/** Whether a theme hides stats while drafting (Blindfolded). */
+export function isBlindTheme(id: ThemeId | undefined): boolean {
+	return id !== undefined && !!theme(id).blind;
+}
+
 /** Whether a theme's jackpots are bust packs (Mendoza Line). */
 export function isBustTheme(id: ThemeId | undefined): boolean {
 	return id !== undefined && theme(id).jackpots?.pool === 'bust';
@@ -324,11 +432,11 @@ export function theme(id: ThemeId): Theme {
 }
 
 /** The theme a seed picks: one of the built themes, then its variant; repeats across days are expected. */
-export function themeFor(random: () => number): ThemeId {
+export function themeFor(random: () => number, date: string): ThemeId {
 	const base = BASES[Math.floor(random() * BASES.length)];
 	const entry = THEMES[base];
 	if (!('variants' in entry)) return base;
-	return `${base}:${entry.variants[Math.floor(random() * entry.variants.length)]}`;
+	return `${base}:${entry.variantFor ? entry.variantFor(date) : entry.variants[Math.floor(random() * entry.variants.length)]}`;
 }
 
 /** Every theme id a seed can pick, variants included. */
@@ -363,7 +471,8 @@ export function themeAllows(manifest: Manifest, id: ThemeId | undefined): Uint8A
 				return allows({
 					...candidate, year: Number(year), league, team: teamSeason(code, Number(year)),
 					hitter: candidate.eligibleSlots.some(slot => HITTING.has(slot)),
-					pitcher: candidate.eligibleSlots.some(slot => !HITTING.has(slot) && slot !== 'BP'), gem: gems.has(candidate.seasonId)
+					pitcher: candidate.eligibleSlots.some(slot => !HITTING.has(slot) && slot !== 'BP'), gem: gems.has(candidate.seasonId),
+					bio: manifest.players[candidate.playerId], record: manifest.teams[`${year}:${code}`]
 				}) ? 1 : 0;
 			});
 		}

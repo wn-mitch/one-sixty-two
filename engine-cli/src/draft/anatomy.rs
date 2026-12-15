@@ -266,7 +266,7 @@ pub fn season_anatomy(arguments: &[String]) -> Result<(), String> {
     if policies.is_empty() || to < from { return Err(USAGE.into()); }
     let root = Path::new(".");
     let engine = Engine::from_json(&std::fs::read_to_string(simulation_path(root)?).map_err(|error| error.to_string())?)?;
-    let (pool, profiles, park) = load(root)?;
+    let (pool, profiles, park) = load(root, None)?;
     let cards = cards(root)?;
     let slot_values = policy::slot_values(&pool);
     let refs: Vec<&engine::types::Profile> = profiles.iter().collect();

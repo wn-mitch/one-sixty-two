@@ -119,7 +119,7 @@ pub fn card_value(arguments: &[String]) -> Result<(), String> {
         }
     }
     let engine = Engine::from_json(&std::fs::read_to_string(simulation_path(Path::new("."))?).map_err(|error| error.to_string())?)?;
-    let (pool, profiles, park) = load(Path::new("."))?;
+    let (pool, profiles, park) = load(Path::new("."), None)?;
     let ids: Vec<String> = std::io::stdin().lock().lines().map(|line| line.map_err(|error| error.to_string()))
         .filter(|line| line.as_ref().map_or(true, |text| !text.trim().is_empty()))
         .map(|line| line.map(|text| text.trim().to_string())).collect::<Result<_, _>>()?;

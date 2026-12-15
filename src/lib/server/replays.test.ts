@@ -16,7 +16,7 @@ const candidates = SLOTS.map((slot, index) => ({
 candidates[0].eligibleSlots = ['C', '1B'];
 candidates[1].eligibleSlots = ['C', '1B'];
 const manifest = {
-	jackpot: [], bust: [],
+	jackpot: [], bust: [], players: {}, teams: {},
 	schemaVersion: 1,
 	dataVersion,
 	sourceCommit: 'synthetic',

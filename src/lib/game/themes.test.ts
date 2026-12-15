@@ -3,12 +3,12 @@ import { availableCandidates, commitPick, createDailyDraft, legalSlots, replayIn
 import { isTheme, themeAllows, themeFor } from './themes.ts';
 import { randomStream } from './random.ts';
 import { syntheticStadiumSummaries } from '../sim/fixtures.ts';
-import { SLOTS, type Candidate, type Draft, type Manifest } from './types.ts';
+import { SLOTS, type Candidate, type Draft, type Manifest, type PlayerBio } from './types.ts';
 
 function manifestOf(candidates: Candidate[], jackpot: string[] = []): Manifest {
  const franchiseIds = [...new Set(candidates.map(candidate => candidate.franchiseId))];
  return {
-  jackpot, bust: [], schemaVersion: 1, dataVersion: 'themes-v1', sourceCommit: 'synthetic', candidates,
+  jackpot, bust: [], players: {}, teams: {}, schemaVersion: 1, dataVersion: 'themes-v1', sourceCommit: 'synthetic', candidates,
   franchises: franchiseIds.map(id => ({ id, name: id, decades: [] })),
   chunks: {}, stadiums: syntheticStadiumSummaries(franchiseIds), simulationUrl: '', attributionUrl: '', showcaseUrl: '', archiveUrl: '',
   approximations: [], coverage: [], diagnostics: { excludedBatting: 0, excludedPitching: 0, excludedProfiles: 0, estimatedProfiles: 0, reportUrl: '' },
@@ -105,9 +105,42 @@ describe('daily themes', () => {
   expect(validateReplay(replayInput(event), data).picks).toEqual(event.picks);
  });
 
+ it('reads ages as of June 30, team records by season, and careers from the player table', () => {
+  const seasons = [season('a:1990:AL:NYA', 'NYY'), season('b:1990:AL:NYA', 'NYY'), season('c:1990:AL:BOS', 'BOS'), season('d:1990:AL:BOS', 'BOS')];
+  const bio: PlayerBio = { bats: 'R', throws: 'R', country: 'USA', debut: 1985, final: 1995, franchises: 1 };
+  const players: Record<string, PlayerBio> = {
+   // Born June 1966: 24 on June 30, 1990. Born July 1965: still 24.
+   a: { ...bio, birthYear: 1966, birthMonth: 6, bats: 'B' }, b: { ...bio, birthYear: 1965, birthMonth: 7, franchises: 6 },
+   // Born June 1965: 25. Still active, so never a one-club man.
+   c: { ...bio, birthYear: 1965, birthMonth: 6, final: 2025, throws: 'L' }, d: { ...bio, birthMonth: 3, country: 'D.R.', bats: 'L' }
+  };
+  const data = {
+   ...manifestOf(seasons),
+   players,
+   teams: { '1990:NYA': { w: 67, l: 95 }, '1990:BOS': { w: 88, l: 74, pennant: true as const, ws: true as const } }
+  };
+  const dealt = (theme: string) => seasons.filter((_, index) => themeAllows(data, theme)![index]).map(item => item.playerId).join('');
+  expect(dealt('young-guns')).toBe('ab');
+  expect(dealt('one-club-man')).toBe('ad');
+  expect(dealt('journeyman')).toBe('b');
+  // These are all hitters: a switch hitter counts, a lefty arm alone doesn't.
+  expect(dealt('southpaws')).toBe('ad');
+  expect(dealt('passport-stamp')).toBe('d');
+  expect(dealt('lovable-losers')).toBe('ab');
+  expect(dealt('postseason:champions')).toBe('cd');
+  expect(dealt('postseason:runners-up')).toBe('');
+  // A random draw that lands on Birthday Month takes the month from the date, not from the stream.
+  const birthday = (date: string) => {
+   let tries = 0;
+   while (true) { const id = themeFor(() => (tries++ % 997) / 997, date); if (id.startsWith('birthday-month')) return id; }
+  };
+  expect(birthday('2026-03-05')).toBe('birthday-month:3');
+  expect(birthday('2026-11-30')).toBe('birthday-month:11');
+ });
+
  it('picks a built theme and a variant from the seed, and accepts only those', () => {
   const random = randomStream(162, 'theme');
-  for (let day = 0; day < 200; day++) expect(isTheme(themeFor(random))).toBe(true);
+  for (let day = 0; day < 200; day++) expect(isTheme(themeFor(random, '2026-10-17'))).toBe(true);
   expect(isTheme('circuit:AL')).toBe(true);
   expect(isTheme('circuit')).toBe(false);
   expect(isTheme('farm-system:AL')).toBe(false);

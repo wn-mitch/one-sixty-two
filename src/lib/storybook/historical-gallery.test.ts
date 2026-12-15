@@ -42,7 +42,7 @@ function manifest(dataVersion: string, profiles: Profile[]): Manifest {
 		eligibleSlots: [...value.eligibleSlots]
 	}));
 	return {
-		jackpot: [], bust: [],
+		jackpot: [], bust: [], players: {}, teams: {},
 		schemaVersion: 1,
 		dataVersion,
 		sourceCommit: 'fixture',

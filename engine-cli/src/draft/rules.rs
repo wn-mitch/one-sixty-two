@@ -17,6 +17,9 @@ pub struct Card {
     pub season_id: String,
     pub player: u32,
     pub franchise: u32,
+    /// What the roster may hold once besides the player: the franchise in Classic, or a theme's
+    /// franchise-decade pack or the card itself (`theme-pool.ts`'s `unique`).
+    pub group: u32,
     pub decade: i32,
     /// Bit `i` set when the season may fill `SLOTS[i]`.
     pub slots: u16,
@@ -26,7 +29,7 @@ pub struct Card {
     pub war: [Option<f64>; 2],
 }
 
-/// Draftable seasons, with jackpot candidates pre-ranked by card value.
+/// Draftable seasons, with jackpot candidates pre-ranked: best first, or worst first for a theme's bust packs.
 pub struct Pool { pub cards: Vec<Card>, pub jackpot: Vec<usize> }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -42,7 +45,8 @@ impl Roll {
 }
 
 /// The legal pool after the current picks: unused seasons for open slots, and cached viability.
-struct Analysis { unused: Vec<usize>, plentiful: bool, viability: HashMap<(u32, u32, usize), bool> }
+/// `witness` is one completed roster, found lazily; most seasons are judged by repairing it.
+struct Analysis { unused: Vec<usize>, plentiful: bool, pairs: Pairs, witness: Option<Option<Witness>>, viability: HashMap<(u32, u32, usize), bool> }
 
 pub struct Draft {
     /// (slot, card, from a jackpot) in pick order.
@@ -56,7 +60,7 @@ pub struct Draft {
     used_players: HashSet<u32>,
     /// Players any jackpot in this draft has dealt; later jackpots skip them.
     shown: HashSet<u32>,
-    used_franchises: u64,
+    used_groups: HashSet<u32>,
     guaranteed: Vec<usize>,
     random: Mulberry32,
     analysis: Option<Analysis>,
@@ -64,7 +68,7 @@ pub struct Draft {
 
 fn open_slots(open: u16) -> Vec<usize> { (0..SLOTS.len()).filter(|slot| open & (1 << slot) != 0).collect() }
 
-/// Each open slot has `n` franchises with `n` distinct players apiece: a sufficient completion proof.
+/// Each open slot has `n` groups with `n` distinct players apiece: a sufficient completion proof.
 fn plentiful(pool: &Pool, cards: &[usize], slots: &[usize]) -> bool {
     let n = slots.len();
     slots.iter().all(|&slot| {
@@ -72,52 +76,82 @@ fn plentiful(pool: &Pool, cards: &[usize], slots: &[usize]) -> bool {
         for &card in cards {
             let item = &pool.cards[card];
             if item.slots & (1 << slot) == 0 { continue; }
-            let players = by_franchise.entry(item.franchise).or_default();
+            let players = by_franchise.entry(item.group).or_default();
             if players.len() < n { players.insert(item.player); }
         }
         by_franchise.values().filter(|players| players.len() >= n).count() >= n
     })
 }
 
-/// Exact search for distinct players and franchises filling every slot.
-fn can_finish(pool: &Pool, cards: &[usize], slots: &[usize]) -> bool {
-    if slots.is_empty() || plentiful(pool, cards, slots) { return true; }
-    let mut pairs: HashMap<usize, Vec<(u32, u32)>> = slots.iter().map(|&slot| (slot, Vec::new())).collect();
+type Pairs = HashMap<usize, Vec<(u32, u32)>>;
+/// A completed assignment: slot to (group, player).
+type Witness = HashMap<usize, (u32, u32)>;
+
+/// Distinct (group, player) options per slot.
+fn pairs(pool: &Pool, cards: &[usize], slots: &[usize]) -> Pairs {
+    let mut pairs: Pairs = slots.iter().map(|&slot| (slot, Vec::new())).collect();
     for &card in cards {
         let item = &pool.cards[card];
         for &slot in slots {
-            if item.slots & (1 << slot) != 0 { pairs.get_mut(&slot).unwrap().push((item.franchise, item.player)); }
+            if item.slots & (1 << slot) != 0 { pairs.get_mut(&slot).unwrap().push((item.group, item.player)); }
         }
     }
     for list in pairs.values_mut() { list.sort_unstable(); list.dedup(); }
-    fn search(remaining: &[usize], pairs: &HashMap<usize, Vec<(u32, u32)>>, players: &mut Vec<u32>, franchises: &mut u64, failed: &mut HashSet<(Vec<usize>, Vec<u32>, u64)>) -> bool {
+    pairs
+}
+
+/// Exact search for distinct players and groups filling `slots`, avoiding the used ones: a full assignment or `None`.
+fn search_jointly(pairs: &Pairs, slots: &[usize], players: &mut Vec<u32>, groups: &mut Vec<u32>) -> Option<Witness> {
+    type Failed = HashSet<(Vec<usize>, Vec<u32>, Vec<u32>)>;
+    fn search(remaining: &[usize], pairs: &Pairs, players: &mut Vec<u32>, groups: &mut Vec<u32>, assigned: &mut Witness, failed: &mut Failed) -> bool {
         if remaining.is_empty() { return true; }
-        let mut sorted = players.clone();
-        sorted.sort_unstable();
-        let key = (remaining.to_vec(), sorted, *franchises);
+        let (mut sorted_players, mut sorted_groups) = (players.clone(), groups.clone());
+        sorted_players.sort_unstable();
+        sorted_groups.sort_unstable();
+        let key = (remaining.to_vec(), sorted_players, sorted_groups);
         if failed.contains(&key) { return false; }
-        let free = |slot: usize, players: &Vec<u32>, franchises: u64| -> Vec<(u32, u32)> {
-            pairs[&slot].iter().copied().filter(|(franchise, player)| franchises & (1 << franchise) == 0 && !players.contains(player)).collect()
+        let free = |slot: usize, players: &Vec<u32>, groups: &Vec<u32>| -> Vec<(u32, u32)> {
+            pairs[&slot].iter().copied().filter(|(group, player)| !groups.contains(group) && !players.contains(player)).collect()
         };
         let mut chosen = remaining[0];
-        let mut options = free(chosen, players, *franchises);
+        let mut options = free(chosen, players, groups);
         for &slot in &remaining[1..] {
-            let available = free(slot, players, *franchises);
+            let available = free(slot, players, groups);
             if available.len() < options.len() { chosen = slot; options = available; }
         }
         let next: Vec<usize> = remaining.iter().copied().filter(|&slot| slot != chosen).collect();
-        for (franchise, player) in options {
+        for (group, player) in options {
             players.push(player);
-            *franchises |= 1 << franchise;
-            let possible = next.iter().all(|&slot| pairs[&slot].iter().any(|(f, p)| *franchises & (1 << f) == 0 && !players.contains(p)));
-            if possible && search(&next, pairs, players, franchises, failed) { return true; }
+            groups.push(group);
+            assigned.insert(chosen, (group, player));
+            let possible = next.iter().all(|&slot| pairs[&slot].iter().any(|(g, p)| !groups.contains(g) && !players.contains(p)));
+            if possible && search(&next, pairs, players, groups, assigned, failed) { return true; }
             players.pop();
-            *franchises &= !(1 << franchise);
+            groups.pop();
+            assigned.remove(&chosen);
         }
         failed.insert(key);
         false
     }
-    search(slots, &pairs, &mut Vec::new(), &mut 0, &mut HashSet::new())
+    let mut assigned = Witness::new();
+    search(slots, pairs, players, groups, &mut assigned, &mut HashSet::new()).then_some(assigned)
+}
+
+/// Whether `witness` still fills `slots` once `player` and `group` are taken: the clashing slots (at most two)
+/// each get another free pair, greedily. False only means "search instead".
+fn repairs(pairs: &Pairs, witness: &Witness, slots: &[usize], player: u32, group: u32) -> bool {
+    let clash: Vec<usize> = slots.iter().copied().filter(|slot| witness[slot].1 == player || witness[slot].0 == group).collect();
+    if clash.is_empty() { return true; }
+    let mut players: HashSet<u32> = HashSet::from([player]);
+    let mut groups: HashSet<u32> = HashSet::from([group]);
+    for slot in slots.iter().filter(|slot| !clash.contains(slot)) {
+        players.insert(witness[slot].1);
+        groups.insert(witness[slot].0);
+    }
+    clash.iter().all(|slot| match pairs[slot].iter().find(|(g, p)| !players.contains(p) && !groups.contains(g)) {
+        Some(&(g, p)) => { players.insert(p); groups.insert(g); true }
+        None => false,
+    })
 }
 
 impl Draft {
@@ -126,7 +160,7 @@ impl Draft {
         shuffle(&mut order, &mut random_stream(seed, "jackpot"));
         Self {
             picks: Vec::new(), open: ALL_OPEN, packs: Vec::new(), current: None, passed: Vec::new(), extras_used: 0,
-            used_players: HashSet::new(), shown: HashSet::new(), used_franchises: 0,
+            used_players: HashSet::new(), shown: HashSet::new(), used_groups: HashSet::new(),
             guaranteed: order[..rules.guaranteed.min(SLOTS.len())].to_vec(),
             random: random_stream(seed, "draft"), analysis: None,
         }
@@ -139,10 +173,12 @@ impl Draft {
             let open = self.open;
             let unused: Vec<usize> = (0..pool.cards.len()).filter(|&card| {
                 let item = &pool.cards[card];
-                item.slots & open != 0 && !self.used_players.contains(&item.player) && self.used_franchises & (1 << item.franchise) == 0
+                item.slots & open != 0 && !self.used_players.contains(&item.player) && !self.used_groups.contains(&item.group)
             }).collect();
-            let plentiful = plentiful(pool, &unused, &open_slots(open));
-            self.analysis = Some(Analysis { unused, plentiful, viability: HashMap::new() });
+            let slots = open_slots(open);
+            let plentiful = plentiful(pool, &unused, &slots);
+            let pairs = if plentiful { Pairs::new() } else { pairs(pool, &unused, &slots) };
+            self.analysis = Some(Analysis { unused, plentiful, pairs, witness: None, viability: HashMap::new() });
         }
         self.analysis.as_mut().unwrap()
     }
@@ -155,10 +191,15 @@ impl Draft {
         open_slots(open).into_iter().filter(|&slot| {
             if item.slots & (1 << slot) == 0 { return false; }
             if analysis.plentiful { return true; }
-            *analysis.viability.entry((item.player, item.franchise, slot)).or_insert_with(|| {
-                let rest: Vec<usize> = analysis.unused.iter().copied().filter(|&other| pool.cards[other].player != item.player && pool.cards[other].franchise != item.franchise).collect();
-                can_finish(pool, &rest, &open_slots(open & !(1 << slot)))
-            })
+            let key = (item.player, item.group, slot);
+            if let Some(&viable) = analysis.viability.get(&key) { return viable; }
+            let all = open_slots(open);
+            let witness = analysis.witness.get_or_insert_with(|| search_jointly(&analysis.pairs, &all, &mut Vec::new(), &mut Vec::new()));
+            let others: Vec<usize> = all.into_iter().filter(|&other| other != slot).collect();
+            let viable = witness.as_ref().is_some_and(|witness| repairs(&analysis.pairs, witness, &others, item.player, item.group)
+                || search_jointly(&analysis.pairs, &others, &mut vec![item.player], &mut vec![item.group]).is_some());
+            analysis.viability.insert(key, viable);
+            viable
         }).collect()
     }
 
@@ -178,7 +219,7 @@ impl Draft {
         // best legal season at that slot.
         for &card in &pool.jackpot {
             let item = &pool.cards[card];
-            if self.used_players.contains(&item.player) || self.used_franchises & (1 << item.franchise) != 0 { continue; }
+            if self.used_players.contains(&item.player) || self.used_groups.contains(&item.group) { continue; }
             for slot in self.legal_slots(pool, card) {
                 if let Some(index) = slots.iter().position(|&open| open == slot) {
                     if players[index].insert(item.player) { options[index].push(card); }
@@ -266,10 +307,10 @@ impl Draft {
     pub fn commit(&mut self, pool: &Pool, card: usize, slot: usize) {
         let roll = self.current.take().expect("roll before picking");
         let item = &pool.cards[card];
-        assert!(!self.used_players.contains(&item.player) && self.used_franchises & (1 << item.franchise) == 0 && roll.contains(pool, card) && self.legal_slots(pool, card).contains(&slot), "illegal pick");
+        assert!(!self.used_players.contains(&item.player) && !self.used_groups.contains(&item.group) && roll.contains(pool, card) && self.legal_slots(pool, card).contains(&slot), "illegal pick");
         self.picks.push((slot, card, matches!(roll, Roll::Jackpot(_))));
         self.used_players.insert(item.player);
-        self.used_franchises |= 1 << item.franchise;
+        self.used_groups.insert(item.group);
         self.open &= !(1 << slot);
         self.packs.clear();
         self.analysis = None;
@@ -287,6 +328,7 @@ mod tests {
             season_id: format!("{player:02}:{franchise:02}"),
             player,
             franchise,
+            group: franchise,
             decade: 2000,
             slots,
             value,

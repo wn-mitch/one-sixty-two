@@ -14,7 +14,7 @@ const candidates: Candidate[] = Array.from({ length: 20 }, (_, club) => SLOTS.fl
 })))).flat().sort((a, b) => a.seasonId < b.seasonId ? -1 : 1);
 
 const manifest = {
-	schemaVersion: 1, dataVersion: 'synthetic-scouting', sourceCommit: 'synthetic', jackpot: [], bust: [], candidates, chunks: {},
+	schemaVersion: 1, dataVersion: 'synthetic-scouting', sourceCommit: 'synthetic', jackpot: [], bust: [], players: {}, teams: {}, candidates, chunks: {},
 	franchises: [...new Set(candidates.map(candidate => candidate.franchiseId))].map(id => ({ id, name: `Club ${id}`, decades: [1980] })),
 	stadiums: syntheticStadiumSummaries([...new Set(candidates.map(candidate => candidate.franchiseId))]),
 	simulationUrl: '', attributionUrl: '', showcaseUrl: '', archiveUrl: '', approximations: [], coverage: [],
