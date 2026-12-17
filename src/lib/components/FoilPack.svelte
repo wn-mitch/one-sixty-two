@@ -215,7 +215,7 @@
 			await Promise.all([
 				play(pack, [{ transform: 'translateY(.35rem) rotate(-1deg)', opacity: 1 }, { transform: 'translateY(115%) rotate(-4deg)', opacity: 0 }], { duration: MOTION.packDrop, easing: EASE_IN_OUT }),
 				play(card, [{ translate: '0 -62%' }, { translate: '0 0', scale: `${LIFT}` }], { duration: MOTION.dealSettle }),
-				play(flipper, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], { duration: MOTION.deal, delay: 60 })
+				play(flipper, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], { duration: MOTION.deal, delay: 60, fill: 'both' })
 			]);
 		} else {
 			stage = 'dealt';
