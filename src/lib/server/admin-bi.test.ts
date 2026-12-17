@@ -62,6 +62,39 @@ describe('shop telemetry & admin BI', () => {
 	});
 });
 
+describe('admin player report', () => {
+	it('builds device-days from park runs and both dailies, on New York days, counting a daily once', async () => {
+		const { bindings } = setup();
+		const db = await database(bindings);
+		const [a, b] = await Promise.all([1, 2].map(n => deviceHash(token(n))));
+		const park = (device: string, id: string, at: string) => db.prepare(`INSERT INTO stadium_runs
+			(device, replay_id, stadium, stadium_version, data_version, model_version, rules_version, wins, submitted_at)
+			VALUES (?, ?, 'FEN', 'v1', 'd', 'm', 'r', 100, ?)`).bind(device, id, at).run();
+		const daily = (device: string, date: string, kind: string, id: string, at: string, name: string | null = null) => db.prepare(`INSERT INTO daily_submissions
+			(date, kind, device, replay_id, data_version, model_version, rules_version, wins, losses, runs_for, runs_against, name, submitted_at, entry)
+			VALUES (?, ?, ?, ?, 'd', 'm', 'v', 110, 52, 800, 600, ?, ?, ?)`).bind(date, kind, device, id, name, at, `${id}-entry`).run();
+		// Device a: the Dec 1 daily (also a park run, which must not count twice), a free-play season late that New York
+		// evening (already Dec 2 in UTC), and both of the Dec 2 dailies, event first.
+		await daily(a, '2026-12-01', 'classic', 'a-daily', '2026-12-01T15:00:00Z', 'Glass Arm');
+		await park(a, 'a-daily', '2026-12-01T15:00:00Z');
+		await park(a, 'a-free', '2026-12-02T03:30:00Z');
+		await daily(a, '2026-12-02', 'event', 'a-event', '2026-12-02T14:00:00Z');
+		await daily(a, '2026-12-02', 'classic', 'a-daily-2', '2026-12-02T15:00:00Z');
+		// Device b: only the Dec 2 daily.
+		await daily(b, '2026-12-02', 'classic', 'b-daily', '2026-12-02T16:00:00Z');
+
+		const { players } = await loadAdminDashboard(bindings, new Date('2026-12-03T18:00:00Z'));
+		expect(players.today).toBe('2026-12-03');
+		expect(players.devices).toMatchObject({ total: 2, today: 0, yesterday: 2, last7: 2 });
+		expect(players.series.at(-3)).toMatchObject({ date: '2026-12-01', devices: 1, fresh: 1, daily: 1, event: 0, free: 1 });
+		expect(players.series.at(-2)).toMatchObject({ date: '2026-12-02', devices: 2, fresh: 1, daily: 2, event: 1, free: 0 });
+		expect(players.retention[0]).toEqual({ day: 1, eligible: 1, exact: 1, still: 1 });
+		expect(players.returns).toMatchObject({ days: 1, daily: 1, event: 1, free: 0 });
+		expect(players.events).toMatchObject({ runs: 1, devices7: 1, bothDays: 1, eventFirst: 1 });
+		expect(players.events.days).toEqual([expect.objectContaining({ date: '2026-12-02', devices: 1, dailyDevices: 2, both: 1, avgWins: 110 })]);
+	});
+});
+
 describe('admin win distribution', () => {
 	it('spreads every season by park, ranks devices by best season then mean, and leaves out banned devices', async () => {
 		const { bindings } = setup();

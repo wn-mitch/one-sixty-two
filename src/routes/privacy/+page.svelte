@@ -39,10 +39,12 @@
 	<section aria-labelledby="daily-standings">
 		<h2 id="daily-standings">Daily standings</h2>
 		<p>Finishing the Daily sends us your record, replay link and optional <a href="/conduct">board name</a>. A name saved in Settings goes with every finish. The board shows these details publicly for the top verified runs and counts the rest by record.</p>
-		<p>We delete entries, names and reports 90 days after that Daily. The replays remain.</p>
+		<p>Finishing a Classic season also records its win total at your home park, for the park standings.</p>
+		<p>We delete entries, names, reports and park records after 90 days. The replays remain.</p>
 		<details>
-			<summary>How do you count entries and Shop unlocks?</summary>
+			<summary>How do you count entries, players and Shop unlocks?</summary>
 			<p>Your device stores a random code. We keep only its hash, a scrambled version we don’t link to you. We use it to limit daily entries, count cosmetic unlocks and record name reports.</p>
+			<p>We also use it to count how many devices finish seasons, how often they come back and which modes they play. We look at these numbers as totals to improve the game. We don’t build a profile of you or share them.</p>
 			<p>Reinstalling or clearing site data creates a new code. Old entries stay until they expire.</p>
 		</details>
 	</section>

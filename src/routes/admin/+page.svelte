@@ -172,6 +172,216 @@
 			</div>
 		</section>
 
+		<!-- Players: unique devices, retention, who stays, what brings them back, events -->
+		{@const players = dashboard.players}
+		{@const maxDevices = Math.max(1, ...players.series.map(day => day.devices))}
+		<section class="panel" aria-labelledby="players-heading">
+			<div class="panel-head">
+				<h2 id="players-heading">Players</h2>
+				<span class="muted small">Finished seasons only, by New York day, since {players.since}</span>
+			</div>
+			<div class="ledger-strip inner-strip">
+				<div class="ledger-cell">
+					<span class="eyebrow">Devices today</span>
+					<strong class="metric accent">{players.devices.today}</strong>
+					<span class="sub">{players.devices.yesterday} yesterday · {players.devices.averageDaily7.toFixed(1)} a day last week</span>
+				</div>
+				<div class="ledger-cell">
+					<span class="eyebrow">Last 7 days</span>
+					<strong class="metric">{players.devices.last7}</strong>
+					<span class="sub">{players.devices.fresh7} new</span>
+				</div>
+				<div class="ledger-cell">
+					<span class="eyebrow">Last 30 days</span>
+					<strong class="metric">{players.devices.last30}</strong>
+					<span class="sub">{players.devices.fresh30} new · {players.devices.total} ever recorded</span>
+				</div>
+				<div class="ledger-cell">
+					<span class="eyebrow">Stickiness</span>
+					<strong class="metric">{pct(players.devices.last30 > 0 ? players.devices.averageDaily7 / players.devices.last30 : 0)}</strong>
+					<span class="sub">Average day ÷ 30-day devices</span>
+				</div>
+				<div class="ledger-cell">
+					<span class="eyebrow">Event devices</span>
+					<strong class="metric">{players.events.devices7}</strong>
+					<span class="sub">7 days · {players.events.devices30} in 30 · {players.events.runs} runs</span>
+				</div>
+			</div>
+			<div class="chart-readout">
+				<span class="legend-dot classic">Returning</span>
+				<span class="legend-dot daily">New that day</span>
+			</div>
+			<div class="chart-frame">
+				<svg viewBox="-14 0 628 180" class="trend-svg" role="img" aria-label="Devices that finished a season each day, last 30 days">
+					<line x1="0" y1="30" x2="600" y2="30" class="grid-line" />
+					<line x1="0" y1="90" x2="600" y2="90" class="grid-line" />
+					<line x1="0" y1="150" x2="600" y2="150" class="grid-line" />
+					{#each players.series as day, index (day.date)}
+						{@const x = index * 20 + 2}
+						{@const freshH = Math.round((day.fresh / maxDevices) * 125)}
+						{@const backH = Math.round(((day.devices - day.fresh) / maxDevices) * 125)}
+						<g>
+							<title>{day.date}: {day.devices} devices, {day.fresh} new · daily {day.daily}, event {day.event}, free play {day.free}</title>
+							<rect x={x - 2} y="10" width="20" height="145" class="hit-area" />
+							{#if backH > 0}<rect {x} y={150 - backH} width="14" height={backH} rx="1" class="bar-classic" />{/if}
+							{#if freshH > 0}<rect {x} y={150 - backH - freshH} width="14" height={freshH} rx="1" class="bar-daily" />{/if}
+							{#if day.devices > 0}<text x={x + 7} y={144 - backH - freshH} text-anchor="middle" class="axis-label">{day.devices}</text>{/if}
+							{#if index % 5 === 0 || index === players.series.length - 1}
+								<text x={x + 7} y="170" text-anchor="middle" class="axis-label">{shortDate(day.date)}</text>
+							{/if}
+						</g>
+					{/each}
+				</svg>
+			</div>
+		</section>
+
+		<section class="panel-grid two-col" aria-labelledby="retention-heading">
+			<div class="panel">
+				<div class="panel-head">
+					<h2 id="retention-heading">Retention</h2>
+					<span class="muted small">{players.cohort.fresh} new devices{players.cohort.established ? ` · ${players.cohort.established} older ones left out` : ''}</span>
+				</div>
+				<div class="table-scroll">
+					<table class="bi-table">
+						<thead><tr><th>After</th><th>New devices</th><th>Played that day</th><th>Still playing later</th></tr></thead>
+						<tbody>
+							{#each players.retention as point (point.day)}
+								{@const exact = point.eligible ? point.exact / point.eligible : 0}
+								{@const still = point.eligible ? point.still / point.eligible : 0}
+								<tr class:zero-row={!point.eligible}>
+									<td class="label-col">Day {point.day}</td>
+									<td>{point.eligible}</td>
+									<td class="bar-cell">{#if point.eligible}<div class="bar-wrap"><span class="bar-fill accent-bg" style="width: {Math.round(exact * 100)}%"></span><span class="bar-val">{pct(exact)}</span></div>{:else}<span class="muted">Too soon</span>{/if}</td>
+									<td class="bar-cell">{#if point.eligible}<div class="bar-wrap"><span class="bar-fill focus-bg" style="width: {Math.round(still * 100)}%"></span><span class="bar-val">{pct(still)}</span></div>{:else}<span class="muted">Too soon</span>{/if}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				<p class="muted small">“Played that day” is the classic Day-N number other games quote. “Still playing later” counts anyone seen on that day or after, so it shows who has not left.</p>
+			</div>
+
+			<div class="panel">
+				<div class="panel-head">
+					<h2>By starting week</h2>
+					<span class="muted small">Share who played again in each later week</span>
+				</div>
+				{#if players.weekly.every(week => week.size === 0)}
+					<p class="muted">No new devices in the last eight weeks.</p>
+				{:else}
+					<div class="table-scroll">
+						<table class="bi-table">
+							<thead><tr><th>Week of</th><th>New</th>{#each players.weekly[0].weeks as _, index (index)}<th>Wk {index + 1}</th>{/each}</tr></thead>
+							<tbody>
+								{#each players.weekly as week (week.start)}
+									<tr class:zero-row={!week.size}>
+										<td class="label-col mono">{shortDate(week.start)}</td>
+										<td>{week.size}</td>
+										{#each week.weeks as cell, index (index)}
+											<td class="heat" style={cell ? `--heat: ${Math.round((cell[0] / cell[1]) * 100)}%` : ''} title={cell ? `${cell[0]} of ${cell[1]}` : 'Not finished yet'}>{cell ? `${Math.round((cell[0] / cell[1]) * 100)}%` : ''}</td>
+										{/each}
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{/if}
+				<p class="muted small">Read across a row to see one group fade. Read down a column to see whether newer groups hold better than older ones, which is how you tell a change helped.</p>
+			</div>
+		</section>
+
+		<section class="panel-grid two-col" aria-labelledby="segments-heading">
+			<div class="panel">
+				<div class="panel-head">
+					<h2 id="segments-heading">Who stays and who leaves</h2>
+					<span class="muted small">New devices at least 14 days old, by their first day</span>
+				</div>
+				{#if players.segments.every(segment => segment.devices === 0)}
+					<p class="muted">No new device is 14 days old yet.</p>
+				{:else}
+					{@const [gone, brief, kept] = players.segments}
+					<div class="table-scroll">
+						<table class="bi-table">
+							<thead><tr><th>On day one</th><th>Never came back</th><th>Left within a week</th><th>Still here after a week</th></tr></thead>
+							<tbody>
+								<tr><td class="label-col">Devices</td><td>{gone.devices}</td><td>{brief.devices}</td><td>{kept.devices}</td></tr>
+								<tr><td class="label-col">Seasons finished</td>{#each players.segments as segment (segment.id)}<td>{segment.firstDay.seasons.toFixed(1)}</td>{/each}</tr>
+								<tr><td class="label-col">Best record (wins)</td>{#each players.segments as segment (segment.id)}<td>{segment.firstDay.bestWins.toFixed(0)}</td>{/each}</tr>
+								<tr><td class="label-col">Played the daily</td>{#each players.segments as segment (segment.id)}<td>{pct(segment.firstDay.daily)}</td>{/each}</tr>
+								<tr><td class="label-col">Played the event</td>{#each players.segments as segment (segment.id)}<td>{pct(segment.firstDay.event)}</td>{/each}</tr>
+								<tr><td class="label-col">Played free play</td>{#each players.segments as segment (segment.id)}<td>{pct(segment.firstDay.free)}</td>{/each}</tr>
+								<tr><td class="label-col">Set a board name</td>{#each players.segments as segment (segment.id)}<td>{pct(segment.firstDay.named)}</td>{/each}</tr>
+								<tr><td class="label-col">Bought in the Shop</td>{#each players.segments as segment (segment.id)}<td>{pct(segment.firstDay.unlocked)}</td>{/each}</tr>
+								<tr><td class="label-col">Days played in first 14</td>{#each players.segments as segment (segment.id)}<td>{segment.activeDays.toFixed(1)}</td>{/each}</tr>
+							</tbody>
+						</table>
+					</div>
+				{/if}
+				<p class="muted small">Look for rows where the right column is far from the left. That first-day behaviour goes with staying; it does not prove it causes staying.</p>
+			</div>
+
+			<div class="panel">
+				<div class="panel-head">
+					<h2>What brings them back</h2>
+					<span class="muted small">{players.returns.days} return days in the last 30</span>
+				</div>
+				{#if players.returns.days === 0}
+					<p class="muted">Nobody has come back for a second day yet.</p>
+				{:else}
+					<div class="table-scroll">
+						<table class="bi-table">
+							<thead><tr><th>Played on the return day</th><th>Share of return days</th></tr></thead>
+							<tbody>
+								{#each players.returns.mix as row (row.label)}
+									<tr><td class="label-col">{row.label}{row.label.includes('+') ? '' : ' only'}</td><td class="bar-cell"><div class="bar-wrap"><span class="bar-fill accent-bg" style="width: {Math.round((row.days / players.returns.days) * 100)}%"></span><span class="bar-val">{pct(row.days / players.returns.days)}</span></div></td></tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+					<div class="table-scroll">
+						<table class="bi-table">
+							<thead><tr><th>Time away before it</th><th>Return days</th></tr></thead>
+							<tbody>
+								{#each players.returns.gaps as row (row.label)}
+									<tr><td class="label-col">{row.label}</td><td class="bar-cell"><div class="bar-wrap"><span class="bar-fill focus-bg" style="width: {Math.round((row.days / players.returns.days) * 100)}%"></span><span class="bar-val">{row.days}</span></div></td></tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{/if}
+				<p class="muted small">Days played in the last 7, by device: {#each players.habit as row, index (row.label)}{index ? ' · ' : ''}{row.label} <strong>{row.devices}</strong>{/each}</p>
+			</div>
+		</section>
+
+		<section class="panel" aria-labelledby="events-heading">
+			<div class="panel-head">
+				<h2 id="events-heading">Event plays</h2>
+				<span class="muted small">Last 14 days{players.events.bothDays ? ` · event played before the daily ${pct(players.events.eventFirst / players.events.bothDays)} of the time` : ''}</span>
+			</div>
+			{#if players.events.days.length === 0}
+				<p class="muted">No event runs in the last 14 days.</p>
+			{:else}
+				<div class="table-scroll">
+					<table class="bi-table">
+						<thead><tr><th>Date</th><th>Theme</th><th>Event devices</th><th>Daily devices</th><th>Daily players who also played it</th><th>Avg wins</th></tr></thead>
+						<tbody>
+							{#each players.events.days as day (day.date)}
+								{@const attach = day.dailyDevices ? day.both / day.dailyDevices : 0}
+								<tr>
+									<td class="label-col mono">{shortDate(day.date)}</td>
+									<td class="label-col">{day.theme}</td>
+									<td>{day.devices}</td>
+									<td>{day.dailyDevices}</td>
+									<td class="bar-cell"><div class="bar-wrap"><span class="bar-fill accent-bg" style="width: {Math.round(attach * 100)}%"></span><span class="bar-val">{pct(attach)}</span></div></td>
+									<td>{day.avgWins.toFixed(1)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
+		</section>
+
 		<!-- Panel 1: Shop adoption by engagement depth + Recent unlocks -->
 		<section class="panel-grid two-col" aria-labelledby="adoption-heading">
 			<div class="panel">
@@ -673,6 +883,9 @@
 		font-size: var(--text-xs);
 		color: var(--muted);
 	}
+
+	.inner-strip { border-radius: var(--radius); }
+	.heat { background: color-mix(in oklch, var(--accent) var(--heat, 0%), transparent); text-align: center; font-variant-numeric: tabular-nums; }
 
 	.panel-grid {
 		display: grid;

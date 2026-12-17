@@ -1,4 +1,5 @@
 import { COSMETICS, finishName, type CosmeticItem } from '../cosmetics/catalogue.ts';
+import { loadPlayerReport, type PlayerReport } from './admin-players.ts';
 import { database, type DailyBindings } from './daily-standings.ts';
 
 export type CosmeticKind = CosmeticItem['kind'];
@@ -94,6 +95,8 @@ export interface AdminDashboardData {
 		dailySeries: DailyActivityPoint[];
 		topParks: ParkActivity[];
 	};
+	/** Unique devices, retention, return habits and event plays (`admin-players.ts`). */
+	players: PlayerReport;
 	moderation: ModerationOverview;
 }
 
@@ -151,7 +154,8 @@ export async function loadAdminDashboard(
 		heldNameRows,
 		reportRows,
 		flaggedDeviceRows,
-		ruleRows
+		ruleRows,
+		players
 	] = await Promise.all([
 		db.prepare('SELECT COUNT(*) AS unlocks, COALESCE(SUM(cost), 0) AS coins, COUNT(DISTINCT device) AS buyers FROM shop_unlocks')
 			.first<{ unlocks: number; coins: number; buyers: number }>(),
@@ -231,7 +235,8 @@ export async function loadAdminDashboard(
 			FROM devices WHERE flags > 0 OR banned_at IS NOT NULL ORDER BY banned_at DESC, flags DESC LIMIT 25`)
 			.all<{ deviceShort: string; flags: number; bannedAt: string | null; note: string | null }>(),
 		db.prepare('SELECT kind, COUNT(*) AS count FROM name_rules GROUP BY kind')
-			.all<{ kind: string; count: number }>()
+			.all<{ kind: string; count: number }>(),
+		loadPlayerReport(bindings, now)
 	]);
 
 	const statsByItem = new Map(itemRows.results.map(row => [row.item_id, row]));
@@ -321,6 +326,7 @@ export async function loadAdminDashboard(
 			dailySeries,
 			topParks: topParkRows.results
 		},
+		players,
 		moderation: {
 			heldNames: heldNameRows.results,
 			reports: reportRows.results,
