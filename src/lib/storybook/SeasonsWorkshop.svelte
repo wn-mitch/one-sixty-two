@@ -8,13 +8,21 @@
 	import { onMount } from 'svelte';
 	import SeasonLibrary from '#lib/components/SeasonLibrary.svelte';
 	import Page from '#lib/components/Page.svelte';
-	import { STORAGE_NOTICE, type LibraryView } from '#lib/game/library.ts';
+	import type { LibraryView } from '#lib/game/library.ts';
+	import { READ_SAVES_NOTICE } from '#lib/storage/db.ts';
+	import { setGameOrigin } from '#lib/components/game-link.ts';
+	import { SITE_ORIGIN } from '#lib/share/site-preview.ts';
+	import SeriesWorkshop from './SeriesWorkshop.svelte';
 	import type { SeriesRecord } from '#lib/game/series-history.ts';
 	import type { Manifest, Profile } from '#lib/game/types.ts';
 	import { getExampleSeries } from './series-fixtures.ts';
 	import StoryFrame from './StoryFrame.svelte';
 
 	let { initial = 'leaders' }: SeasonsWorkshopProps = $props();
+	setGameOrigin(SITE_ORIGIN);
+	let replay = $state.raw<readonly LibraryView[] | null>(null);
+	let returnedSelection = $state.raw<string[] | null>(null);
+	let notice = $state<string | null>(null);
 	let saved: LibraryView[] = [];
 	let entries = $state.raw<LibraryView[]>([]);
 	let history = $state.raw<SeriesRecord[]>([]);
@@ -28,7 +36,10 @@
 
 	function reset(): void {
 		entries = initial === 'empty' || initial === 'blocked' ? [] : saved;
-		status = initial === 'blocked' ? STORAGE_NOTICE : '';
+		status = '';
+		notice = initial === 'blocked' ? READ_SAVES_NOTICE : null;
+		replay = null;
+		returnedSelection = null;
 		instance += 1;
 	}
 
@@ -61,7 +72,13 @@
 	});
 </script>
 
-<StoryFrame onReset={reset} wide fixtureNotice="Two synthetic clubs from a real best-of-five run, plus a retired memento. Nothing is saved, copied, or uploaded.">
+{#if replay}
+	<SeriesWorkshop selected={replay} onBack={() => {
+		returnedSelection = replay!.map(entry => entry.key);
+		replay = null;
+	}} />
+{:else}
+<StoryFrame onReset={reset} wide fixtureNotice="Sample teams and replay links. Reload page restores sample saves. Game links open a new tab.">
 	<Page title="My teams">
 		{#if loading}
 			<p class="muted" role="status">Loading your seasons…</p>
@@ -69,8 +86,11 @@
 			<p class="error" role="alert">{error}</p>
 		{:else}
 			{#key instance}
-				<SeasonLibrary {entries} {history} {profiles} {manifest} {status} initialSelection={selection} onCopy={entry => status = `Example only: no challenge link copied for ${entry.nickname ?? 'this season'}.`} onRename={rename} onDelete={remove} />
+				<SeasonLibrary {entries} {history} {profiles} {manifest} {status} {notice} initialSelection={returnedSelection ?? selection} returnToReplay={returnedSelection !== null}
+					onReload={() => { notice = null; entries = saved; }} onReplay={clubs => replay = clubs}
+					onCopy={entry => status = `Example only: no replay link copied for ${entry.nickname ?? 'this season'}.`} onRename={rename} onDelete={remove} />
 			{/key}
 		{/if}
 	</Page>
 </StoryFrame>
+{/if}

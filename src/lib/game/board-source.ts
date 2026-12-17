@@ -2,9 +2,9 @@ import { availableCandidates, legalReassignments, legalSlots, rollContains, roll
 import { isBlindTheme, themeAllows } from './themes.ts';
 import { draftRules } from './rules.ts';
 import { classicRosterView, type RosterMove, type RosterView } from './roster-view.ts';
-import type { Draft, FieldSlot, Manifest, Profile } from './types.ts';
+import { HITTER_SLOTS, STARTER_SLOTS, type Draft, type FieldSlot, type Manifest, type Profile } from './types.ts';
 
-/** A sort a mode adds to the candidate grid beside WAR and OPS / ERA; `compare` orders two offered seasons. */
+/** One mode-specific way to order the offered seasons. */
 export interface BoardSort { value: string; label: string; compare(a: Profile, b: Profile): number }
 
 /**
@@ -24,7 +24,7 @@ export interface BoardSource {
  /** Shown in place of the offer while there is none yet. */
  readonly waiting: string | null;
  readonly sorts: readonly BoardSort[];
- /** Blindfolded: offered cards show name, team and year only, in name order, with no stat sorts. */
+ /** Blindfolded replaces the usual stat sorts and hides stats on the cards. */
  readonly blind?: boolean;
  /** Whether `seasonId` can be drafted now. */
  viable(seasonId: string): boolean;
@@ -36,10 +36,25 @@ export interface BoardSource {
  moves(seasonId: string): readonly RosterMove[];
 }
 
+function alphabetical(a: Profile, b: Profile): number {
+ return a.displayName.localeCompare(b.displayName) || a.year - b.year;
+}
+
+function positionOrder(profile: Profile): number {
+ if (profile.primaryHitterSlot) return HITTER_SLOTS.indexOf(profile.primaryHitterSlot);
+ return HITTER_SLOTS.length + (STARTER_SLOTS.some(slot => profile.eligibleSlots.includes(slot)) ? 0 : 1);
+}
+
+const BLIND_SORTS: readonly BoardSort[] = [
+ { value: 'alphabetical', label: 'Alphabetical', compare: alphabetical },
+ { value: 'position', label: 'Position', compare: (a, b) => positionOrder(a) - positionOrder(b) || alphabetical(a, b) }
+];
+
 /** Classic's board: the current roll's unused players and franchises, placed straight into open slots. */
 export function classicBoardSource(draft: Draft, manifest: Manifest, pool: readonly Profile[]): BoardSource {
  const roll = draft.currentRoll;
  const policy = draftRules(draft.schemaVersion, draft.theme);
+ const blind = isBlindTheme(draft.theme);
  const allows = themeAllows(manifest, draft.theme);
  const indexBySeason = new Map(manifest.candidates.map((candidate, index) => [candidate.seasonId, index]));
  const groupOf = (item: { franchiseId: string; decade: number }) => policy.unique === 'pack' ? `${item.franchiseId}-${item.decade}` : item.franchiseId;
@@ -67,8 +82,8 @@ export function classicBoardSource(draft: Draft, manifest: Manifest, pool: reado
   pickNumber: draft.picks.length + 1,
   pickCount: policy.slots.length,
   waiting: roll ? null : 'Roll a franchise and era to open your next player pool.',
-  sorts: [],
-  blind: isBlindTheme(draft.theme),
+  sorts: blind ? BLIND_SORTS : [],
+  blind,
   viable: seasonId => viable.has(seasonId),
   destinations: seasonId => {
    const index = indexBySeason.get(seasonId);

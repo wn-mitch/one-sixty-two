@@ -14,13 +14,20 @@ describe('monthly standing lines', () => {
 	it('counts the days a device still needs, and compares its pace before it ranks', () => {
 		// 4 days at 98 wins: ranked #4 by pace, 4 wins a day behind Ace's 102.
 		const early = standing({ days: 4, wins: 392, ranked: false });
-		expect(standingLines(early, '2026-12', '2026-12-20')).toEqual({ status: '6 more days to rank', gap: 'At a 98.0-win pace you\'d rank #4, 4.0 wins a day behind Ace (#3)' });
+		expect(standingLines(early, '2026-12', '2026-12-20')).toEqual({ status: '6 more verified runs to rank', gap: 'At a 98.0-win pace you\'d rank #4, 4.0 wins a day behind Ace (#3)' });
 		// On the 28th with today unplayed, four dailies are left: not enough for six more.
-		expect(standingLines(early, '2026-12', '2026-12-28').status).toBe('6 more days needed, 4 left this month');
+		expect(standingLines(early, '2026-12', '2026-12-28').status).toBe('6 more verified runs needed, 4 days left this month');
 		// Before anyone ranks, the gap is in total wins to the device ahead on the preliminary board.
 		const preliminary = standing({ days: 4, wins: 392, ranked: false, preliminary: true, place: 2, ahead: { ...ahead, place: 1, days: 3, wins: 450 } });
-		expect(standingLines(preliminary, '2026-12', '2026-12-04').gap).toBe('#2 on the preliminary board, 58 wins behind Ace (#1)');
-		expect(standingLines({ ...preliminary, place: 1, ahead: null }, '2026-12', '2026-12-04').gap).toBe('Leading the preliminary board');
+		expect(standingLines(preliminary, '2026-12', '2026-12-04').gap).toBe('Provisional #2, 58 wins behind Ace (#1)');
+		expect(standingLines({ ...preliminary, place: 1, ahead: null }, '2026-12', '2026-12-04').gap).toBe('Provisional leader');
+	});
+
+	it('counts a pending last-day result as a chance to qualify, not a verified win', () => {
+		const pending = standing({ days: 9, ranked: false, runs: [
+			{ date: '2026-12-31', wins: 101, losses: 61, runDiff: 8, state: 'checking', best: false }
+		] });
+		expect(standingLines(pending, '2026-12', '2026-12-31').status).toBe('1 more verified run to rank');
 	});
 
 	it('prints only well-formed honours', () => {

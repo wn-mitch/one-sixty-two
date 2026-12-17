@@ -50,7 +50,7 @@
 	{#if playable}
 		<a class="button primary play" {href}>Play best-of-five</a>
 	{:else}
-		<p class="muted note">A retired club can’t play head-to-head.</p>
+		<p class="muted note">A retired team can’t play head-to-head.</p>
 	{/if}
 
 	<div class="stars">
@@ -60,7 +60,7 @@
 			<figure>
 				<!-- Historical roster identities can display even when the club cannot play. -->
 				{#if view}<span class="card" aria-hidden="true"><Card s={view} face="front" compact thumbnail interactive={false} onDetails={noDetails} /></span>
-				{:else}<span class="card empty-card">{side.entry.status === 'retired' ? 'Retired club · no card' : 'Loading card…'}</span>{/if}
+				{:else}<span class="card empty-card">{side.entry.status === 'retired' ? 'Retired team · no card' : 'Loading card…'}</span>{/if}
 				<figcaption><span class="muted">Star</span> {label ?? '—'}</figcaption>
 			</figure>
 		{/each}
@@ -93,7 +93,7 @@
 				{#each meetings as record (record.id)}
 					{@const champion = record.teams.find(side => side.libraryKey === record.championKey) ?? record.teams[0]}
 					{@const other = record.teams.find(side => side !== champion) ?? record.teams[1]}
-					<li><a href={record.link}>{champion.name} won {champion.wins}–{other.wins}</a> <span class="muted">{new Date(record.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span></li>
+					<li><a href={record.link}>Watch series: {champion.name} won {champion.wins}–{other.wins}</a> <span class="muted">{new Date(record.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span></li>
 				{/each}
 			</ol>
 		</section>

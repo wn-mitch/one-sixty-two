@@ -9,7 +9,7 @@
 		title: 'Draft/Board',
 		component: DraftWorkshop,
 		argTypes: {
-			initial: { control: 'inline-radio', options: ['ready', 'revealing', 'choosing', 'partial'] },
+			initial: { control: 'inline-radio', options: ['ready', 'revealing', 'choosing', 'blindfolded', 'partial'] },
 			loading: { control: 'boolean' },
 			busy: { control: 'boolean' },
 			commitError: { control: 'boolean' },
@@ -44,6 +44,8 @@
 	args={{ initial: 'choosing' }}
 	{template}
 />
+
+<Story name="Blindfolded" exportName="Blindfolded" args={{ initial: 'blindfolded' }} {template} />
 
 <Story
 	name="Partial roster"

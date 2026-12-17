@@ -25,8 +25,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const replayId = params.id ?? '';
 	const canonical = new URL(`/r/${encodeURIComponent(replayId)}`, env.PUBLIC_ORIGIN).href;
 	const generic = {
-		title: 'Shared roster | 162-0',
-		description: 'Open this shared 162-0 roster and replay its 162-game season.',
+		title: 'Season replay | 162-0',
+		description: 'Watch this team’s 162-game season and open any box score.',
 		canonical,
 		// Unpublished or unreadable seasons fall back to the site preview.
 		image: sitePreviewImage(env.PUBLIC_ORIGIN)
@@ -39,8 +39,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		const streakGames = `${longestWinningStreak} ${longestWinningStreak === 1 ? 'game' : 'games'}`;
 		const resultSummary = firstLoss === null ? 'No losses.' : `First loss: Game ${firstLoss}.`;
 		return {
-			title: themeName ? `${wins}-${losses} · ${themeName} event | 162-0` : `${wins}-${losses} season | 162-0`,
-			description: `${themeName ? `${themeName} event. ` : ''}${resultSummary} Longest winning streak: ${streakGames}. Can you beat ${wins}-${losses}?`,
+			title: `${wins}-${losses} ${themeName ? `${themeName} event` : 'season'} replay | 162-0`,
+			description: `Watch this team’s season. ${resultSummary} Longest winning streak: ${streakGames}.`,
 			canonical: new URL(publication.replayUrl, env.PUBLIC_ORIGIN).href,
 			image: {
 				url: new URL(publication.images.og.url, env.PUBLIC_ORIGIN).href,

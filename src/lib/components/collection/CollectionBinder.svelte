@@ -4,6 +4,7 @@
 	import { fade, slide } from 'svelte/transition';
 	import { candidateGridMotion, createCandidateGridMotion } from '../../cards/grid-motion.ts';
 	import CardBrowser from '../CardBrowser.svelte';
+	import LibraryState from '../library/LibraryState.svelte';
 	import { tableScroll } from '../table-scroll.ts';
 	import Card from '../../cards/Card.svelte';
 	import type { CardViewModel } from '../../cards/view-model.ts';
@@ -29,12 +30,15 @@
 		candidates: readonly Candidate[];
 		franchises: readonly Franchise[];
 		status: string;
+		notice: string | null;
+		onReload: () => void;
+		query?: string;
 		/** Sticker kinds earned since the player last opened the collection, by player-season. */
 		fresh?: ReadonlyMap<string, ReadonlySet<string>>;
 		onMove: (seasonId: string, family: StickerFamily, x: number, y: number) => void | Promise<void>;
 		onHide: (seasonId: string, family: StickerFamily, hidden: boolean) => void | Promise<void>;
 	}
-	let { cards, views, war = new Map(), candidates, franchises, status, fresh = new Map(), onMove, onHide }: Props = $props();
+	let { cards, views, war = new Map(), candidates, franchises, status, notice, onReload, query = $bindable(''), fresh = new Map(), onMove, onHide }: Props = $props();
 	$effect(() => { if (status) toasts.show(status, { id: 'collection', tone: /blocked|full|not saved|off in this tab/i.test(status) ? 'error' : 'info' }); });
 
 	/** A hitter position, the whole rotation (SP), the whole relief corps (RP), team bullpens (BP), or every card. */
@@ -49,7 +53,7 @@
 	let view = $state<'cards' | 'stickers'>('cards');
 	let display = $state<'players' | 'seasons'>('players');
 	let position = $state('All');
-	let query = $state('');
+	const resultsId = $props.id();
 	let stickeredOnly = $state(false);
 	/** A sticker kind chosen in the album: only cards holding it (or a higher tier) show. */
 	let stickerKind = $state<string | null>(null);
@@ -78,9 +82,8 @@
 	});
 	const positions = $derived([
 		{ value: 'All', count: searched.length },
-		...Object.keys(POSITIONS).map(value => ({ value, count: searched.filter(card => playsAt(card, value)).length })).filter(option => option.count > 0)
+		...Object.keys(POSITIONS).map(value => ({ value, count: searched.filter(card => playsAt(card, value)).length })).filter(option => option.count > 0 || option.value === position)
 	]);
-	const activePosition = $derived(positions.some(option => option.value === position) ? position : 'All');
 	const peaks = $derived(new Map(cards.map(card => [card.seasonId, bestWar(card)])));
 	/** The WAR sorts' value for a card, where it has one; cards without one stay last in either direction. */
 	const metric = (card: CollectedCard): number | undefined => sort === 'war' ? war.get(card.seasonId) : sort === 'bestWar' ? peaks.get(card.seasonId) ?? undefined : undefined;
@@ -95,7 +98,7 @@
 		return sort === 'drafted' ? b.times - a.times : sort === 'year' ? year(b) - year(a) : b.lastAt.localeCompare(a.lastAt);
 	};
 	const shown = $derived(searched
-		.filter(card => playsAt(card, activePosition))
+		.filter(card => playsAt(card, position))
 		.toSorted((a, b) => {
 			const order = compare(a, b);
 			const missing = byMetric && (metric(a) === undefined || metric(b) === undefined);
@@ -168,6 +171,16 @@
 		}
 	}
 
+	async function clearFilters(): Promise<void> {
+		await reshuffle(() => {
+			query = '';
+			position = 'All';
+			stickeredOnly = false;
+			stickerKind = null;
+		});
+		document.getElementById(resultsId)?.focus({ preventScroll: true });
+	}
+
 	async function chooseSticker(kind: string): Promise<void> {
 		stickerKind = kind;
 		position = 'All';
@@ -180,12 +193,9 @@
 </script>
 
 {#if !cards.length}
-	<section class="empty">
-		<h2>No cards yet</h2>
-		<p class="muted">Finish a 162-game season and every player you drafted joins your collection here, along with any stickers they earned.</p>
-		<a class="button primary" href="/?build=1">Build my team</a>
-	</section>
+	<LibraryState kind="cards" {notice} {onReload} />
 {:else}
+	{#if notice}<p class="notice" role="status">{notice}</p>{/if}
 	<div class="binder">
 	<div class="summary" id="collection-views">
 		<details class="collection-status">
@@ -221,7 +231,7 @@
 			</div>
 	<CardBrowser compact label="Your collection" bind:query searchLabel="Find a card" onBeforeSearch={beforeSearch} onSearch={afterSearch}
 		sorts={SORTS} {sort} {descending} onSort={chooseSort}
-		filters={positions} filter={activePosition} filterLegend="Played at" filterToggle="Filters" onFilter={value => reshuffle(() => position = value)}>
+		{resultsId} filters={positions} filter={position} filterLegend="Played at" filterToggle="Filters" onFilter={value => reshuffle(() => position = value)}>
 		{#snippet filterExtras()}
 			<div class="extras">
 				{#if display === 'seasons'}
@@ -237,10 +247,10 @@
 			</div>
 		{/snippet}
 		<div class="results" use:candidateGridMotion={gridMotion}>
-		{#if stickerFilter}
+		{#if stickerFilter && shown.length}
 			<p class="holding">
 				<span>Cards holding <strong>{stickerFilter.title}</strong>{#if stickerFilter.family !== 'grade' && stickerFilter.tier < topTier(stickerFilter.family)}, or better{/if}</span>
-				<button type="button" class="clear" onclick={() => reshuffle(() => { stickerKind = null; })}>Show all cards</button>
+				<button type="button" class="clear" onclick={clearFilters}>Show all cards</button>
 			</p>
 		{/if}
 		{#if display === 'players' && grouping === 'none' && selectedStack && selected}
@@ -309,7 +319,7 @@
 		{/snippet}
 
 		{#if !shown.length}
-			<p class="muted">No cards match these filters.</p>
+			<LibraryState kind="filtered" onClear={clearFilters} />
 		{:else if grouping === 'none' && display === 'players'}
 			{@render stackGrid(stacks, 'Collected players')}
 		{:else if grouping === 'none'}
@@ -330,10 +340,6 @@
 
 <style>
 	.binder { min-width: 0; }
-	.empty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-8) 0; }
-	.empty h2 { margin: 0; }
-	.empty p { margin: 0; }
-	.button { min-height: 2.75rem; display: inline-flex; align-items: center; padding-inline: var(--space-4); border-radius: var(--radius, .5rem); background: var(--accent); color: var(--background); font-weight: 750; text-decoration: none; }
 	.summary { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); scroll-margin-top: 72px; }
 	.collection-status { order: 1; min-width: 0; color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 	.collection-status summary { text-align: right; }

@@ -5,7 +5,7 @@
 <script lang="ts">
  import type { Snippet } from 'svelte';
  import { MediaQuery } from 'svelte/reactivity';
- import InfoTooltip from './InfoTooltip.svelte';
+ import ChoiceGroup from './ChoiceGroup.svelte';
 
  /**
   * The card-browsing layout every card list shares: search, a sort switch and filter chips with
@@ -24,7 +24,6 @@
   onSearch,
   sorts = [],
   sort = '',
-  sortHelp = '',
   descending,
   onSort,
   filters = [],
@@ -53,8 +52,6 @@
   onSearch?: () => void;
   sorts?: readonly BrowseOption[];
   sort?: string;
-  /** Optional plain-English help tooltip beside the Sort label. */
-  sortHelp?: string;
   /** When set, the active sort shows its direction and choosing it again asks to reverse. */
   descending?: boolean;
   onSort?: (value: string) => void;
@@ -109,21 +106,11 @@
    {/if}
   </div>
   {:else}
-  <div class="sort-row" class:many={sorts.length > 4} role="group" aria-labelledby="{uid}-sort-label">
-   <span class="sort-head">
-    <span id="{uid}-sort-label" class="sort-label">Sort by</span>
-    {#if sortHelp}<InfoTooltip label="sorting" text={sortHelp} />{/if}
-   </span>
-   <span class="sort-options" class:stacked={sorts.length > 2}>
-    {#each sorts as option (option.value)}
-     {@const active = sort === option.value}
-     <button type="button" aria-pressed={active} disabled={busy}
-      aria-label={active && descending !== undefined ? `${option.label ?? option.value}, ${descending ? 'high to low' : 'low to high'}` : undefined}
-      onclick={() => { if (!active || descending !== undefined) onSort?.(option.value); }}>
-      {option.label ?? option.value}{#if active && descending !== undefined}<span class="direction" aria-hidden="true">{descending ? '↓' : '↑'}</span>{/if}
-     </button>
-    {/each}
-   </span>
+  <div class="sort-row" class:many={sorts.length > 4}>
+   <span class="sort-label">Sort by</span>
+   <div class="sort-options">
+    <ChoiceGroup label="Sort by" options={sorts} value={sort} disabled={busy} {descending} onChoose={value => onSort?.(value)} />
+   </div>
   </div>
   {/if}
   {/if}
@@ -176,17 +163,21 @@
  .search-field input { padding-right: 2.75rem; }
  .search-field input::-webkit-search-cancel-button { display: none; }
  .clear-search { position: absolute; top: 50%; right: 2px; translate: 0 -50%; width: 2.75rem; padding: 0; color: var(--muted); font-size: 1.4rem; line-height: 1; }
- .sort-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); font-size: var(--text-sm); }
- .sort-head { display: inline-flex; align-items: center; gap: var(--space-1); }
- .sort-label { color: var(--muted); font-weight: 650; white-space: nowrap; }
- .sort-options { display: flex; flex: 1; gap: 3px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
- .sort-options button { flex: 1; min-height: 2.5rem; padding: 0 var(--space-3); border: 0; background: transparent; color: var(--muted); font-size: var(--text-base); }
- .sort-options button[aria-pressed='true'] { background: var(--text); color: var(--background); }
- .direction { margin-left: .25em; }
+ .sort-row { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); font-size: var(--text-sm); }
+ .sort-label { font-weight: 650; white-space: nowrap; }
+ .browser:not(.wide) .sort-label {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  color: var(--muted);
+  font-family: var(--font-control);
+  letter-spacing: var(--control-tracking);
+  line-height: 1.15;
+ }
+ .sort-options { flex: 1; min-width: 0; }
  /* Five or more sorts take the full width on phones, under their label. */
  .sort-row.many { flex-wrap: wrap; gap: var(--space-2); }
  .sort-row.many .sort-options { flex-basis: 100%; }
- .sort-row.many .sort-options button { padding-inline: var(--space-1); white-space: nowrap; }
  .compact .rail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
  .compact .search-row { flex: 1 1 16rem; margin: 0; }
  .compact .filter-panel { flex-basis: 100%; margin: 0; padding-block: var(--space-2); }
@@ -200,8 +191,7 @@
   .wide .filter-options { display: grid; gap: 3px; }
   .wide .filter { display: flex; justify-content: space-between; align-items: center; gap: .45rem; width: 100%; min-height: 44px; padding: 0 10px; border-radius: 4px; }
   .wide .search-row { grid-template-columns: minmax(0, 1fr); margin-block: 0 20px; }
-  .wide .sort-row { display: grid; gap: var(--space-2); margin-bottom: 20px; }
-  .wide .sort-options.stacked { flex-direction: column; }
-  .wide .sort-options button { padding-inline: var(--space-1); font-size: var(--text-sm); }
+  .wide .sort-row { display: grid; gap: 0; margin-bottom: var(--space-2); }
+  .wide .sort-options { --choice-size: var(--text-xs); --choice-padding: var(--space-1); }
  }
 </style>

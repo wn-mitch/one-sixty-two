@@ -71,6 +71,7 @@ export class Session {
  phase = $state<Phase>('start');
  loading = $state(true);
  error = $state('');
+ errorTitle = $state('');
  incompatible = $state(false);
  storageNotice = $state('');
  resumeNotice = $state('');
@@ -129,6 +130,11 @@ export class Session {
  private skipReveal = false;
  get busy(): boolean { return this.loading || this.phase === 'revealing' || this.phase === 'simulating'; }
  get canRetry(): boolean { return this.retryAction !== null; }
+ private report(title: string, error: unknown, fallback: string): void {
+  this.errorTitle = title;
+  this.error = error instanceof Error && error.message ? error.message : fallback;
+  this.retryAction = null;
+ }
  private clearShareState(): void {
   ++this.shareRequest;
   this.publication = null;
@@ -239,7 +245,7 @@ export class Session {
   this.error = '';
   const epoch = ++this.epoch;
   let resumeSaved = false;
-  // `?build=1` (Build my team from another page) starts a team unless one is in progress, which stays for Resume.
+  // A draft link must leave an in-progress team available to resume.
   let buildRequested = false;
   try {
    const manifest = await loadManifest();
@@ -310,7 +316,7 @@ export class Session {
    this.retryAction = null;
   } catch (error) {
    if (epoch !== this.epoch) return;
-   this.error = error instanceof Error ? error.message : 'Couldn’t load game data. Please try again.';
+   this.report(this.shared ? 'Couldn’t open this replay' : 'Couldn’t load the game', error, 'Check your connection and try again.');
    if (!this.incompatible) this.retryAction = this.draft ? 'resume' : 'initialize';
   } finally { if (epoch === this.epoch) this.loading = false; }
   // `/classic?resume=1` (answering a challenge with the draft in progress) skips the Resume button.
@@ -537,7 +543,7 @@ export class Session {
    } else this.phase = 'ready';
   } catch (error) {
    if (epoch !== this.epoch) return;
-   this.error = error instanceof Error ? error.message : 'Could not restore the draft';
+   this.report('Couldn’t resume your draft', error, 'Your saved draft hasn’t changed.');
    this.retryAction = 'resume';
   } finally { if (epoch === this.epoch) this.loading = false; }
  }
@@ -589,7 +595,7 @@ export class Session {
    this.loading = true;
    try { await goto('/classic?new=1', { replace: true }); }
    catch (error) {
-    if (epoch === this.epoch) this.error = error instanceof Error ? error.message : 'Could not start a new draft';
+    if (epoch === this.epoch) this.report('Couldn’t start a new draft', error, 'Return to the game and choose New draft again.');
    } finally { if (epoch === this.epoch) this.loading = false; }
    return;
   }
@@ -597,7 +603,7 @@ export class Session {
    this.loading = true;
    try { await goto(location.pathname + location.search, { shallow: true, replace: true, reset: false }); }
    catch (error) {
-    if (epoch === this.epoch) this.error = error instanceof Error ? error.message : 'Could not start a new draft';
+    if (epoch === this.epoch) this.report('Couldn’t start a new draft', error, 'Return to the game and choose New draft again.');
     return;
    } finally { if (epoch === this.epoch) this.loading = false; }
    if (epoch !== this.epoch) return;
@@ -635,7 +641,7 @@ export class Session {
    const name = this.manifest.stadiums.find(stadium => stadium.ref.id === stadiumId)?.name ?? 'Your stadium';
    this.announce = `${name} is your home stadium. Open the pack for your first franchise.`;
   } catch (error) {
-   this.error = error instanceof Error ? error.message : 'Could not choose the stadium';
+   this.report('Couldn’t choose that stadium', error, 'Select a park and try again.');
   }
  }
  /** Deals another franchise pack beside the open ones; the pool waits until the player chooses a pack. */
@@ -648,7 +654,7 @@ export class Session {
    this.error = '';
    this.announce = `Added ${rollLabel(this.draft.packs.at(-1)!, this.manifest, isBustTheme(this.draft.theme))}. Choose one of ${this.draft.packs.length} packs.`;
   } catch (error) {
-   this.error = error instanceof Error ? error.message : 'Could not add a pack';
+   this.report('Couldn’t add a pack', error, 'Choose one of your current packs.');
   }
  }
  /** Puts the packs the pending roll was chosen from back on the table, to choose again. */
@@ -661,7 +667,7 @@ export class Session {
    this.error = '';
    this.announce = `Back to your ${this.draft.packs.length} packs. Choose one.`;
   } catch (error) {
-   this.error = error instanceof Error ? error.message : 'Could not go back to the packs';
+   this.report('Couldn’t reopen your packs', error, 'Continue with the current pack.');
   }
  }
  /** Keeps one open pack, by its place on the table, as the pending roll and reveals its pool. */
@@ -675,8 +681,7 @@ export class Session {
    await this.revealPool(epoch);
   } catch (error) {
    if (epoch !== this.epoch) return;
-   this.error = error instanceof Error ? error.message : 'Could not open that pack';
-   this.retryAction = this.draft.currentRoll ? 'pool' : null;
+   this.packFailure(error);
   }
  }
  async roll(): Promise<void> {
@@ -690,8 +695,7 @@ export class Session {
   } catch (error) {
    if (epoch !== this.epoch) return;
    this.phase = this.draft.currentRoll ? 'choosing' : 'ready';
-   this.error = error instanceof Error ? error.message : 'Could not reveal the roll';
-   this.retryAction = this.draft.currentRoll ? 'pool' : null;
+   this.packFailure(error);
   }
  }
  private async revealPool(epoch: number): Promise<void> {
@@ -702,6 +706,12 @@ export class Session {
   if (epoch !== this.epoch || !this.draft.currentRoll) return;
   this.phase = 'choosing';
   this.announce = `${rollLabel(this.draft.currentRoll, this.manifest, isBustTheme(this.draft.theme))}. Choose your player season.`;
+ }
+ private packFailure(error: unknown): void {
+  if (this.draft?.currentRoll) {
+   this.report('Couldn’t load the players', error, 'Retry to load the same pack.');
+   this.retryAction = 'pool';
+  } else this.report('Couldn’t open the pack', error, 'Choose a pack and try again.');
  }
  private async loadPool(): Promise<void> {
   if (!this.manifest || !this.draft?.currentRoll) return;
@@ -726,7 +736,7 @@ export class Session {
    this.error = '';
    this.announce = `${profile.displayName}, ${profile.year}, drafted at ${slot}. ${this.draft.picks.length} of ${draftRules(this.draft.schemaVersion).slots.length} picks complete.`;
    this.save(this.phase === 'lineup' ? 'lineup' : 'draft');
-  } catch (error) { this.error = error instanceof Error ? error.message : 'Could not commit the pick'; }
+  } catch (error) { this.report('Couldn’t draft this player', error, 'Your pick is still selected. Check the position and try again.'); }
  }
  reassign(seasonId: string, destination: HitterSlot): void {
   if (this.busy || this.shared || !['ready', 'choosing', 'lineup'].includes(this.phase) || !this.draft || !this.manifest) return;
@@ -744,7 +754,7 @@ export class Session {
     ? `${name} swapped to ${destination}; ${otherName} moved to ${origin}.`
     : `${name} moved from ${origin} to ${destination}.`;
    this.save(this.phase === 'lineup' ? 'lineup' : 'draft');
-  } catch (error) { this.error = error instanceof Error ? error.message : 'Could not change the assignment'; }
+  } catch (error) { this.report('Couldn’t move this player', error, 'Choose another position.'); }
  }
  order(kind: 'batting' | 'starter', order: string[]): void {
   if (this.phase !== 'lineup' || !this.draft || !this.manifest || this.loading) return;
@@ -752,7 +762,7 @@ export class Session {
    this.draft = validateDraft({ ...this.draft, [kind === 'batting' ? 'battingOrder' : 'starterOrder']: order }, this.manifest, true);
    this.simulationInput = null;
    this.save('lineup');
-  } catch (error) { this.error = error instanceof Error ? error.message : 'Invalid lineup'; }
+  } catch (error) { this.report('Couldn’t change the lineup', error, 'Check the order and try again.'); }
  }
  /** Replaces the bullpen's relief roles; the draft validator rejects an incomplete or repeated assignment. */
  roles(reliefRoles: ReliefAssignment[]): void {
@@ -761,7 +771,7 @@ export class Session {
    this.draft = validateDraft({ ...this.draft, reliefRoles }, this.manifest, true);
    this.simulationInput = null;
    this.save('lineup');
-  } catch (error) { this.error = error instanceof Error ? error.message : 'Invalid relief roles'; }
+  } catch (error) { this.report('Couldn’t assign relief roles', error, 'Check the bullpen and try again.'); }
  }
  async simulate(reveal = true): Promise<void> {
   if (!this.draft || !this.manifest || this.loading || this.worker) return;
@@ -833,6 +843,7 @@ export class Session {
  }
  private failRun(message: string): void {
   this.stopRun();
+  this.errorTitle = 'Couldn’t play the season';
   this.error = message;
   this.loading = false;
   this.retryAction = 'simulation';
@@ -860,6 +871,7 @@ export class Session {
   const epoch = this.epoch;
   const request = ++this.shareRequest;
   this.sharing = true;
+  this.shareStatus = '';
   this.imageDownloadFallback = false;
   this.textCopyFallback = false;
   try {
@@ -869,8 +881,8 @@ export class Session {
    if (!this.shareIsCurrent(request, epoch)) return;
    if (isShareIncompatibility(error)) {
     this.incompatible = true;
-    this.error = error instanceof Error ? error.message : 'This replay link is from an older version of the game.';
-    this.shareStatus = 'This replay cannot be published by the current model. Start a new draft.';
+    this.report('Couldn’t share this season', error, 'This replay is from an older version of the game.');
+    this.shareStatus = '';
    } else {
     this.shareStatus = `${error instanceof Error ? error.message : 'Share images could not be prepared.'} Retry the same action.`;
    }
@@ -911,7 +923,7 @@ export class Session {
     }
     if (errorName !== 'NotSupportedError') {
      this.textCopyFallback = true;
-     this.shareStatus = 'Sharing is unavailable. Select and copy the challenge link below.';
+     this.shareStatus = '';
      return;
     }
    }
@@ -922,7 +934,7 @@ export class Session {
   } catch {
    if (!this.shareIsCurrent(request, epoch)) return;
    this.textCopyFallback = true;
-   this.shareStatus = 'Clipboard unavailable. Select and copy the challenge link below.';
+   this.shareStatus = '';
   }
  }
 

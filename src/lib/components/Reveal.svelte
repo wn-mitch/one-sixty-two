@@ -13,7 +13,6 @@
 		pickNumber: number;
 		schemaVersion: ReplaySchemaVersion;
 		teamColor?: string;
-		/** Summary of the previous pick, shown while no roll is pending. */
 		/** Holds the roll's space without showing it while the pack deals it. */
 		concealed?: boolean;
 		compact?: boolean;
@@ -73,16 +72,11 @@
 				<h2>{bust ? 'Bust pack' : 'Jackpot'}</h2>
 				<p class="era">{jackpot.jackpot.length} {bust ? 'terrible' : 'elite'} seasons</p>
 			</div>
-			<p class="status">{concealed ? 'Dealing a pack…' : revealing ? 'Loading players…' : `Pick one ${bust ? 'terrible' : 'elite'} season from any team.`}</p>
 		{:else if team}
 			<div class="roll-copy">
 				<h2 style:--chars={(franchise?.name ?? team.franchiseId).length}>{franchise?.name ?? team.franchiseId}</h2>
 				<p class="era">{years?.first}–{years?.last}</p>
 			</div>
-			<p class="status">{concealed ? 'Dealing a team…' : revealing ? 'Loading players…' : 'Pick one player season from this team.'}</p>
-		{:else}
-			<h2>Your next great pick.</h2>
-			<p class="status">Open a pack to reveal a team and decade.</p>
 		{/if}
 	</div>
 </section>
@@ -121,8 +115,6 @@
 	}
 	.roll-copy { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); min-width: 0; }
 	.era { flex: none; margin: 0; color: currentColor; font: italic 800 1.5rem/1 'Barlow Condensed', sans-serif; }
-	.status { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); }
-	.team-colored .status { color: var(--reveal-ink); }
 	.revealing .roll-copy { animation: reveal-in 400ms var(--ease-out) both; }
 	@keyframes reveal-in {
 		from { opacity: 0; transform: translateY(.35rem); }
@@ -133,7 +125,6 @@
 		.reveal { gap: var(--space-3); padding: var(--space-3); }
 		.roll-copy { flex-wrap: wrap; gap: .3rem .75rem; }
 		.era { margin-top: var(--space-1); }
-		.status { font-size: .75rem; }
 	}
 	.reveal.compact { padding: 0; gap: .625rem; border: 0; border-radius: var(--radius); background: transparent; color: var(--text); }
 	.compact .team-mark { display: flex; align-items: center; padding: .375rem; background: var(--reveal-ground, var(--surface)); border-radius: var(--radius) 0 0 var(--radius); }
@@ -146,7 +137,6 @@
 	.compact h2 { font-size: 1.375rem; text-wrap: nowrap; }
 	.compact .era { font-size: 1.25rem; }
 	.compact .eyebrow { margin: 0; color: var(--muted); font-size: .75rem; white-space: nowrap; }
-	.compact .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.reveal.bar { container-type: inline-size; flex: 1; gap: .5rem; min-height: 3rem; box-sizing: border-box; padding: .25rem .75rem .25rem .25rem; border-radius: var(--radius); }
 	.reveal.bar:not(:has(.team-mark)) { padding-left: .75rem; }
 	.bar .team-mark { display: flex; }
@@ -159,10 +149,9 @@
 	.bar .era { order: -1; margin: 0; font-size: .9375rem; }
 	.bar .eyebrow { margin: 0; font-size: .6875rem; line-height: 1; letter-spacing: .04em; text-transform: uppercase; }
 	.team-colored.bar .eyebrow { opacity: .8; }
-	.bar .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.concealed .team-mark, .concealed .roll-copy { visibility: hidden; }
 	.reveal.bar.resting { padding-left: 0; background: transparent; border-color: transparent; }
-	.resting .team-mark, .resting .roll-copy, .resting h2 { display: none; }
+	.resting .team-mark, .resting .roll-copy { display: none; }
 	.bar.resting .eyebrow { font-size: .8125rem; }
 	.unveiling .roll-copy { animation: grow-sideways var(--motion-deal) var(--ease-out) both; }
 	.unveiling .roll-copy > * { animation: slide-in var(--motion-deal) var(--ease-out) both; }

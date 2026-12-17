@@ -1,14 +1,14 @@
 import type { Page } from '@playwright/test';
 import { test, expect, openStory, openStoryByName } from './workshop-test';
 
-const savedClubs = (page: Page) => page.getByRole('list', { name: 'Saved clubs' });
+const savedClubs = (page: Page) => page.getByRole('list', { name: 'Saved teams' });
 const tiles = (page: Page) => savedClubs(page).locator('button[data-entry]');
 const tileShell = (page: Page, name: string) => savedClubs(page).locator('li').filter({ hasText: name }).first();
 
 test('Team gallery sorts clubs and opens a club from the all-time leaders', async ({ page }) => {
 	await openStoryByName(page, 'Modes/My teams', 'All-time leaders');
 	await expect(tiles(page)).toHaveCount(3);
-	const sortGroup = page.getByRole('group', { name: 'Sort clubs' });
+	const sortGroup = page.getByRole('group', { name: 'Sort teams' });
 	await expect(sortGroup.getByRole('button', { name: 'Most wins' })).toHaveAttribute('aria-pressed', 'true');
 	// The retired memento has the most wins but is the oldest save.
 	await expect(tiles(page).first()).toContainText('Last fall’s club');
@@ -34,12 +34,17 @@ test('Team gallery sorts clubs and opens a club from the all-time leaders', asyn
 test('Team gallery shows a club’s cards, lines, and history, and renames and deletes it', async ({ page }) => {
 	await openStoryByName(page, 'Modes/My teams', 'Club');
 	const club = page.getByRole('region', { name: 'Example Aces', exact: true });
+	const recent = page.getByRole('group', { name: 'Sort teams' }).getByRole('button', { name: 'Most recent' });
+	await recent.press('Enter');
+	await recent.click();
+	await expect(tiles(page).first()).toHaveAttribute('aria-pressed', 'true');
 	await expect(club.getByRole('list', { name: 'Roster' }).getByRole('listitem')).toHaveCount(16);
 	await expect(club.locator('.roster .card [data-card]').first()).toBeVisible();
 	await expect(club.getByRole('region', { name: 'Example Aces batting' }).locator('tbody tr')).toHaveCount(9);
 	await expect(club.getByRole('region', { name: 'Example Aces pitching' }).locator('tbody tr')).toHaveCount(7);
-	await expect(club.getByRole('link', { name: /^(Won|Lost) 3–[0-2] vs Example Rivals$|^(Won|Lost) [0-2]–3 vs Example Rivals$/ })).toHaveAttribute('href', /^\/h2h#a=/);
-	await expect(club.getByRole('button', { name: 'Copy challenge link' })).toBeVisible();
+	await expect(club.getByRole('link', { name: /^Watch series: (Won 3–[0-2]|Lost [0-2]–3) vs Example Rivals$/ })).toHaveAttribute('href', /^\/h2h#a=/);
+	await expect(club.getByRole('link', { name: 'Watch season replay' })).toHaveAttribute('href', /^\/#replay=/);
+	await expect(club.getByRole('button', { name: 'Copy replay link' })).toBeVisible();
 
 	await club.getByRole('button', { name: 'Rename Example Aces' }).click();
 	await club.getByLabel('Nickname').fill('Night Shift');
@@ -52,18 +57,20 @@ test('Team gallery shows a club’s cards, lines, and history, and renames and d
 
 	// A retired club keeps its stats but offers nothing that would replay it.
 	await tiles(page).filter({ hasText: 'Last fall’s club' }).click();
-	await expect(page.getByRole('region', { name: 'Last fall’s club' }).getByRole('button', { name: 'Copy challenge link' })).toHaveCount(0);
+	await expect(page.getByRole('region', { name: 'Last fall’s club' }).getByRole('button', { name: 'Copy replay link' })).toHaveCount(0);
 });
 
 test('Team gallery compares decks through modifier selection or Head-to-head mode', async ({ page }) => {
 	await openStoryByName(page, 'Modes/My teams', 'All-time leaders');
-	await page.getByRole('group', { name: 'Sort clubs' }).getByRole('button', { name: 'Most recent' }).click();
+	await page.getByRole('group', { name: 'Sort teams' }).getByRole('button', { name: 'Most recent' }).click();
 	await tiles(page).nth(0).click();
 	await tiles(page).nth(1).click({ modifiers: ['ControlOrMeta'] });
 	const tape = page.getByRole('region', { name: /^Example Aces vs / });
 	await expect(tape).toBeVisible();
 	const meetings = tape.getByRole('row', { name: /Series won head-to-head/ });
-	await expect(meetings.locator('td')).toHaveText(await tape.getByRole('link', { name: /won 3–/ }).first().innerText().then(text => text.startsWith('Example Aces') ? ['1', '0'] : ['0', '1']));
+	const series = tape.getByRole('link', { name: /^Watch series: .* won 3–/ }).first();
+	await expect(series).toHaveAttribute('href', /^\/h2h#a=/);
+	await expect(meetings.locator('td')).toHaveText((await series.innerText()).includes('Example Aces won') ? ['1', '0'] : ['0', '1']);
 	await expect(tape.getByRole('link', { name: 'Play best-of-five' })).toHaveAttribute('href', /^\/h2h#a=.+&an=Example\+Aces&b=/);
 
 	// A plain click inspects one club; Head-to-head builds pairs without a modifier key.
@@ -74,7 +81,7 @@ test('Team gallery compares decks through modifier selection or Head-to-head mod
 	const retiredTape = page.getByRole('region', { name: /^Example Aces vs Last fall’s club$/ });
 	await expect(retiredTape).toBeVisible();
 	await expect(retiredTape.getByRole('link', { name: 'Play best-of-five' })).toHaveCount(0);
-	await expect(retiredTape).toContainText('A retired club can’t play head-to-head.');
+	await expect(retiredTape).toContainText('A retired team can’t play head-to-head.');
 });
 
 test('Team cards retain grades for current and retired saves while flipping independently from selection', async ({ page }) => {
@@ -150,9 +157,38 @@ test('Team gallery fits a phone without sideways scroll', async ({ page }) => {
 
 test('Team gallery handles an empty or blocked library', async ({ page }) => {
 	await openStoryByName(page, 'Modes/My teams', 'Empty');
-	await expect(page.getByRole('link', { name: 'Build my team', exact: true })).toHaveAttribute('href', '/?build=1');
+	await expect(page.getByRole('link', { name: 'Start draft' })).toHaveAttribute('href', /\/\?build=1$/);
+	await page.getByRole('button', { name: 'Use two replay links' }).click();
+	await expect(page.getByLabel('Team A replay link')).toHaveValue(/^https:\/\/example\.invalid\/r\//);
+	await expect(page.getByLabel('Team B replay link')).toHaveValue(/^https:\/\/example\.invalid\/r\//);
+	await page.getByRole('button', { name: 'Play best-of-five', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Series line score' })).toBeVisible();
+	await page.getByRole('button', { name: 'Back to My teams' }).click();
+	await expect(page.getByRole('heading', { name: 'No teams yet' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Use two replay links' })).toBeFocused();
 	await openStoryByName(page, 'Modes/My teams', 'Storage blocked');
-	await expect(page.locator('[data-toast]')).toHaveText(/browser storage is blocked/);
+	await expect(page.getByRole('heading', { name: 'No teams yet' })).toHaveCount(0);
+	await expect(page.getByRole('alert')).toContainText('storage');
+	await page.getByRole('button', { name: 'Reload page' }).click();
+	await expect(savedClubs(page)).toBeVisible();
+	await page.getByRole('button', { name: 'Head-to-head', exact: true }).click();
+	await tiles(page).filter({ hasText: 'Example Aces' }).click();
+	await page.getByRole('button', { name: 'Use a replay link' }).click();
+	await expect(page.getByRole('heading', { name: 'Example Aces', level: 2, exact: true })).toBeVisible();
+	const opponent = page.getByLabel('Team B replay link');
+	await expect(opponent).not.toHaveValue('');
+	const valid = await opponent.inputValue();
+	await opponent.fill('not a replay');
+	await page.getByRole('button', { name: 'Play best-of-five' }).press('Enter');
+	await expect(opponent).toBeFocused();
+	await expect(opponent).toHaveAttribute('aria-invalid', 'true');
+	await expect(opponent).toHaveAccessibleDescription(/example replay link/);
+	await opponent.fill(valid);
+	await page.getByRole('button', { name: 'Retry Team B replay' }).press('Enter');
+	await expect(page.getByRole('button', { name: 'Play best-of-five' })).toBeFocused();
+	await page.getByRole('button', { name: 'Back to My teams' }).press('Enter');
+	await expect(page.getByRole('button', { name: 'Use a replay link' })).toBeFocused();
+	await expect(tiles(page).filter({ hasText: 'Example Aces' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Collection lists every rostered card and arranges a card’s stickers', async ({ page }) => {
@@ -226,10 +262,25 @@ test('A narrow collection keeps its inventory count and factory action when the 
 test('Collection explains an empty or blocked binder', async ({ page }) => {
 	await openStory(page, 'modes-collection--empty');
 	await expect(page.getByRole('heading', { name: 'No cards yet' })).toBeVisible();
-	await expect(page.getByText(/Finish .*season.*drafted.*collection/i)).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Build my team' })).toHaveAttribute('href', '/?build=1');
+	await expect(page.getByRole('link', { name: 'Start draft' })).toHaveAttribute('href', /\/\?build=1$/);
 	await openStory(page, 'modes-collection--storage-blocked');
-	await expect(page.locator('[data-toast]')).toHaveText(/browser storage is blocked/);
+	await expect(page.getByRole('heading', { name: 'No cards yet' })).toHaveCount(0);
+	await expect(page.getByRole('alert')).toContainText('storage');
+	await page.getByRole('button', { name: 'Reload page' }).click();
+	await expect(page.getByRole('list', { name: 'Collected players' })).toBeVisible();
+});
+
+test('clearing a search restores the binder without resetting its sort or layout', async ({ page }) => {
+	await openStoryByName(page, 'Modes/Collection', 'No matches');
+	await page.getByRole('button', { name: 'All seasons' }).click();
+	const sort = page.getByLabel('Sort by', { exact: true });
+	await sort.selectOption('year');
+	await page.getByRole('button', { name: 'Sort direction: high to low' }).click();
+	await expect(page.getByRole('link', { name: 'Start draft' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Clear filters' }).click();
+	await expect(page.getByRole('list', { name: 'Collected cards' })).toBeVisible();
+	await expect(sort).toHaveValue('year');
+	await expect(page.getByRole('button', { name: 'Sort direction: low to high' })).toBeVisible();
 });
 
 test('head-to-head adds a replay opponent to a saved deck and plays the series', async ({ page }) => {
@@ -269,7 +320,7 @@ test('head-to-head adds a replay opponent to a saved deck and plays the series',
 	await boxes.getByText('Batting and pitching', { exact: true }).click();
 	await expect(boxes.getByRole('table').first()).toBeVisible();
 	await page.getByRole('button', { name: 'Play another series', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Replay challenge', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Head-to-head', level: 1 })).toBeFocused();
 });
 
 test('head-to-head cancellation restores the selected teams', async ({ page }) => {

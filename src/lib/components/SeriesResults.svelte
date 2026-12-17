@@ -172,7 +172,6 @@
 	<section class="rosters" aria-labelledby="series-rosters-heading">
 		<div class="section-heading">
 			<h2 id="series-rosters-heading">Series rosters</h2>
-			<p>Choose any card to inspect its exact season</p>
 		</div>
 		<div class="roster-grid">
 			{#each result.teams as entry (entry.id)}

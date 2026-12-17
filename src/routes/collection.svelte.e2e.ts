@@ -33,7 +33,8 @@ test('a saved season fills the collection and its sticker album, with stickers t
  await page.getByRole('button', { name: 'All seasons', exact: true }).click();
  const grid = page.getByRole('list', { name: 'Collected cards' });
  await expect(grid.getByRole('button')).toHaveCount(2);
- await expect(page.locator('.intro')).toContainText('2 cards');
+ const header = page.getByRole('main').locator('header').first();
+ await expect(header).toContainText('2 cards');
  const index = page.locator('details.collection-status');
  await expect(index).not.toHaveAttribute('open', '');
  const geometry = await grid.evaluate(element => ({
@@ -55,7 +56,15 @@ test('a saved season fills the collection and its sticker album, with stickers t
  await page.getByRole('button', { name: 'Filters', exact: true }).click();
  await page.getByRole('button', { name: 'LF', exact: true }).click();
  await expect(grid.getByRole('button')).toHaveCount(1);
- await page.getByRole('button', { name: 'All', exact: true }).click();
+ await expect(header).toContainText('2 cards');
+ const search = page.getByRole('searchbox', { name: 'Find a card' });
+ await search.fill('Arm');
+ await expect(grid).toHaveCount(0);
+ await expect(page.getByRole('button', { name: 'LF', exact: true })).toHaveAttribute('aria-pressed', 'true');
+ await page.getByRole('button', { name: 'Clear filters' }).click();
+ await expect(search).toHaveValue('');
+ await expect(grid.getByRole('button')).toHaveCount(2);
+ await expect(page.getByRole('combobox', { name: 'Sort by', exact: true })).toHaveValue('bestWar');
  await page.getByRole('button', { name: 'Filters', exact: true }).click();
  await index.locator('summary').click();
  await expect(page.getByRole('meter', { name: 'Player-seasons' })).toHaveAttribute('value', '2');

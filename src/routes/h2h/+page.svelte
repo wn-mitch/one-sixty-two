@@ -4,26 +4,26 @@
 	import SeriesResults from '#lib/components/SeriesResults.svelte';
 	import SeriesProgress from '#lib/components/h2h/SeriesProgress.svelte';
 	import { copyShareLink } from '#lib/game/share.ts';
+	import { toasts } from '#lib/toast.svelte.ts';
 	import { parseSeriesHash } from '#lib/game/replay-link.ts';
 	import { SeriesSession } from '#lib/game/series-session.svelte.ts';
 
 	const session = new SeriesSession();
-	let copyStatus = $state('');
 	const checking = $derived(session.loading || Object.values(session.clubStatus).includes('pending'));
 
 	async function copySeries(): Promise<void> {
 		const link = `${location.origin}/h2h${session.seriesHash()}`;
 		try {
 			await copyShareLink(link);
-			copyStatus = 'Series link copied. Anyone who opens it replays the same games.';
-		} catch { copyStatus = `Copy this series link: ${link}`; }
+			toasts.show('Series link copied.', { id: 'series' });
+		} catch { toasts.manualCopy('series', 'Series link', link); }
 	}
 
 	async function gallery(restore = false): Promise<void> {
 		const hash = restore ? session.seriesHash() : '';
 		session.cancel();
 		try { await goto(`/seasons${hash}`); }
-		catch { session.error = 'The gallery could not open. Use Back to gallery to try again.'; }
+		catch { session.error = 'My teams couldn’t open. Try Back to My teams again.'; }
 	}
 
 	/** Empty and partial matchups belong in the gallery, never a second setup screen. */
@@ -45,7 +45,6 @@
 	onMount(() => {
 		if (hasMatchup()) void session.initialize();
 		const onHash = () => {
-			copyStatus = '';
 			if (hasMatchup() && session.manifest) void session.openHash();
 		};
 		addEventListener('hashchange', onHash);
@@ -63,14 +62,14 @@
 
 <main class="page">
 	{#if session.phase === 'results' && session.result && session.manifest && session.profiles && session.drafts}
-		<SeriesResults result={session.result} manifest={session.manifest} profiles={session.profiles} drafts={session.drafts} copyStatus={copyStatus || session.historyNotice} onCopy={() => void copySeries()} onAgain={() => void gallery()} />
+		<SeriesResults result={session.result} manifest={session.manifest} profiles={session.profiles} drafts={session.drafts} copyStatus={session.historyNotice} onCopy={() => void copySeries()} onAgain={() => void gallery()} />
 	{:else}
 		<h1>Best-of-five</h1>
-		<p class="lede muted">Both regular seasons replay for seeding. The better record hosts Games 1, 2 and 5.</p>
+		<p class="lede muted">The team with the better season record hosts games 1, 2 and 5.</p>
 		{#if session.running}
 			<SeriesProgress stage={session.stage} progress={session.progress} onCancel={() => void gallery(true)} />
 		{:else if checking}
-			<p class="muted" role="status">Checking the matchup and loading exact seasons…</p>
+			<p class="muted" role="status">Checking both teams…</p>
 			<button class="secondary" onclick={() => void gallery(true)}>Cancel series</button>
 		{:else}
 			<div class="errors" role="alert">
@@ -80,8 +79,8 @@
 			</div>
 			<div class="actions">
 				<button class="primary" onclick={() => void (session.manifest ? session.play() : session.initialize())}>Retry series</button>
-				<a class="button secondary" href={`/seasons${session.seriesHash()}`}>Edit replay challenge</a>
-				<a href="/seasons">Back to gallery</a>
+				<a class="button secondary" href={`/seasons${session.seriesHash()}`}>Edit matchup</a>
+				<a href="/seasons">Back to My teams</a>
 			</div>
 		{/if}
 	{/if}

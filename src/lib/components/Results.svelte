@@ -57,6 +57,7 @@
 		publication: SharePublication | null;
 		sharing: boolean;
 		shareStatus: string;
+		manualLink?: string;
 		/** A friend's season this draft was started to answer; the page then leads with the series. */
 		challenge?: Challenge | null;
 		/** Stickers this season earned for the first time. */
@@ -88,6 +89,7 @@
 		publication,
 		sharing,
 		shareStatus,
+		manualLink,
 		challenge = null,
 		newStickers = [],
 		newCards = [],
@@ -247,7 +249,7 @@
 			<div>
 				<h2 id="challenge-offer-heading">{challengeVerdict} They went {challenge.wins}–{challenge.losses}.</h2>
 			</div>
-			<a class="button primary" href={challengeSeriesPath(encodeReplay(draft), challenge)}>Play the best-of-five</a>
+			<a class="button primary" href={challengeSeriesPath(encodeReplay(draft), challenge)}>Play best-of-five</a>
 		</aside>
 	{/if}
 	<ResultsScoreboard wins={result.wins} losses={result.losses} bind:heading={resultsHeading} busy={sharing}>
@@ -309,6 +311,7 @@
 			{publication}
 			{sharing}
 			status={shareStatus}
+			{manualLink}
 			onShare={(action, format) => onShare(action, format, shareModel)}
 		/>
 		<ResultsHand

@@ -12,6 +12,8 @@ export const MEMORY_NOTICE = 'Saves are off in this tab: another tab has 162-0 o
 
 export const NEWER_SAVES_NOTICE = 'Your saves are from a newer version of 162-0. Reload the page to update.';
 
+export const READ_SAVES_NOTICE = 'Check that this browser allows storage for 162-0 and that your device has space available.';
+
 /** The notice for a failed device-database call: saves from a newer release need a reload, not a storage fix. */
 export function storageNotice(error: unknown, fallback: string): string {
  return error instanceof Error && error.message.startsWith(NEWER_SAVES_ERROR) ? NEWER_SAVES_NOTICE : fallback;

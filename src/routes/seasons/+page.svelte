@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import Page from '#lib/components/Page.svelte';
 	import ScreenLoading from '#lib/components/ScreenLoading.svelte';
 	import { goto } from '$app/navigation';
 	import SeasonLibrary from '#lib/components/SeasonLibrary.svelte';
@@ -11,11 +12,11 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { loadChunk, loadManifest } from '#lib/game/data.ts';
 	import { deleteSeason, loadLibrary, renameSeason, STORAGE_NOTICE, type LibraryView } from '#lib/game/library.ts';
-	import { deviceDb } from '#lib/storage/db.ts';
+	import { deviceDb, READ_SAVES_NOTICE, storageNotice } from '#lib/storage/db.ts';
 	import { copyShareLink, decodeReplay, storeReplay } from '#lib/game/share.ts';
+	import { toasts } from '#lib/toast.svelte.ts';
 	import { loadSeriesHistory, type SeriesRecord } from '#lib/game/series-history.ts';
 	import { draftModeEnabled } from '#lib/app/features.ts';
-	import { appSettings } from '#lib/game/settings.svelte.ts';
 	import type { Manifest, Profile } from '#lib/game/types.ts';
 
 	let manifest = $state.raw<Manifest | null>(null);
@@ -23,10 +24,11 @@
 	let history = $state.raw<SeriesRecord[]>([]);
 	const profiles = new SvelteMap<string, readonly Profile[]>();
 	let loading = $state(true);
-	let ready = $state(false);
 	let error = $state('');
 	let status = $state('');
+	let saveNotice = $state<string | null>(null);
 	let replay = $state(false);
+	let returnToReplay = $state(false);
 	let selectedKeys = $state<string[]>([]);
 	let challenge = $state.raw(new SeriesSession());
 	let developerDraft = $state(false);
@@ -83,6 +85,7 @@
 
 	function backToGallery(): void {
 		challenge.destroy();
+		returnToReplay = true;
 		replay = false;
 		window.history.replaceState(window.history.state, '', location.pathname);
 	}
@@ -109,9 +112,12 @@
 			const device = await deviceDb();
 			const library = await loadLibrary(device.db, current);
 			entries = library.entries;
-			if (library.notice ?? device.notice) status = (library.notice ?? device.notice)!;
-			history = await loadSeriesHistory(device.db);
-		} catch { status = STORAGE_NOTICE; }
+			saveNotice = library.notice ? READ_SAVES_NOTICE : device.notice;
+			history = await loadSeriesHistory(device.db).catch(() => {
+				status = 'Head-to-head history could not be loaded.';
+				return [];
+			});
+		} catch (caught) { saveNotice = storageNotice(caught, READ_SAVES_NOTICE); }
 		await loadCards();
 	}
 
@@ -138,16 +144,16 @@
 	}
 
 	/** Publishes a short `/r/{id}` link; the inline link is the fallback when storage is unreachable. */
-	async function copyChallenge(entry: LibraryView): Promise<void> {
+	async function copyReplay(entry: LibraryView): Promise<void> {
 		if (!manifest) return;
-		status = 'Preparing challenge link…';
+		toasts.show('Preparing replay link…', { id: 'replay' });
 		let link = `${location.origin}/#replay=${entry.token}`;
 		try { link = (await storeReplay(decodeReplay(entry.token, manifest), location.origin)).replayUrl; }
 		catch { /* the inline link needs no server */ }
 		try {
 			await copyShareLink(link);
-			status = 'Challenge link copied.';
-		} catch { status = `Copy this challenge link: ${link}`; }
+			toasts.show('Replay link copied.', { id: 'replay' });
+		} catch { toasts.manualCopy('replay', 'Replay link', link); }
 	}
 
 	async function rename(entry: LibraryView, nickname: string): Promise<void> {
@@ -179,7 +185,7 @@
 				if (live) await restoreChallenge();
 			})
 			.catch(caught => { error = caught instanceof Error ? caught.message : 'The game data could not be loaded.'; })
-			.finally(() => { loading = false; ready = true; if (live && replay) void focusChallenge(); });
+			.finally(() => { loading = false; if (live && replay) void focusChallenge(); });
 		return () => {
 			live = false;
 			removeEventListener('hashchange', onHash);
@@ -190,14 +196,11 @@
 
 <svelte:head>
 	<title>{replay ? 'Head-to-head' : 'My teams'} | 162-0</title>
-	<meta name="description" content="Your completed 162-0 teams, saved on this device. Pick two for a best-of-five, or challenge a replay link." />
+	<meta name="description" content="Watch a saved season or play a best-of-five with saved teams and replay links." />
 </svelte:head>
 <ScreenLoading active={loading} label="Loading your seasons…" />
 
-<main class="page" class:ready style:--content-fade={appSettings.effectiveEnabled ? '280ms' : '0ms'}>
-	<header class="intro">
-		<h1>My teams</h1>
-	</header>
+<Page title="My teams" pending={loading}>
 	{#if loading}
 		<p class="muted" role="status">Loading your seasons…</p>
 	{:else if error}
@@ -206,10 +209,10 @@
 		<div class="replay-heading">
 			<button class="secondary" onclick={backToGallery}>Back to My teams</button>
 			<h2 id="replay-heading" tabindex="-1">Head-to-head</h2>
-			<p class="muted">{carried ? 'Your team is locked in. Pick one of your saved teams or paste another team’s replay link to play a best-of-five.' : 'Paste two team replay links to play a best-of-five. Both seasons are checked to set home-field advantage.'}</p>
 		</div>
 		<SeriesSetup
 			fields={challenge.fields}
+			savedOpponent={carried && opponents.length > 0}
 			fieldErrors={challenge.fieldErrors}
 			clubs={challenge.clubs}
 			clubStatus={challenge.clubStatus}
@@ -231,18 +234,15 @@
 			</section>
 		{/if}
 	{:else}
-		<SeasonLibrary {entries} {history} {profiles} {manifest} {status} initialSelection={selectedKeys} onReplay={selected => void useReplay(selected)} onCopy={entry => void copyChallenge(entry)} onRename={rename} onDelete={remove} />
+		<SeasonLibrary {entries} {history} {profiles} {manifest} {status} notice={saveNotice} onReload={() => location.reload()}
+			initialSelection={selectedKeys} {returnToReplay} onReplay={selected => void useReplay(selected)} onCopy={entry => void copyReplay(entry)} onRename={rename} onDelete={remove} />
 		{#if manifest && developerDraft}<DraftRunHistory {manifest} />{/if}
 	{/if}
-</main>
+</Page>
 
 <style>
-	.page { display: grid; gap: var(--space-4); width: min(100%, 84rem); padding-block: var(--space-8); opacity: 0; transition: opacity var(--content-fade) ease-out; }
-	.page.ready { opacity: 1; }
-	h1 { margin: 0; font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.03em; }
 	.replay-heading { display: grid; justify-items: start; gap: var(--space-3); }
-	.replay-heading h2, .replay-heading p { margin: 0; }
-	.intro { display: grid; gap: var(--space-2); }
+	.replay-heading h2 { margin: 0; }
 	.opponents h3 { margin: 0 0 var(--space-2); font-size: var(--text-base); }
 	.opponents ul { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 </style>

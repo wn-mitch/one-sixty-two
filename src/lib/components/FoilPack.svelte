@@ -461,7 +461,7 @@
 			{#if ghostShown}
 				{#if planned === 1}<span class="divider" aria-hidden="true"></span>{/if}
 				{#key ghostKey}
-					<button type="button" class="ghost-pack" class:unslotted={!ghostSlot} bind:this={ghost} aria-label={`Add a franchise pack to choose from, ${extraPacks!.left} of ${extraPacks!.total} left`} disabled={!ghostReady} onclick={() => void addPack()} style:--foil={SILVER}>
+					<button type="button" class="ghost-pack" class:unslotted={!ghostSlot} bind:this={ghost} aria-label={`Extra pack: ${extraPacks!.left} of ${extraPacks!.total} left this draft`} disabled={!ghostReady} onclick={() => void addPack()} style:--foil={SILVER}>
 						<PackSeal bind:element={ghostSeal} />
 						<span class="ghost-face" aria-hidden="true">
 							<span class="ghost-plus">+</span>
@@ -473,7 +473,7 @@
 				{/key}
 			{/if}
 		</div>
-		<SealedPack id="roll-next" label="Roll next franchise" identity="franchise-pack" disabled={disabled || stage !== 'sealed'} sealed={stage === 'sealed'} bind:element={pack} bind:seal onclick={open}>
+		<SealedPack id="roll-next" label="Open next pack" identity="franchise-pack" disabled={disabled || stage !== 'sealed'} sealed={stage === 'sealed'} bind:element={pack} bind:seal onclick={open}>
 				{#if frontMark && backMark}
 					<span class="coin" class:spinning={appSettings.effectiveEnabled} style:--mark-spin="{MOTION.markSpin}ms" bind:this={coin} onanimationiteration={advanceMarks}>
 						<span class="coin-face" class:fielded={!!frontField} style:--coin-field={frontField}><TeamLogo franchiseId={frontMark} size="small" bind:field={frontField} /></span>

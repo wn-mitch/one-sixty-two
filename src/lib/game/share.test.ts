@@ -380,7 +380,7 @@ describe('Session share orchestration', () => {
 		await session.share('challenge', 'field', model);
 		expect(session.textCopyFallback).toBe(true);
 		expect(session.shareLink).toBe(challengeUrl(publication()));
-		expect(session.shareStatus).toContain('Select and copy');
+		expect(session.shareStatus).toBe('');
 	});
 
 	it('prepares an unsupported image-copy request and directs the user to the cached download instead', async () => {
@@ -420,7 +420,8 @@ describe('Session share orchestration', () => {
 		expect(session.incompatible).toBe(true);
 		expect(session.error).toBe('Replay is incompatible with this dataset.');
 		expect(session.shareLink).toBe('');
-		expect(session.shareStatus).toContain('Start a new draft');
+		expect(session.errorTitle).toBe('Couldn’t share this season');
+		expect(session.shareStatus).toBe('');
 	});
 
 	it('turns a replay 409 into the incompatible state before any link is shown', async () => {

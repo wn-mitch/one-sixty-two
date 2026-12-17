@@ -12,6 +12,7 @@ declare module 'cloudflare:workers' {
 		DAILY?: import('./lib/server/daily-standings.ts').DailyDatabase;
 		ADMIN_TOKEN?: string;
 	};
+	export function withEnv<T>(bindings: typeof env, run: () => T): T;
 	/** Keeps the invocation alive for background work after the response; a no-op in development. */
 	export function waitUntil(promise: Promise<unknown>): void;
 }

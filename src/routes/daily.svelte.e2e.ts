@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dailyDate, dailyLabel, dailyStadium } from '../lib/game/daily.ts';
 import { availableCandidates, commitPick, createDailyDraft, legalSlots, rollDraft } from '../lib/game/draft.ts';
 import { encodeReplay, storeReplay } from '../lib/game/share.ts';
+import { MONTHLY_BOARD_SIZE, monthOf } from '../lib/game/monthly.ts';
 import { SLOTS, type Draft, type Manifest } from '../lib/game/types.ts';
 import { currentManifest, deviceRows, openPack, runDeviceSql } from './draft-test-fixtures.ts';
 
@@ -38,31 +39,81 @@ function completeDaily(manifest: Manifest, date: string, kind: 'classic' | 'even
  throw new Error(`No strategy completed today’s ${kind} daily`);
 }
 
+for (const width of [360, 1280]) {
+ test(`the ${width}px board distinguishes empty, pending and qualified runs and keeps the current row reachable`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 700 });
+  const date = dailyDate();
+  const month = monthOf(date);
+  const board = page.getByRole('navigation', { name: 'Board', exact: true });
+  const main = page.getByRole('main');
+  await page.route(`**/api/daily/${date}*`, route => {
+   const event = new URL(route.request().url()).searchParams.get('kind') === 'event';
+   return route.fulfill({ json: { date, total: event ? 1 : 0, distribution: event ? [[95, 1]] : [], final: false, board: [], checkedAt: null } });
+  });
+  const rows = Array.from({ length: MONTHLY_BOARD_SIZE + 1 }, (_, i) => ({
+   entry: `entry-${i}`, place: i + 1, days: 10, name: null, wins: 1100 - i, runsFor: 8000, runsAgainst: 6800
+  }));
+  const me = rows.at(-1)!;
+  const runs = Array.from({ length: 10 }, (_, i) => ({
+   date: `${month}-${String(i + 1).padStart(2, '0')}`, wins: 108 - Number(i >= 5), losses: 54 + Number(i >= 5), runDiff: 120, state: 'counted', best: true
+  }));
+  let monthRequests = 0;
+  await page.route(`**/api/monthly/${month}`, route => {
+   monthRequests++;
+   return route.fulfill({ json: {
+    month, final: false, preliminary: false, total: rows.length, board: rows,
+    me: { ...me, ranked: true, preliminary: false, runs, ahead: rows.at(-2) }
+   } });
+  });
+  await page.goto(`/daily/${date}`);
+  await expect(main.getByRole('status')).toHaveText('No Daily runs yet.');
+  await expect(main.getByText(/no .*runs|nobody has/i)).toHaveCount(1);
+  await board.getByRole('link', { name: 'Event' }).click();
+  await expect(main.getByRole('status')).toContainText('Checking the first run');
+  await expect(main.getByRole('link', { name: 'Today’s Event' })).toHaveAttribute('href', '/daily?kind=event&play=1');
+  await board.getByRole('link', { name: 'Ball Knower' }).click();
+  await expect(main.getByText(`Ranked #${me.place}`)).toBeVisible();
+  const cutoff = main.getByRole('separator', { name: /share image cutoff/ });
+  await expect(cutoff).toHaveAccessibleName(`Top ${MONTHLY_BOARD_SIZE} share image cutoff`);
+  const mine = main.getByRole('listitem').filter({ hasText: 'You' });
+  await expect(mine).toContainText('Anonymous');
+  await main.getByRole('button', { name: /Jump to me/ }).press('Enter');
+  await expect(mine).toBeFocused();
+  await expect(mine).toBeInViewport({ ratio: 1 });
+  expect(await mine.evaluate(row => {
+   const rect = row.getBoundingClientRect();
+   return row.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 3));
+  })).toBe(true);
+  expect(await main.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  expect(monthRequests).toBe(1);
+ });
+}
+
 test('a first visit leads with drafting a team; the daily skips the stadium choice, keeps its own slot and resumes at /daily', async ({ page, request }) => {
  const manifest = await currentManifest(request);
  const date = dailyDate();
  await page.goto('/');
  const panel = page.getByRole('region', { name: `Daily ${dailyLabel(date)}` });
  await expect(panel).toContainText(dailyStadium(date, manifest).name);
- const playNow = page.getByRole('button', { name: 'Play now: draft your team', exact: true });
+ const playNow = page.getByRole('button', { name: 'Start draft', exact: true });
  await expect(playNow).toHaveClass(/primary/);
- await expect(panel.getByRole('button', { name: 'Play today’s daily', exact: true })).toHaveClass(/secondary/);
+ await expect(panel.getByRole('button', { name: 'Play daily', exact: true })).toHaveClass(/secondary/);
  // The newcomer's call to action sits above the daily panel.
  const [playTop, panelTop] = await Promise.all([playNow.boundingBox(), panel.boundingBox()]);
  expect(playTop!.y).toBeLessThan(panelTop!.y);
- await expectAboveFold(page, [panel.getByRole('button', { name: 'Play today’s daily', exact: true }), playNow]);
- await panel.getByRole('button', { name: 'Play today’s daily', exact: true }).click();
+ await expectAboveFold(page, [panel.getByRole('button', { name: 'Play daily', exact: true }), playNow]);
+ await panel.getByRole('button', { name: 'Play daily', exact: true }).click();
  // First daily on a device with no saved nickname asks for a leaderboard nickname before starting.
  const nicknamePrompt = page.getByRole('dialog', { name: 'Pick a leaderboard nickname' });
  await expect(nicknamePrompt).toBeVisible();
  await nicknamePrompt.getByLabel('Leaderboard nickname').fill('Ab');
- await nicknamePrompt.getByRole('button', { name: 'Save & play daily', exact: true }).click();
+ await nicknamePrompt.getByRole('button', { name: 'Save & play', exact: true }).click();
  await expect(nicknamePrompt.getByRole('alert')).toContainText('3 to 20 characters');
  await nicknamePrompt.getByLabel('Leaderboard nickname').fill('Leadoff Kid');
- await nicknamePrompt.getByRole('button', { name: 'Save & play daily', exact: true }).click();
+ await nicknamePrompt.getByRole('button', { name: 'Save & play', exact: true }).click();
  await expect(nicknamePrompt).toBeHidden();
  await expect(page).toHaveURL(/\/daily$/);
- await expect(page.getByRole('button', { name: 'Roll next franchise', exact: true })).toBeFocused();
+ await expect(page.getByRole('button', { name: 'Open next pack', exact: true })).toBeFocused();
  expect(await deviceRows(page, 'SELECT board_name FROM device_profile')).toEqual([{ board_name: 'Leadoff Kid' }]);
  await openPack(page);
 
@@ -72,11 +123,11 @@ test('a first visit leads with drafting a team; the daily skips the stadium choi
 
  await page.goBack();
  await expect(page).toHaveURL(/\/$/);
- await expect(panel.getByRole('button', { name: 'Resume today’s daily', exact: true })).toBeVisible();
+ await expect(panel.getByRole('button', { name: 'Resume daily', exact: true })).toBeVisible();
  await page.reload();
- await expect(panel.getByRole('button', { name: 'Resume today’s daily', exact: true })).toBeVisible();
+ await expect(panel.getByRole('button', { name: 'Resume daily', exact: true })).toBeVisible();
  // A Classic team started beside the daily does not ask to replace it.
- await page.getByRole('button', { name: 'Play now: draft your team', exact: true }).click();
+ await page.getByRole('button', { name: 'Start draft', exact: true }).click();
  await expect(page).toHaveURL(/\/classic$/);
  await expect(page.getByRole('region', { name: 'Choose your home stadium' })).toBeVisible();
  await page.goto('/daily');
@@ -103,7 +154,7 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  const record = (await page.locator('#results-heading').getAttribute('aria-label'))!.match(/(\d+) wins and (\d+) losses/)!.slice(1);
  // The season joins the day's standings; other tests' dailies may share the board, so only the shape is fixed.
  const standing = /^((Top \d+%|#[\d,]+) of [\d,]+ daily runs so far|First daily run of the day so far)$/;
- const entry = page.getByRole('region', { name: 'Today’s daily board' });
+ const entry = page.getByRole('region', { name: 'Daily standings' });
  await expect(entry.locator('.stub-top .rank-line')).toContainText(/^(~?#\d+|Top \d+%)/, { timeout: 15_000 });
  expect(await deviceRows(page, 'SELECT submission FROM daily_runs WHERE date = ?', [date])).toEqual([{ submission: 'accepted' }]);
  expect(await deviceRows(page, 'SELECT length(token) AS length FROM device_identity')).toEqual([{ length: 22 }]);
@@ -111,7 +162,8 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  // A refused name leaves the run Anonymous and lets the player try another.
  await entry.getByLabel(/Board name/).fill('Official Staff');
  await entry.getByRole('button', { name: 'Add name', exact: true }).click();
- await expect(entry.getByRole('alert')).toContainText('That name was not accepted: It matches a filtered word or the game’s or studio’s name.');
+ await expect(entry.getByRole('alert')).toContainText('You’re still listed as Anonymous.');
+ await expect(entry.getByLabel(/Board name/)).toHaveAccessibleDescription(/reserved or filtered/);
  await entry.getByLabel(/Board name/).fill('Glass Arm');
  await entry.getByRole('button', { name: 'Add name', exact: true }).click();
  await expect(entry.getByLabel(/Board name/)).toHaveCount(0);
@@ -154,8 +206,8 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  await expect(panel.getByRole('region', { name: 'Today’s daily standings' }).locator('.summary')).toHaveText(standing, { timeout: 15_000 });
  await expect(panel.getByRole('timer')).toHaveAccessibleName(/^Next daily in /);
  await expect(panel.getByRole('button')).toHaveText(['See results']);
- await expect(page.getByRole('button', { name: 'Play now: draft your team', exact: true })).toHaveClass(/primary/);
- await expectAboveFold(page, [page.getByRole('button', { name: 'Play now: draft your team', exact: true }), panel.getByRole('button', { name: 'See results', exact: true })]);
+ await expect(page.getByRole('button', { name: 'Start draft', exact: true })).toHaveClass(/primary/);
+ await expectAboveFold(page, [page.getByRole('button', { name: 'Start draft', exact: true }), panel.getByRole('button', { name: 'See results', exact: true })]);
 
  // See results reopens the day's own Results without playing the season back, earning nothing new; Back returns home.
  await panel.getByRole('button', { name: 'See results', exact: true }).click();
@@ -193,7 +245,7 @@ test('opening someone else’s daily replay leaves this device’s teams, reward
  }
 
  await page.goto('/');
- await expect(page.getByRole('region', { name: `Daily ${dailyLabel(date)}` }).getByRole('button', { name: 'Play today’s daily', exact: true })).toBeVisible();
+ await expect(page.getByRole('region', { name: `Daily ${dailyLabel(date)}` }).getByRole('button', { name: 'Play daily', exact: true })).toBeVisible();
  await page.goto('/seasons');
  await expect(page.getByRole('region', { name: /^Daily runs/ })).toHaveCount(0);
  expect(await owned()).toEqual(nothing);
@@ -212,7 +264,10 @@ test('the event daily surfaces its theme, joins the event board, and links back 
  await page.getByRole('button', { name: 'Simulate 162 games', exact: true }).click();
  await expect(page.locator('#results-heading')).toBeVisible({ timeout: 60_000 });
  await expect.poll(async () => deviceRows(page, "SELECT submission FROM daily_runs WHERE date = ? AND kind = 'event'", [date]), { timeout: 15_000 }).toEqual([{ submission: 'accepted' }]);
- await page.goto(`/daily/${date}?kind=event`);
+ const ticket = page.getByRole('region', { name: 'Event standings' });
+ await expect(ticket).not.toContainText('Ball Knower');
+ await ticket.getByRole('link', { name: /Event leaderboard/ }).click();
+ await expect(page).toHaveURL(`/daily/${date}?kind=event`);
  await expect(page.getByRole('heading', { name: 'Event leaderboard' })).toBeVisible();
  await page.locator('.mobile-dock').getByRole('link', { name: 'Back to results' }).click();
  await expect(page).toHaveURL(/\/daily\?kind=event$/);

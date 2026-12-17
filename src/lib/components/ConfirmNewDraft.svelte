@@ -1,55 +1,25 @@
 <script lang="ts">
-	/** Modal confirmation before a new draft replaces the saved run. Escape, the backdrop, and Keep draft all keep it. */
-	let {
-		open, onKeep, onDiscard,
-		message = 'Starting a new draft will discard your current picks and deal a fresh set of packs.'
-	}: { open: boolean; onKeep: () => void; onDiscard: () => void; message?: string } = $props();
-	let dialog = $state<HTMLDialogElement>();
-	let keep = $state<HTMLButtonElement>();
-	const titleId = $props.id();
+	import ActionDialog from './ActionDialog.svelte';
 
-	$effect(() => {
-		if (!dialog) return;
-		if (open && !dialog.open) {
-			dialog.showModal();
-			keep?.focus();
-		} else if (!open && dialog.open) dialog.close();
-	});
+	let { open, onKeep, onConfirm, retire = false }: {
+		open: boolean;
+		onKeep: () => void;
+		onConfirm: () => void;
+		retire?: boolean;
+	} = $props();
+	const consequence = $derived(retire
+		? 'This roster moves to My teams. You can view it there, but you can’t resume the draft.'
+		: 'Starting a new draft erases your current picks. You can’t get them back.');
 </script>
 
-<dialog
-	bind:this={dialog}
-	class="confirm-new"
-	aria-labelledby={titleId}
-	onclose={() => { if (open) onKeep(); }}
-	onclick={event => { if (event.target === dialog) dialog?.close(); }}
+<ActionDialog
+	confirmation
+	title={retire ? 'Retire this roster?' : 'Discard your current draft?'}
+	message={open ? consequence : ''}
+	dismissLabel="Keep draft"
+	onDismiss={onKeep}
 >
-	<div class="panel">
-		<h2 id={titleId}>Leave this roster behind?</h2>
-		<p>{message}</p>
-		<div class="actions">
-			<button bind:this={keep} type="button" class="secondary" onclick={() => dialog?.close()}>Keep draft</button>
-			<button type="button" class="primary" onclick={onDiscard}>Discard and start new</button>
-		</div>
-	</div>
-</dialog>
-
-<style>
-	.confirm-new {
-		width: min(28rem, calc(100vw - 2rem));
-		margin: auto;
-		padding: 0;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		background: var(--surface);
-		color: var(--text);
-		box-shadow: 0 1.5rem 4rem color-mix(in oklch, var(--background) 72%, transparent);
-	}
-	.confirm-new[open] { animation: rise 220ms var(--ease-out) both; }
-	.confirm-new::backdrop { background: color-mix(in oklch, var(--background) 76%, transparent); }
-	.panel { display: grid; gap: var(--space-3); padding: var(--space-6); }
-	h2 { margin: 0; font-size: var(--text-xl); }
-	p { margin: 0; color: var(--muted); }
-	.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
-	@keyframes rise { from { opacity: 0; transform: translateY(.5rem) scale(.98); } to { opacity: 1; transform: none; } }
-</style>
+	{#snippet actions()}
+		<button type="button" class="primary" onclick={onConfirm}>{retire ? 'Retire and start new' : 'Discard and start new'}</button>
+	{/snippet}
+</ActionDialog>

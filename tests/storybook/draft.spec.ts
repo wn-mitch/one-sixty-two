@@ -18,7 +18,7 @@ test.describe('Draft board browsing', () => {
 	test('deals the rolled franchise from the foil pack into the header', async ({ page }) => {
 		await page.setViewportSize({ width: 1212, height: 788 });
 		await openStoryByName(page, 'Draft/Board', 'Partial roster');
-		const pack = page.getByRole('button', { name: 'Roll next franchise', exact: true });
+		const pack = page.getByRole('button', { name: 'Open next pack', exact: true });
 		await expect(page.locator('.reveal [data-roll-mark]')).toHaveCount(0);
 		await pack.focus();
 		await pack.click();
@@ -64,7 +64,7 @@ test.describe('Draft board browsing', () => {
 		const caption = page.locator('.foil-pack .caption');
 		await expect(caption).toHaveText('Tap the pack to open');
 		await expect(caption).toHaveCSS('opacity', '0');
-		const pack = page.getByRole('button', { name: 'Roll next franchise', exact: true });
+		const pack = page.getByRole('button', { name: 'Open next pack', exact: true });
 		await pack.focus();
 		await pack.press('Enter');
 		const cards = page.locator('.foil-pack .dealt-card');
@@ -73,8 +73,8 @@ test.describe('Draft board browsing', () => {
 		const first = await cards.first().getAttribute('aria-label');
 		const dealtAt = await cards.first().boundingBox();
 		// By role, so the spent pack falling away (inert, hidden) is not counted.
-		const ghost = page.locator('.foil-pack').getByRole('button', { name: /^Add a franchise pack to choose from/ });
-		await expect(ghost).toHaveAccessibleName('Add a franchise pack to choose from, 2 of 2 left');
+		const ghost = page.locator('.foil-pack').getByRole('button', { name: /^Extra pack:/ });
+		await expect(ghost).toHaveAccessibleName('Extra pack: 2 of 2 left this draft');
 		// A lone dealt card is set off from the extra-pack ghost.
 		await expect(page.locator('.foil-pack .divider')).toHaveCount(1);
 		// It sits midway between the lifted card's visible edge and the ghost.
@@ -86,7 +86,7 @@ test.describe('Draft board browsing', () => {
 		})).toBeLessThan(1);
 		await ghost.click();
 		await expect(cards).toHaveCount(2);
-		await expect(ghost).toHaveAccessibleName('Add a franchise pack to choose from, 1 of 2 left');
+		await expect(ghost).toHaveAccessibleName('Extra pack: 1 of 2 left this draft');
 		await expect(page.locator('.foil-pack .divider')).toHaveCount(0);
 		// The new card opens right of the dealt one and takes focus; the pair slides over to share the center.
 		await expect(cards.first()).toHaveAttribute('aria-label', first!);
@@ -137,16 +137,16 @@ test.describe('Draft board browsing', () => {
 		await cards.nth(1).click();
 		await expect(page.locator('.candidates')).toBeVisible({ timeout: 6000 });
 		await expect(page.locator('.reveal h2')).toHaveText(franchise!);
-		await expect(page.getByRole('button', { name: /^Extra pack: add another franchise pack/ })).toBeDisabled();
+		await expect(page.getByRole('button', { name: /^Extra pack:/ })).toBeDisabled();
 	});
 
 	test('adding a pack from the pool brings the current pack back beside the new one', async ({ page }) => {
 		await page.setViewportSize({ width: 1212, height: 788 });
 		await openChoosing(page);
 		const current = await page.locator('.reveal h2').textContent();
-		await page.getByRole('button', { name: /^Extra pack: add another franchise pack/ }).click();
+		await page.getByRole('button', { name: /^Extra pack:/ }).click();
 		const cards = page.locator('.foil-pack .dealt-card');
-		const ghost = page.locator('.foil-pack').getByRole('button', { name: /^Add a franchise pack to choose from/ });
+		const ghost = page.locator('.foil-pack').getByRole('button', { name: /^Extra pack:/ });
 		await expect(cards).toHaveCount(2);
 		await expect(cards.nth(1)).toBeFocused();
 		await expect(ghost).toBeEnabled();
@@ -189,7 +189,7 @@ test.describe('Draft board browsing', () => {
 	test('skips the deal choreography with reduced motion', async ({ page }) => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await openStoryByName(page, 'Draft/Board', 'Partial roster');
-		await page.getByRole('button', { name: 'Roll next franchise', exact: true }).click();
+		await page.getByRole('button', { name: 'Open next pack', exact: true }).click();
 		await page.getByRole('button', { name: /^Take / }).click();
 		await expect(page.locator('.candidates')).toBeVisible({ timeout: 2000 });
 		await expect(page.locator('.foil-pack')).toHaveCount(0);
@@ -348,7 +348,7 @@ test.describe('Draft board browsing', () => {
 		await expect(confirmation).toHaveAttribute('data-selected-season', season!);
 		await page.locator('.field-panel [data-slot="2B"]').click();
 		await expect(confirmation).toHaveAttribute('data-pending-slot', '2B');
-		// The already active sort is a control outside the cards that leaves the selection alone.
+		// Clicking outside the field dismisses a preview even when the sort stays the same.
 		const activeSort = page.getByRole('group', { name: 'Sort by', exact: true }).getByRole('button', { name: 'WAR', exact: true });
 		await activeSort.click();
 		await expect(page.locator('.field-footer')).toHaveCount(0);
@@ -418,6 +418,31 @@ test.describe('Draft board browsing', () => {
 		await expect(selectedGroup.getByRole('region', { name: 'Historical season text version', exact: true })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(selectedGroup.getByRole('button', { name: 'Text version', exact: true })).toHaveCount(0);
+	});
+
+	test('Blindfolded offers only alphabetical and position order', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 760 });
+		await openStory(page, 'draft-board--blindfolded');
+		const sorts = page.getByRole('group', { name: 'Sort by', exact: true });
+		await expect(sorts.getByRole('button')).toHaveText(['Alphabetical', 'Position']);
+		const alphabetical = sorts.getByRole('button', { name: 'Alphabetical' });
+		await expect(alphabetical).toHaveAttribute('aria-pressed', 'true');
+		const names = async () => (await candidateGroups(page)).filter(key => key.startsWith('candidate-')).slice(0, 3);
+		await expect.poll(names).toEqual(['candidate-01', 'candidate-02', 'candidate-03']);
+		const position = sorts.getByRole('button', { name: 'Position' });
+		await position.press('Enter');
+		await expect(position).toHaveAttribute('aria-pressed', 'true');
+		await expect.poll(names).toEqual(['candidate-01', 'candidate-03', 'candidate-05']);
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await expect(page.locator('.candidates-wide')).toBeVisible();
+		await position.press('Space');
+		await expect(position).toBeFocused();
+		await expect.poll(names).toEqual(['candidate-01', 'candidate-03', 'candidate-05']);
+		await alphabetical.click();
+		await expect.poll(names).toEqual(['candidate-01', 'candidate-02', 'candidate-03']);
+		await page.getByRole('button', { name: 'CF', exact: true }).click();
+		await expect(candidate(page, '01')).toHaveCount(0);
+		await expect(candidate(page, '02')).toBeVisible();
 	});
 
 	test('filters qualified candidates, reorders through real ranking states, and appends results', async ({ page }) => {
@@ -511,12 +536,21 @@ test.describe('Draft board field sheet', () => {
 		const confirmation = sheet.locator('.pick-confirmation');
 		const selectedSeason = await confirmation.getAttribute('data-selected-season');
 		await expect(confirmation).toHaveAttribute('data-pending-slot', '2B');
-		await sheet.getByRole('button', { name: /^Draft .+ at 2B$/ }).click();
-		// The error stacks above the sheet as its own modal; dismissing it leaves the sheet and preview intact.
-		const errorDialog = page.locator('dialog.error-dialog[open]');
-		await expect(errorDialog.getByRole('alert')).toContainText('Example draft confirmation failed');
-		await errorDialog.getByRole('button', { name: 'Dismiss', exact: true }).click();
+		const pick = sheet.getByRole('button', { name: /^Draft .+ at 2B$/ });
+		await pick.focus();
+		await sheet.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished.then(() => undefined))));
+		const before = await pick.boundingBox();
+		await page.keyboard.press('Enter');
+		const errorDialog = page.getByRole('alertdialog', { name: 'Couldn’t draft this player' });
+		await expect(errorDialog).toHaveAccessibleDescription(/still selected/);
+		await expect(errorDialog.getByRole('heading')).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(errorDialog.getByRole('button', { name: 'Dismiss' })).toBeFocused();
+		await expect(errorDialog.getByRole('alert')).toHaveCount(0);
+		await page.keyboard.press('Escape');
 		await expect(errorDialog).toHaveCount(0);
+		await expect(pick).toBeFocused();
+		expect(await pick.boundingBox()).toEqual(before);
 		await expect(sheet).toBeVisible();
 		await expect(confirmation).toHaveAttribute('data-selected-season', selectedSeason ?? '');
 		await expect(confirmation).toHaveAttribute('data-pending-slot', '2B');
@@ -536,7 +570,7 @@ test.describe('Draft board field sheet', () => {
 		const card = candidate(page, '06');
 		await card.getByRole('button', { name: /^Preview .+ at 2B$/ }).click();
 		await page.locator('.field-panel').getByRole('button', { name: /^Draft .+ at 2B$/ }).click();
-		await expect(page.locator('dialog.error-dialog[open]')).toContainText('Example draft confirmation failed');
+		await expect(page.getByRole('alertdialog', { name: 'Couldn’t draft this player' })).toHaveAccessibleDescription(/still selected/);
 		const settled = await page.locator('.candidates').evaluate(root => ({
 			// A card's light canvas fades in on its own first frame, whenever that lands; only the grid's motion counts.
 			running: root.getAnimations({ subtree: true }).filter(animation => !(animation.effect as KeyframeEffect | null)?.target?.matches('canvas.light')).length,
@@ -551,7 +585,7 @@ test.describe('Draft board field sheet', () => {
 		await page.setViewportSize({ width: 402, height: 874 });
 		await openStoryByName(page, 'Draft/Board', 'Partial roster');
 		const stored = await page.evaluate(() => ['162-zero:v1', '162-zero:settings:v1'].map(key => localStorage.getItem(key)));
-		const pack = page.getByRole('button', { name: 'Roll next franchise', exact: true });
+		const pack = page.getByRole('button', { name: 'Open next pack', exact: true });
 		// Focusing settles idle drift before the pointer clicks, without disabling pack motion.
 		await pack.focus();
 		await pack.click();
@@ -667,9 +701,14 @@ test('picks a home stadium from the real park deck', async ({ page }) => {
 	await third.locator('.photo').click();
 	await expect(deck.getByRole('radio').nth(2)).toBeChecked();
 	const name = await deck.locator('.choice.selected .front h3').textContent();
+	const byTeam = deck.getByRole('group', { name: 'Sort stadiums by' }).getByRole('button', { name: 'Team' });
+	await byTeam.press('Space');
+	await expect(byTeam).toHaveAttribute('aria-pressed', 'true');
+	await expect(deck.locator('.choice.selected .front h3')).toHaveText(name!);
 	await expect(deck.locator('.commit p')).toHaveText(name!);
 	await submit.click();
 	await expect(page.getByRole('status').filter({ hasText: 'Drafting at' })).toHaveText(`Drafting at ${name}`);
+	await expect(byTeam).toBeDisabled();
 	await expect(submit).toBeDisabled();
 });
 

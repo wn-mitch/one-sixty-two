@@ -219,13 +219,13 @@ test('a Draft Mode run goes from franchise to played nine-game stops and resumes
  // New draft lives in the site menu and asks before leaving an unfinished run; Keep returns to the same pick.
  await page.getByRole('button', { name: 'Menu', exact: true }).click();
  await page.getByRole('button', { name: 'New draft', exact: true }).click();
- const confirmation = page.getByRole('dialog', { name: 'Leave this roster behind?' });
+ const confirmation = page.getByRole('dialog', { name: 'Retire this roster?' });
  await expect(confirmation).toContainText('moves to My teams');
  await confirmation.getByRole('button', { name: 'Keep draft' }).click();
  await expect(confirmation).toBeHidden();
  await expect(fieldButton(page, 1)).toBeVisible();
  await page.getByRole('button', { name: 'Menu', exact: true }).click();
  await page.getByRole('button', { name: 'New draft', exact: true }).click();
- await page.getByRole('dialog', { name: 'Leave this roster behind?' }).getByRole('button', { name: 'Discard and start new' }).click();
+ await confirmation.getByRole('button', { name: 'Retire and start new' }).click();
  await expect(page.getByRole('button', { name: 'Start draft', exact: true })).toBeVisible();
 });

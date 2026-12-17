@@ -129,7 +129,6 @@
 				manifest={fixtures.manifest}
 				{profiles}
 				rankings={fixtures.rankings}
-				rankingLoading={false}
 				rankingError={false}
 				busy={effectiveBusy}
 				onMove={(seasonId, slot) => reassign(seasonId, slot as HitterSlot)}

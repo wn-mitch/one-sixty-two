@@ -9,16 +9,18 @@
 	import { loadManifest } from '#lib/game/data.ts';
 	import { dailyDate } from '#lib/game/daily.ts';
 	import { loadMonthly, monthOf, type MonthlyHonour } from '#lib/game/monthly.ts';
-	import { deviceToken } from '#lib/game/standings.ts';
+	import { deviceToken, syncBoardTeam } from '#lib/game/standings.ts';
 	import type { Manifest } from '#lib/game/types.ts';
 	import { loadMedia } from '#lib/media/client.ts';
 	import type { MediaManifest } from '#lib/media/types.ts';
 	import { loadRankings } from '#lib/rankings/client.ts';
 	import type { WarRankings } from '#lib/rankings/types.ts';
+	import ShopPage from '#lib/components/ShopPage.svelte';
 	import { appSettings } from '#lib/game/settings.svelte.ts';
+	import type { ShareStyleChoice } from '#lib/share/style.ts';
 	import { deviceDb } from '#lib/storage/db.ts';
 	import { COSMETICS, finishName, type CustomTier } from '#lib/cosmetics/catalogue.ts';
-	import { readShop, unlockCosmetic } from '#lib/cosmetics/ledger.ts';
+	import { readShop, setShareStyle, unlockCosmetic } from '#lib/cosmetics/ledger.ts';
 	import { refreshShop, shopState } from '#lib/cosmetics/store.svelte.ts';
 	import { previewCards, previewShareModel } from '#lib/cosmetics/previews.ts';
 	import type { ShareRenderModel } from '#lib/share/types.ts';
@@ -96,6 +98,14 @@
 			toasts.show(caught instanceof Error ? caught.message : 'The finish was not saved. Please retry.', { id: 'shop', tone: 'error' });
 		} finally { busy = false; }
 	}
+
+	async function applyStyle(choice: ShareStyleChoice): Promise<void> {
+		const { db } = await deviceDb();
+		await setShareStyle(db, choice);
+		void syncBoardTeam(db, choice.theme, location.origin);
+		shopState.snapshot = await readShop(db);
+	}
+
 	const balance = $derived(shopState.snapshot?.balance ?? null);
 	const retry = () => { if (data) revision++; else void load(); };
 
@@ -120,45 +130,12 @@
 </svelte:head>
 <ScreenLoading active={initialLoading} label="Loading the shop…" />
 
-<main class="shop-page" class:content-ready={!initialLoading} class:motion-enabled={appSettings.effectiveEnabled}>
-	<header class="shop-intro">
-		<h1>Shop</h1>
-		<div class="shop-tools">
-			<a class="button secondary factory-link" href="/factory">Card factory</a>
-			{#if balance === 0}<a class="earn" href="/">Play to earn</a>{/if}
-		</div>
-	</header>
-	{#if shopState.notice}<div class="storage-notice"><p class="notice" role="status">{shopState.notice}</p><button type="button" onclick={() => void refreshShop()}>Retry storage</button></div>{/if}
+<ShopPage {balance} pending={initialLoading && appSettings.effectiveEnabled} notice={shopState.notice} onRefresh={refreshShop} {support}>
 	{#if !initialLoading}
 		<FinishShop bind:tier snapshot={shopState.snapshot} {cards} {loading} {error} {busy} onRetry={retry} onUnlock={unlock}>
-			{#snippet share()}<ShareStyleShop snapshot={shopState.snapshot} model={shareModel} media={data?.media ?? null} {honours} />{/snippet}
+			{#snippet share()}<ShareStyleShop snapshot={shopState.snapshot} model={shareModel} media={data?.media ?? null} {honours} onApply={applyStyle} />{/snippet}
 		</FinishShop>
 	{/if}
 	{#if mediaNotice}<p class="muted" role="status">{mediaNotice}</p>{/if}
 	{#if support}<SupportOffers />{/if}
-	<details class="earning">
-		<summary>How tokens &amp; unlocks work</summary>
-		<p>Finish any season to earn 1 token (your first earns 2, and the daily earns 2). Replays and head-to-head series don’t earn tokens.</p>
-		<p>Share image styles cost more: a team theme is 10 tokens and an era look 15. The nameplate starts in Chrome (5), with Gold (10) and Holo (15) upgrades. Silver (10), Gold (40) and Gem (80) finishes each need the one before, and work on the standard image and every era look you own. They change only the images your own seasons share.</p>
-		<p>Each finish or colorway costs 1 token to unlock. Once unlocked, head to <strong>Card factory</strong> to apply it to any decade’s cards. Foil unlocks work on Silver and Gold cards; colorways work on any Gem holo.</p>
-		<p>Everything in the Shop is cosmetic only — finishes never affect stats or game results. Unlocks and earned tokens stay on this device{#if support}; purchased tokens sync with the App Store{/if}.</p>
-	</details>
-</main>
-
-<style>
-	.shop-page { display: grid; gap: var(--space-5); width: min(100%, 84rem); min-width: 0; padding-block: var(--space-5) var(--space-8); }
-	.shop-page.motion-enabled { opacity: 0; transform: translateY(.5rem); }
-	.shop-page.motion-enabled.content-ready { opacity: 1; transform: none; transition: opacity 280ms ease-out, transform 280ms ease-out; }
-	.shop-intro { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-right: var(--clear-top-right, 0px); }
-	.shop-tools { display: flex; align-items: center; gap: var(--space-6); }
-	.factory-link { font-size: var(--text-sm); }
-	.earn { font-size: var(--text-xs); }
-	h1 { margin: 0; font-size: var(--text-2xl); }
-	.storage-notice { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
-	.storage-notice p { margin: 0; }
-	.earning { margin-top: var(--space-4); border-top: 1px solid var(--border); color: var(--muted); }
-	.earning summary { color: var(--text); }
-	.earning p { font-size: var(--text-sm); }
-	@media (max-width: 29rem) { .shop-tools { gap: var(--space-3); } }
-	@media (min-width: 48rem) { h1 { font-size: var(--text-3xl); } }
-</style>
+</ShopPage>

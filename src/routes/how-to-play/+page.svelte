@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ReadingPage from '#lib/components/ReadingPage.svelte';
 	import TokenAmount from '#lib/components/TokenAmount.svelte';
 	import { POSITION_GLOSSARY, STAT_GLOSSARY } from '#lib/game/glossary.ts';
 
@@ -10,15 +11,14 @@
 
 <svelte:head>
 	<title>How to play | 162-0</title>
-	<meta name="description" content="Open 16 packs from baseball history, draft a full team, and see if you can survive a 162-game season without a loss." />
+	<meta name="description" content="Choose a park, draft 16 players from baseball history and try to win all 162 games." />
 </svelte:head>
 
-<article class="how">
-	<header class="intro">
-		<h1>How to play</h1>
-		<p class="lede">Open 16 packs from baseball history, draft a full 16-player team, and see if you can win all 162 games.</p>
-		<p class="sublede">New to baseball? You don’t need to know the players — the <a href="#baseball-basics">quick baseball guide below</a> explains every stat and position in plain English.</p>
-	</header>
+<ReadingPage title="How to play" wide>
+	{#snippet intro()}
+		<p>Draft 16 players and try to win all 162 games.</p>
+		<p>New to baseball? <a href="#baseball-basics">Look up stats and positions</a>.</p>
+	{/snippet}
 
 	<ol class="steps">
 		<li class="step">
@@ -33,7 +33,7 @@
 				</svg>
 			</div>
 			<h2><span class="number">1</span>Pick a home ballpark</h2>
-			<p>Your team plays half its games (81 of 162) here. Fence distances and altitude affect how far the ball flies for both teams — not sure which to pick? Any ballpark is fine, or tap <strong>Pick a random park</strong>.</p>
+			<p>You’ll play 81 games here. The fences and altitude matter for both teams. Can’t decide? Tap <strong>Pick a random park</strong>.</p>
 		</li>
 
 		<li class="step">
@@ -43,9 +43,9 @@
 					<span class="pack-years">1960–1969</span>
 				</div>
 			</div>
-			<h2><span class="number">2</span>Open a pack and draft a player</h2>
-			<p>Tap the foil pack to reveal a real MLB team and decade, then tap the card to browse its players. Pick <strong>one player season</strong> and place them into an open spot they can play.</p>
-			<p>At least twice per draft you’ll hit a <strong>Jackpot</strong> pack: six elite seasons from any team and era.</p>
+			<h2><span class="number">2</span>Open a pack</h2>
+			<p>Open a pack, then tap the card to see your choices. Most packs feature one team and decade. A <strong>Jackpot</strong> offers top seasons from across the league.</p>
+			<p>Pick a season, choose an open spot and tap <strong>Draft</strong> to confirm.</p>
 		</li>
 
 		<li class="step">
@@ -53,8 +53,8 @@
 				<div class="pack small"><span class="pack-name">Cubs</span><span class="pack-years">1980s</span></div>
 				<div class="pack small extra"><span class="plus">+</span><span class="pack-years">2 left</span></div>
 			</div>
-			<h2><span class="number">3</span>Use extra packs when stuck</h2>
-			<p>Twice per draft (three times on your first draft), you can tap <strong>Extra pack</strong> to open another team and pick between them. If the new team turns out worse, <strong>Packs</strong> takes you back to choose again. Extra packs don’t refill, so save them for a pack that doesn’t fit your open spots.</p>
+			<h2><span class="number">3</span>Try another pack</h2>
+			<p>Don’t like your options? Tap <strong>Extra pack</strong>. Switch back with <strong>Packs</strong> before you pick. Save an extra for a tough choice.</p>
 		</li>
 
 		<li class="step">
@@ -66,8 +66,8 @@
 					{#each PITCHERS as slot, index (index)}<span class:filled={index < 2}>{slot}</span>{/each}
 				</div>
 			</div>
-			<h2><span class="number">4</span>Fill all 16 roster spots</h2>
-			<p>You need <strong>9 hitters</strong> and <strong>7 pitchers</strong> (3 starters, 1 closer, 3 relievers). You can only use each team and each player once — and you can move hitters between eligible positions on your field anytime before the season starts.</p>
+			<h2><span class="number">4</span>Fill all 16 spots</h2>
+			<p>Pick 9 hitters, 3 starters, a closer and 3 relievers. Use each player and franchise once. You can move hitters between eligible positions before the season.</p>
 		</li>
 
 		<li class="step">
@@ -77,25 +77,23 @@
 					<span class="streak">{#each { length: 12 } as _, index (index)}<i></i>{/each}</span>
 				</div>
 			</div>
-			<h2><span class="number">5</span>Set your lineup and play 162 games</h2>
-			<p>Arrange your batting order, starting pitchers, and bullpen roles — or tap <strong>Smart all</strong> to set the best order automatically — then simulate all 162 games against the 2025 MLB clubs.</p>
-			<p>Afterward, check your grade, awards, and game-by-game results. Every finished team is saved in <strong>My teams</strong>, and its cards join your <strong>Collection</strong>.</p>
+			<h2><span class="number">5</span>Set your lineup and play</h2>
+			<p>Set your batting order, rotation and bullpen, or tap <strong>Smart all</strong>. Play the season, then find your results in <strong>My teams</strong> and your cards in <strong>Collection</strong>.</p>
 		</li>
 
 		<li class="step">
 			<div class="art" aria-hidden="true">
 				<span class="earn"><TokenAmount amount={1} /></span>
 			</div>
-			<h2><span class="number">6</span>Earn tokens and play the daily</h2>
-			<p>Every finished season earns <strong>1 token</strong> (your first earns a bonus one). Spend tokens in the <strong>Shop</strong> to unlock foil and holo card finishes, then apply them in the <strong>Card factory</strong>. Finishes are purely cosmetic.</p>
-			<p>Try the <strong>Daily</strong> for a shared challenge: everyone gets the same ballpark and opening pack each day, and finishing it earns 2 tokens.</p>
+			<h2><span class="number">6</span>Earn tokens</h2>
+			<p>Earn 1 token per Classic season or 2 for the <strong>Daily</strong>. Your first season earns a bonus token. Buy card finishes in the <strong>Shop</strong> and apply them in <strong>Card factory</strong>.</p>
 		</li>
 	</ol>
 
 	<section id="baseball-basics" class="basics" aria-labelledby="basics-heading">
 		<header class="basics-intro">
 			<h2 id="basics-heading">New to baseball? Quick guide</h2>
-			<p>Don’t know the stats or positions? Sort players by <strong>WAR</strong> and pick the highest <strong>WAR/162</strong> number that fits an open spot — you’ll draft a great team right away.</p>
+			<p>For a quick pick in Classic, look for the highest <strong>WAR/162</strong> that fits an open spot.</p>
 		</header>
 
 		<div class="basics-grid">
@@ -148,27 +146,19 @@
 	</section>
 
 	<footer class="next">
-		<a class="button primary" href="/">Start a draft</a>
+		<a class="button primary" href="/">Go to Play</a>
 		<a class="button secondary" href="/about">Rules &amp; model</a>
 	</footer>
-</article>
+</ReadingPage>
 
 <style>
-	.how { width: min(100% - 2rem, 72rem); margin: 0 auto; padding: var(--space-8) 0 var(--space-16); }
-	.intro { max-width: 44rem; padding-bottom: var(--space-8); }
-	h1 { font-size: clamp(var(--text-2xl), 7vw, var(--text-score)); }
-	.lede { margin: var(--space-3) 0 0; color: var(--muted); font-size: var(--text-lg); line-height: 1.45; max-width: 40ch; }
-	.sublede { margin: var(--space-3) 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; max-width: 56ch; }
-	.sublede a { color: var(--accent); font-weight: 650; }
-
-	.steps { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-	.step { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
-	.step h2 { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--text-lg); letter-spacing: -.01em; }
-	.step p { margin: 0; color: var(--muted); max-width: 52ch; line-height: 1.55; }
-	.step p strong { color: var(--text); }
-	.number { color: var(--accent); font: italic 900 var(--text-xl)/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
-
-	.art { display: flex; align-items: center; justify-content: center; gap: var(--space-3); height: 8.5rem; border-radius: var(--radius); background: var(--background); overflow: hidden; }
+	.steps { margin: 0; padding: 0; list-style: none; }
+	.step { display: grid; gap: var(--space-3); padding-block: var(--space-6); border-top: 1px solid var(--border); }
+	.step h2 { display: flex; align-items: baseline; gap: var(--space-3); grid-row: 1; }
+	.number { color: var(--accent); font: italic 900 1em/1 'Barlow Condensed', sans-serif; }
+	.step p, .basics-intro p { color: var(--muted); }
+	.step p strong, .basics-intro p strong { color: var(--text); }
+	.art { display: flex; align-items: center; justify-content: center; gap: var(--space-3); height: 8.5rem; align-self: center; }
 
 	.park { width: 9rem; height: auto; }
 	.outfield { fill: oklch(40% .07 150); }
@@ -197,17 +187,12 @@
 
 	.earn { color: var(--accent); font: 800 var(--text-3xl)/1 'Barlow Condensed', sans-serif; }
 
-	.basics { margin-top: var(--space-12); padding-top: var(--space-8); border-top: 1px solid var(--border); display: grid; gap: var(--space-6); }
-	.basics-intro { max-width: 44rem; display: grid; gap: var(--space-2); }
-	.basics-intro h2 { margin: 0; font-size: var(--text-2xl); }
-	.basics-intro p { margin: 0; color: var(--muted); line-height: 1.55; }
-	.basics-intro p strong { color: var(--text); }
-	.basics-grid { display: grid; gap: var(--space-5); }
-	.basics-panel { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
-	.basics-panel h3 { margin: 0; font-size: var(--text-lg); }
+	.basics { display: grid; gap: var(--space-6); }
+	.basics-grid { display: grid; gap: var(--space-8); }
+	.basics-panel { display: grid; align-content: start; gap: var(--space-3); }
 	.basics-panel h4 { margin: 0 0 var(--space-2); color: var(--muted); font-size: var(--text-xs); font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
-	.stat-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-	.stat-list li { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
+	.stat-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+	.stat-list li { padding-top: var(--space-3); border-top: 1px solid var(--border); }
 	.stat-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin-bottom: var(--space-1); }
 	.stat-head strong { font-size: var(--text-sm); }
 	.stat-name { color: var(--muted); font-size: var(--text-xs); font-weight: 650; }
@@ -219,14 +204,16 @@
 	dl > div { display: grid; gap: 2px; }
 	dt { font-size: var(--text-sm); font-weight: 650; }
 	dt strong { display: inline-block; min-width: 2.25rem; color: var(--accent); font-variant-numeric: tabular-nums; }
-	dd { margin: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
+	dd { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 
 	.next { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-8); }
 	.next .button { min-width: 10rem; }
 
-	@media (min-width: 40rem) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-	@media (min-width: 56rem) { .basics-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } }
-	@media (min-width: 64rem) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+	@media (min-width: 48rem) {
+		.step { grid-template-columns: minmax(0, 1fr) 16rem; grid-template-rows: auto auto auto; column-gap: var(--space-8); }
+		.art { grid-column: 2; grid-row: 1 / -1; }
+		.basics-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+	}
 	@media (max-width: 22rem) {
 		.slots { grid-template-columns: repeat(9, 1.35rem); }
 		.slots.pitchers { grid-template-columns: repeat(7, 1.35rem); }

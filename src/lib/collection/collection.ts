@@ -85,6 +85,10 @@ export async function setStickerHidden(db: Db, seasonId: string, family: Sticker
  await db.run([{ sql: `UPDATE stickers SET hidden = ? WHERE season_id = ? AND kind IN (${kinds.map(() => '?').join(', ')})`, bind: [hidden ? 1 : 0, seasonId, ...kinds] }]);
 }
 
+export function collectionCount(count: number): string | undefined {
+ return count ? `${count.toLocaleString('en-US')} ${count === 1 ? 'card' : 'cards'}` : undefined;
+}
+
 /** One player-season as the collection keeps it. */
 export interface CollectedCard {
  seasonId: string;

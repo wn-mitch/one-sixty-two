@@ -4,7 +4,7 @@
 	import TeamBadge from '#lib/components/TeamBadge.svelte';
 	import WinChart from '#lib/components/WinChart.svelte';
 	import { dailyDate, dailyLabel } from '#lib/game/daily.ts';
-	import { loadMonthly, monthLabel, monthOf, type MonthlyView } from '#lib/game/monthly.ts';
+	import { loadMonthly, MONTH_BEST, monthLabel, monthOf, type MonthlyView } from '#lib/game/monthly.ts';
 	import { dailyEntry, deviceToken, loadDailyBoard, reportDailyName, type DailyBoardView } from '#lib/game/standings.ts';
 	import { loadMedia } from '#lib/media/client.ts';
 	import type { MediaManifest } from '#lib/media/types.ts';
@@ -18,9 +18,14 @@
 	/** `?kind=event` shows the day's themed event board instead of the classic daily's. */
 	const kind = $derived(!monthly && page.url.searchParams.get('kind') === 'event' ? 'event' as const : 'classic' as const);
 	const month = $derived(monthOf(data.date));
-	const title = $derived(monthly ? `${monthLabel(month)} Ball Knower board | 162-0` : kind === 'event' ? `Event ${label} board | 162-0` : `Daily ${label} board | 162-0`);
-	const description = $derived(`The best verified runs of the ${label} daily on 162-0, and how every run that day finished.`);
-	const canonical = $derived(`https://162-0.dev/daily/${data.date}`);
+	const mode = $derived(kind === 'event' ? 'Event' : 'Daily');
+	const heading = $derived(monthly ? 'Ball Knower' : `${mode} leaderboard`);
+	const period = $derived(monthly ? monthLabel(month) : `${label}, ${data.date.slice(0, 4)}`);
+	const title = $derived(`${heading} · ${period} | 162-0`);
+	const description = $derived(monthly
+		? `Monthly standings for ${period}. Total wins from your best ${MONTH_BEST} verified Daily runs.`
+		: `See the ${period} ${mode} standings and replay verified seasons.`);
+	const canonical = $derived(`https://162-0.dev/daily/${data.date}${monthly ? '?board=month' : kind === 'event' ? '?kind=event' : ''}`);
 
 	let view = $state<DailyBoardView | null>(null);
 	let error = $state('');
@@ -33,36 +38,36 @@
 	let monthError = $state('');
 	let monthRequest = 0;
 	let media = $state<MediaManifest | null>(null);
-	let dailyBoardEl = $state<HTMLOListElement>();
-	let myDailyRowVisible = $state(true);
+	let boardPage: HTMLElement;
+	let currentRow = $state<HTMLElement>();
+	let rowVisible = $state(true);
 	/** `/daily` reopens today's finished run, so only today's board links back to its results. */
-	const backToResults = $derived(mine !== null && data.date === dailyDate());
+	const backToResults = $derived(!monthly && mine !== null && data.date === dailyDate());
+	const playHref = $derived(kind === 'event'
+		? backToResults ? '/daily?kind=event' : '/daily?kind=event&play=1'
+		: backToResults ? '/daily' : '/daily?play=1');
 	const myDailyIndex = $derived(mine && view ? view.board.findIndex(row => row.entry === mine) : -1);
 	const myDailyRow = $derived(myDailyIndex >= 0 && view ? view.board[myDailyIndex] : null);
 	const count = (value: number) => value.toLocaleString('en-US');
 	const signed = (value: number) => value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '±0';
 
-	function jumpToMyDaily(): void {
-		const row = dailyBoardEl?.querySelector<HTMLElement>('li.mine');
-		if (!row) return;
-		const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-		row.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
+	function jumpToMe(): void {
+		if (!currentRow) return;
+		const target = currentRow.querySelector('summary') ?? currentRow;
+		if (target === currentRow) target.tabIndex = -1;
+		target.focus({ preventScroll: true });
+		currentRow.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 	}
 
 	$effect(() => {
-		if (monthly || !dailyBoardEl || !myDailyRow) {
-			myDailyRowVisible = true;
-			return;
-		}
-		const row = dailyBoardEl.querySelector<HTMLElement>('li.mine');
-		if (!row || typeof IntersectionObserver === 'undefined') {
-			myDailyRowVisible = true;
-			return;
-		}
-		const observer = new IntersectionObserver(
-			(entries) => { myDailyRowVisible = entries[0]?.isIntersecting ?? true; },
-			{ threshold: 0.1 }
-		);
+		const entry = monthly ? monthView?.me?.entry : myDailyRow?.entry;
+		const row = entry ? boardPage.querySelector<HTMLElement>('li[aria-current="true"]') : null;
+		currentRow = row ?? undefined;
+		rowVisible = true;
+		if (!row) return;
+		const observer = new IntersectionObserver(([item]) => { rowVisible = item.isIntersecting; }, {
+			rootMargin: '0px 0px -72px 0px'
+		});
 		observer.observe(row);
 		return () => observer.disconnect();
 	});
@@ -121,6 +126,8 @@
 		const which = kind;
 		if (monthly) return;
 		view = null;
+		mine = null;
+		reportError = '';
 		void load(date, which);
 		return () => { request++; };
 	});
@@ -128,7 +135,7 @@
 	$effect(() => {
 		const value = month;
 		if (!monthly) return;
-		if (monthView?.month !== value) monthView = null;
+		monthView = null;
 		void loadMonth(value);
 		return () => { monthRequest++; };
 	});
@@ -144,19 +151,20 @@
 	<meta property="og:description" content={description} />
 </svelte:head>
 
-<main class="board-page" class:monthly-wide={monthly}>
+<main class="board-page" class:monthly-wide={monthly} bind:this={boardPage}>
 	<header>
-		{#if backToResults}<a class="back desktop-back" href={kind === 'event' ? '/daily?kind=event' : '/daily'}><span aria-hidden="true">‹</span> Back to results</a>{/if}
-		<h1>{monthly ? 'Ball Knower' : kind === 'event' ? 'Event leaderboard' : 'Daily leaderboard'}</h1>
+		<a class="back desktop-back" href={playHref}>{#if backToResults}<span aria-hidden="true">‹</span> Back to results{:else}Today’s {mode}{/if}</a>
+		<p class="period">{period}</p>
+		<h1>{heading}</h1>
 		<nav class="tabs" aria-label="Board">
-			<a href={`/daily/${data.date}`} aria-current={monthly || kind === 'event' ? undefined : 'page'}>{label}</a>
+			<a href={`/daily/${data.date}`} aria-current={monthly || kind === 'event' ? undefined : 'page'}>Daily</a>
 			<a href={`/daily/${data.date}?kind=event`} aria-current={kind === 'event' ? 'page' : undefined}>Event</a>
-			<a href={`/daily/${data.date}?board=month`} aria-current={monthly ? 'page' : undefined}>{monthLabel(month, true)} · Ball Knower</a>
+			<a href={`/daily/${data.date}?board=month`} aria-current={monthly ? 'page' : undefined}>Ball Knower</a>
 		</nav>
 		{#if monthly}
-			{#if monthView}<p class="lede">{monthView.total === 0 ? 'No one has played yet.' : monthView.preliminary ? `${count(monthView.total)} ${monthView.total === 1 ? 'player' : 'players'} so far.` : `${count(monthView.total)} ranked${monthView.final ? '' : ' so far'}.`}</p>{/if}
-		{:else if view}
-			<p class="lede">{view.total === 0 ? 'No runs yet.' : `${count(view.total)} ${kind === 'event' ? 'event' : 'daily'} ${view.total === 1 ? 'run' : 'runs'}${view.final ? '' : ' so far'}.`} Entries appear once verified automatically.</p>
+			<p class="lede">Monthly standings count wins from your best {MONTH_BEST} verified Daily runs. Event runs don’t count.</p>
+		{:else if view?.board.length}
+			<p class="lede">{count(view.total)} {view.total === 1 ? 'run' : 'runs'}{view.final ? ' · Final' : ' so far'}. Only verified runs appear below.</p>
 		{/if}
 	</header>
 
@@ -180,13 +188,13 @@
 				{#if myDailyRow}
 					<div class="stand-head"><span class="stand-rank">You: <em>#{myDailyIndex + 1}</em> · {myDailyRow.wins}–{myDailyRow.losses}</span></div>
 				{/if}
-				<WinChart distribution={view.distribution} wins={myDailyRow?.wins ?? null} subject="Daily runs" />
+				<WinChart distribution={view.distribution} wins={myDailyRow?.wins ?? null} subject={`${mode} runs`} />
 			</section>
 		{/if}
 		{#if view.board.length}
-			<ol class="board" bind:this={dailyBoardEl} aria-label={`Daily ${label} board`}>
+			<ol class="board" aria-label={`${mode} ${label} board`}>
 				{#each view.board as row, index (row.entry)}
-					<li class:mine={row.entry === mine}>
+					<li class:mine={row.entry === mine} aria-current={row.entry === mine ? 'true' : undefined}>
 						<details class="row-disclosure">
 							<summary class="row-main">
 								<span class="place" class:p1={index === 0} class:p2={index === 1} class:p3={index === 2}>#{index + 1}</span>
@@ -219,33 +227,23 @@
 			</ol>
 			{#if reportError}<p class="error" role="alert">{reportError}</p>{/if}
 		{:else}
-			<p class="muted">{view.total ? 'Checking today’s top runs.' : kind === 'event' ? 'Nobody has finished this event yet.' : 'Nobody has finished this daily yet.'}</p>
+			<p class="muted" role="status">
+				{#if view.final}No verified {mode} runs on {label}.
+				{:else if view.total}Checking {view.total === 1 ? 'the first run' : 'the top runs'}. Verified scores will appear here.
+				{:else}No {mode} runs yet.{/if}
+			</p>
 		{/if}
 		<p class="rules muted">Names follow the <a href="/conduct">board name rules</a>.</p>
 	{/if}
 
-	{#if !monthly && myDailyRow && !myDailyRowVisible}
-		<div class="sticky-you" role="region" aria-label="Your standing">
-			<div class="sy-info">
-				<span class="sy-rank">Your standing · #{myDailyIndex + 1}</span>
-				<span class="sy-rec">{myDailyRow.wins}–{myDailyRow.losses} ({signed(myDailyRow.runDiff)})</span>
-			</div>
-			<button type="button" class="sy-jump" onclick={jumpToMyDaily}>Jump to me</button>
-		</div>
-	{/if}
-
-	<nav class="mobile-dock" aria-label="Leaderboard quick actions">
-		{#if backToResults}
-			<a class="dock-btn" href={kind === 'event' ? '/daily?kind=event' : '/daily'}><span aria-hidden="true">‹</span><span>Back to results</span></a>
-		{:else}
-			<a class="dock-btn" href={kind === 'event' ? '/daily?kind=event' : '/daily'}><span aria-hidden="true">‹</span><span>{kind === 'event' ? 'Today’s event' : 'Today’s daily'}</span></a>
-		{/if}
-		{#if !monthly && myDailyRow}
-			<button type="button" class="dock-btn primary" onclick={jumpToMyDaily}><span>Jump to You</span><span aria-hidden="true">↓</span></button>
+	<nav class="mobile-dock" class:show-jump={currentRow && !rowVisible} aria-label="Leaderboard quick actions">
+		<a class="dock-btn play" href={playHref}>{backToResults ? 'Back to results' : `Today’s ${mode}`}</a>
+		{#if currentRow && !rowVisible}
+			<button type="button" class="dock-btn primary" onclick={jumpToMe}>Jump to me{#if !monthly} · #{myDailyIndex + 1}{:else if monthView?.me?.ranked} · #{monthView.me.place}{/if}</button>
 		{:else if monthly}
-			<a class="dock-btn primary" href={`/daily/${data.date}`}><span>Daily · {label}</span><span aria-hidden="true">›</span></a>
+			<a class="dock-btn primary" href={`/daily/${data.date}`}>Daily · {label}</a>
 		{:else}
-			<a class="dock-btn primary" href={`/daily/${data.date}?board=month`}><span>Ball Knower</span><span aria-hidden="true">›</span></a>
+			<a class="dock-btn primary" href={`/daily/${data.date}?board=month`}>Ball Knower</a>
 		{/if}
 	</nav>
 </main>
@@ -255,6 +253,8 @@
 	.board-page.monthly-wide { width: min(100%, 68rem); }
 	.back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2.75rem; margin-bottom: var(--space-2); font-weight: 700; }
 	h1 { margin: 0; font-size: clamp(var(--text-2xl), 7vw, var(--text-3xl)); }
+	.period { margin: 0; color: var(--accent); font-weight: 700; }
+	.board-page :global(:is(a, button, summary, li[aria-current])) { scroll-margin-block: 5rem; }
 	.lede { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); }
 	.tabs { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0; margin-top: var(--space-3); border-bottom: 1px solid var(--border); }
 	.tabs a { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 var(--space-2); color: var(--muted); font-size: var(--text-sm); font-weight: 650; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; text-align: center; white-space: nowrap; }
@@ -353,59 +353,26 @@
 	.rules { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: var(--text-xs); }
 	.error { color: var(--error); }
 
-	.sticky-you {
-		position: fixed;
-		z-index: 25;
-		left: var(--space-3);
-		right: var(--space-3);
-		bottom: calc(4.75rem + env(safe-area-inset-bottom));
-		max-width: 44rem;
-		margin-inline: auto;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		padding: 10px 14px;
-		border: 1px solid color-mix(in oklch, var(--accent) 50%, var(--border));
-		border-radius: 10px;
-		background: color-mix(in oklch, var(--background) 94%, black);
-		box-shadow: 0 8px 24px oklch(5% .01 255 / .65);
-		backdrop-filter: blur(.5rem);
-	}
-	.sy-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
-	.sy-rank { font-size: var(--text-xs); font-weight: 800; color: var(--accent); }
-	.sy-rec { font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
-	.sy-jump {
-		flex: none;
-		min-height: 2.25rem;
-		padding: 0 12px;
-		border: 0;
-		border-radius: 6px;
-		background: var(--accent);
-		color: var(--background);
-		font-size: var(--text-xs);
-		font-weight: 800;
-	}
-
 	.mobile-dock { display: none; }
 
 	@media (min-width: 40.0625rem) {
 		.tabs { display: flex; gap: var(--space-1); }
 		.tabs a { justify-content: flex-start; }
-		.sticky-you { bottom: var(--space-4); }
+		.mobile-dock.show-jump { display: flex; position: sticky; bottom: var(--space-4); justify-self: end; }
+		.mobile-dock .play { display: none; }
 	}
 	@media (max-width: 40rem) {
-		.board-page { padding-top: var(--space-4); padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+		.board-page { padding-block: var(--space-4) 0; }
 		.desktop-back { display: none; }
+		:global(body:has(agentation-toolbar)) .mobile-dock { padding-right: 3.5rem; }
 		.mobile-dock {
-			position: fixed;
+			position: sticky;
 			z-index: 30;
-			inset-inline: 0;
 			bottom: 0;
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: var(--space-2);
-			padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+			padding: var(--space-2) 0 calc(var(--space-2) + env(safe-area-inset-bottom));
 			background: color-mix(in oklch, var(--background) 96%, transparent);
 			border-top: 1px solid var(--border);
 			backdrop-filter: blur(.65rem);
@@ -416,7 +383,7 @@
 			justify-content: center;
 			gap: 6px;
 			min-height: 2.75rem;
-			padding: 0 var(--space-3);
+			padding: 0 var(--space-1);
 			border: 1px solid var(--border);
 			border-radius: 7px;
 			background: var(--surface-raised);

@@ -75,7 +75,7 @@
 			<h2 id={titleId}>Pick a leaderboard nickname</h2>
 			<button type="button" class="quiet close" aria-label="Cancel" onclick={() => dialog?.close()}>×</button>
 		</header>
-		<p class="lede">Your daily run joins today’s leaderboard. Choose a nickname to appear on the board — you can change it anytime in Settings — or stay Anonymous.</p>
+		<p class="lede">Daily and Event use the same nickname. Change it in Settings or play as Anonymous.</p>
 		<div class="field">
 			<label for={inputId}>Leaderboard nickname</label>
 			<input
@@ -97,7 +97,7 @@
 		</div>
 		<div class="actions">
 			<button type="button" class="secondary" disabled={busy} onclick={() => void onAnonymous()}>Stay anonymous</button>
-			<button type="submit" class="primary" disabled={busy || !draft.trim()}>Save &amp; play daily</button>
+			<button type="submit" class="primary" disabled={busy || !draft.trim()}>Save &amp; play</button>
 		</div>
 	</form>
 </dialog>

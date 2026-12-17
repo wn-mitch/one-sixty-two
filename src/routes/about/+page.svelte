@@ -1,101 +1,105 @@
+<script lang="ts">
+	import ReadingPage from '#lib/components/ReadingPage.svelte';
+</script>
+
 <svelte:head>
-	<title>Rules and data | 162-0</title>
+	<title>Rules &amp; model | 162-0</title>
 	<meta name="description" content="How the 162-0 historical baseball draft and plate-appearance simulation work." />
 </svelte:head>
 
-<article class="about">
-	<header class="intro">
-		<a class="back-link" href="/">← Back to Play</a>
-		<h1>Rules &amp; how the simulation works</h1>
-		<p class="lede">162-0 turns real historical baseball seasons into a transparent, pitch-by-pitch game. Every choice is yours, and every rule and approximation is explained below.</p>
-		<nav aria-label="About page sections">
-			<a href="#draft">Draft</a><a href="#season">Season</a><a href="#simulation">Simulation</a><a href="#head-to-head">Head-to-head</a><a href="#rankings">Rankings</a><a href="/how-to-play">How to play</a><a href="/credits">Data and image credits</a>
+<ReadingPage title="Rules &amp; model">
+	{#snippet intro()}
+		<p>Classic rules apply unless an event says otherwise.</p>
+		<nav aria-label="Rules sections">
+			<a href="#draft">Draft</a>
+			<a href="#season">Season</a>
+			<a href="#simulation">Simulation</a>
+			<a href="#head-to-head">Head-to-head</a>
+			<a href="#rankings">Rankings</a>
 		</nav>
-	</header>
+	{/snippet}
 
 	<section id="draft">
-		<p class="section-number" aria-hidden="true">01</p>
-		<div>
-			<h2>Draft sixteen exact selections</h2>
-			<p>The pool covers American and National League seasons from 1950 through 2025 that belong to the histories of the thirty current franchises. A profile stays attached to its exact historical team, league, and year. Franchise history follows the source franchise identifier, so a relocated or renamed predecessor can roll for its present-day franchise.</p>
-
-			<h3>Who is eligible</h3>
+		<h2>Draft your team</h2>
+		<p>Pick 9 hitters and 7 pitchers from AL and NL seasons between 1950 and 2025. Each pick locks in one season. You can’t use the same player or franchise twice.</p>
+		<p>You get 2 extra packs per draft. Start your first Classic draft before finishing any season on this device and you get a third. You can compare up to 3 packs at once, including the original. Pick one player.</p>
+		<details>
+			<summary>Who qualifies at each position?</summary>
 			<ul>
-				<li><strong>Hitters:</strong> at least 200 plate appearances, where PA is AB + BB + HBP + SH + SF. Every qualifying hitter can play DH. A fielding slot requires at least ten appearances at that exact position for that same team-season. Generic outfield appearances never create center-field eligibility.</li>
-				<li><strong>Starting pitchers:</strong> at least ten starts, at least 180 outs pitched, and starts in 60% or more of appearances.</li>
-				<li><strong>Relievers:</strong> at least 60 outs pitched and starts in 20% or fewer appearances. A reliever qualifies for CL and for RP1, RP2 and RP3. Saves are shown for context, but do not determine eligibility.</li>
+				<li><strong>Hitters:</strong> 200 plate appearances (AB + BB + HBP + SH + SF) qualify a hitter for DH. A fielding spot takes 10 games there for that team that season. A generic outfield appearance doesn’t count toward center field.</li>
+				<li><strong>Starters:</strong> at least 10 starts and 180 outs, with starts in at least 60% of appearances.</li>
+				<li><strong>Relievers:</strong> at least 60 outs, with starts in at most 20% of appearances. Any reliever can close, regardless of saves.</li>
 			</ul>
-			<p>You fill nine hitter slots (C, 1B, 2B, 3B, SS, LF, CF, RF, DH), three starter slots, CL, and three named relievers (RP1, RP2, RP3). Each individual athlete can appear only once, even across seasons or two-way roles. Each franchise can be drafted only once, including any relocated predecessor. Team-season bullpen cards collected in earlier versions stay in your collection but are no longer drafted. Exact season selections are permanent; qualifying fielding and DH assignments can move or swap before simulation. Starter rotation order and each reliever's relief role and backup role remain editable.</p>
-
-			<h3>How a roll stays legal</h3>
-			<p>The game draws uniformly from franchises that still have an unused candidate for an open slot, then uniformly from that franchise’s viable decades. Used franchises and used athletes leave the pool, so a roll never repeats a team or a player. The legal-candidate index prevents the roll from stranding the roster. You still choose the exact season and any eligible open slot; the game never auto-picks. Twice per draft you may add another franchise pack to a pending roll before picking, both to one roll or one each to two rolls. The new draw comes from the same seeded stream and avoids franchises already on the table when anything else is legal. You keep one open pack and the others are discarded. Both the added packs and the choice are recorded in the replay.</p>
-			<p>Some packs are jackpots: six elite seasons balanced across your open slots. Every jackpot season is a Gem card. For each choice, the game draws from the eight most valuable remaining legal Gem players at that slot, using each player’s best eligible season. One open slot can receive all six choices; two can receive three each. A pack never repeats an athlete, and drafted athletes and franchises stay excluded. Previously shown, undrafted players can return when a slot has no unseen candidates. Two of every draft’s sixteen rolls are jackpots, at positions set by the draft seed, and any other roll or added pack becomes one one time in five. The season you take still uses up its franchise.</p>
-		</div>
+			<p>Before the season you can move or swap eligible hitters, reorder your three starters and assign relief and backup roles to your closer and three relievers.</p>
+		</details>
+		<details>
+			<summary>How do packs and Jackpots work?</summary>
+			<p>Every pack has someone who fits. The game avoids team and decade pairs you passed on, then draws an eligible franchise and one of its decades at random. Extra packs favor teams you haven’t opened this pick. A relocated club counts as the same franchise.</p>
+			<p>Two of your 16 picks are set aside for Jackpots. Every other pack, including extras, has a 1 in 5 chance. If no eligible Gems remain, you get a team pack.</p>
+			<p>A Jackpot deals up to six different players across open positions. Each position draws from its eight best available Gem players. Players you’ve seen in a Jackpot return only when that position runs out of new choices.</p>
+		</details>
 	</section>
 
 	<section id="season">
-		<p class="section-number" aria-hidden="true">02</p>
-		<div>
-			<h2>A full 162-game challenge</h2>
-			<p>The opponent set is the thirty actual 2025 clubs. The schedule contains five games against every club, plus a seeded, distinct twelve-club sample for a sixth game. It is shuffled once and alternates home and away for exactly 81 games each. It is a challenge schedule, not an official MLB schedule.</p>
-			<p>All 162 games are played, even after the first loss. Results report the final W–L record, first loss, longest winning streak, runs for and against, season totals, every inning and box score, participant-wide awards, and role-specific card inspection. Traditional extra innings begin with empty bases. There is no ghost runner, tie, mercy rule, reroll, or hidden strength adjustment.</p>
-			<p>Each 2025 opponent uses nine distinct recorded position players selected by a complete assignment search, five real starters in rotation, its selected relief closer, and pooled support relief. Every game is played in the home club’s stadium, and both teams play under its geometry.</p>
-
-			<h3>Is 162–0 possible?</h3>
-			<p>Not really, and that is by design: the season is played straight, with no hidden boost for a strong roster. The best roster our search has found averages about 156 wins and goes 162–0 roughly once in 400 seasons. A very good real draft averages 142 to 144 wins, where a perfect season is about a one-in-several-million event. The name is the dream; the grades measure how close you got, and an S or S+ season is already a great result.</p>
-
-			<h3>The season headline</h3>
-			<p>Every finished season gets a headline from a real sports page. Each phrase was copied as printed from a newspaper or magazine between 1906 and today, describing some other club's season, and the quote links to the page it came from. Your grade picks how glowing or grim the phrase is, and a season that beat or missed its draft by six or more wins draws from writing about overachievers and letdowns.</p>
-
-			<h3>Your home stadium</h3>
-			<p>Before the first roll you choose a home stadium from a deck of the thirty current MLB parks; the daily run assigns one instead, the same for everyone that day. Your 81 home games are played there; road games use each opponent’s own 2025 park. Each stadium card shows the field outline, line and center distances, wall heights, roof, and elevation; estimated measurements are labelled. A stadium has no rating or bonus. It changes play only through the ball-flight model described below.</p>
-
-			<h3>Current replays and published sharing</h3>
-			<p>Replay schema 8, model <code>contact-v4</code>, and rules <code>classic-v9</code> are the only supported gameplay contract. A replay stores versioned draft inputs, the chosen home stadium and its geometry version, the bullpen's relief roles, and the authoritative roll, added-pack, pack-choice, pick, and reassignment action history under an opaque ID. The recipient validates and recomputes that history; an older schema, model, rules version, or dataset is rejected with a new-draft path instead of being interpreted by a legacy engine.</p>
-			<p>Simulation and share capture run in your browser. Starting a season prepares the artwork’s assets; once the season is computed, the browser stores the replay and prepares the Field, Cards and link-preview images. Drawing and encoding wait for playback to finish. The server checks the replay contract, PNG dimensions and season record, then stores the first publication immutably; it does not recompute the season. Links can be shared while images are preparing. A capture error preserves the replay for an explicit retry; unavailable image clipboard access offers Download PNG instead.</p>
-		</div>
+		<h2>The 162-game season</h2>
+		<p>Play all 30 clubs from 2025, even after your first loss. You alternate home and away. Pick a park for your 81 home games, or play the Daily in the same park as everyone else.</p>
+		<details>
+			<summary>Can I go 162–0?</summary>
+			<p>Yes, but even the best roster we’ve found averages about 156 wins and goes undefeated roughly once in 400 seasons. For a strong draft averaging 142 to 144 wins, the odds are closer to one in several million.</p>
+		</details>
+		<details>
+			<summary>Who do I play?</summary>
+			<p>You play each club five times and 12 of them a sixth time. The game shuffles this schedule for each seed. Each opponent fields nine position players, rotates five starters and uses a closer and a shared relief pool.</p>
+			<p>Road games use the opponent’s park. Extra innings start with empty bases. No ties, mercy rules or second tries.</p>
+		</details>
+		<details>
+			<summary>Where does my headline come from?</summary>
+			<p>It’s a quote about another team, linked to the original newspaper or magazine. Your grade sets the tone. Finish at least six wins above or below expectations and you’ll get a line about a surprise or a letdown.</p>
+		</details>
+		<details>
+			<summary>What gets saved or shared?</summary>
+			<p>Finished teams stay on this device until you delete them. In <a href="/seasons">My teams</a>, copy a replay link to show someone the season. On Results, <strong>Challenge a friend</strong> invites them to beat your record.</p>
+			<p>Your browser simulates the season and publishes the replay. You can share the link while the images render. If that fails, retry without losing the replay. If you can’t copy the image, choose <strong>Download PNG</strong>.</p>
+			<p>The server checks the record, replay format and image dimensions, then keeps the first publication. Opening a replay runs the draft and season again from the recorded choices, park and seed. Incompatible links offer a new draft. Retired teams keep their rosters and records but can’t play head-to-head.</p>
+		</details>
 	</section>
 
 	<section id="simulation">
-		<p class="section-number" aria-hidden="true">03</p>
-		<div>
-			<h2>How games are played</h2>
-			<p>Every game runs one plate appearance at a time. The batter’s and pitcher’s stats set the chances of a walk, hit batter, strikeout, or ball in play. For a ball in play, the game simulates its flight and the fielders’ attempt to reach it.</p>
-
+		<h2>How games are played</h2>
+		<p>The game simulates one plate appearance at a time. The batter’s and pitcher’s historical stats set the odds of a walk, hit batter, strikeout or contact.</p>
+		<p>On contact, the game estimates where the ball goes and whether a fielder can reach it. Your box scores and awards come from those simulated plays.</p>
+		<details>
+			<summary>What changes the outcome of a play?</summary>
 			<ul>
-				<li><strong>Players:</strong> each selected season is adjusted for its era and home park, so hitters from different decades face the same league conditions. Hitters get a small advantage against opposite-handed pitchers.</li>
-				<li><strong>Ballparks:</strong> fence distance, wall height, and elevation affect where a ball lands. A home run has to clear the wall. Parks don’t give players a blanket stat bonus.</li>
-				<li><strong>Defense and speed:</strong> fielders’ range, errors, and throwing affect balls in play. Runner speed and the opposing arm affect extra bases and steals.</li>
-				<li><strong>Pitching:</strong> your three starters get 54 starts each. Their historical innings per start set their usual workload. Bullpen roles determine who takes over, and relievers need rest after long or consecutive outings.</li>
+				<li><strong>Matchups:</strong> the game adjusts for era and home park. Hitters get a small edge against opposite-handed pitchers.</li>
+				<li><strong>Ballparks:</strong> elevation affects flight. Home runs have to clear the actual fence distance and height. Park cards label estimates.</li>
+				<li><strong>Fielding:</strong> range, errors and throws decide close plays. Speed and the opposing arm matter on steals and extra bases.</li>
+				<li><strong>Pitching:</strong> each starter gets 54 starts. Historical innings per start guide workload. Bullpen roles and rest decide who takes over.</li>
 			</ul>
-
-			<p>Season stats and awards come from the simulated plays, not the players’ historical totals. Ball flight and defensive skills are estimates built from the available records. There are no injuries or weather effects.</p>
-		</div>
+			<p>There are no injuries, weather effects or hidden boosts.</p>
+		</details>
 	</section>
 
 	<section id="head-to-head">
-		<p class="section-number" aria-hidden="true">04</p>
-		<div>
-			<h2>Head-to-head series</h2>
-			<p>Choose two saved decks in <a href="/seasons">My teams</a> to play a best-of-five. My teams also accepts replay links, either short <code>/r/</code> links or inline replay links from this site. Both replays must use the same game version. Each regular season is recomputed first to set seeds: more wins is seed 1. Equal records give seed 1 to the replay whose canonical link sorts first; two identical replays give it to Team A.</p>
-			<p>The series follows a 2-2-1 format. Seed 1 hosts games 1, 2, and 5, which fall on calendar days 1, 2, 4, 5, and 7. Each game is played in the host’s chosen home stadium. Rotations cycle through the three drafted starters, and the closer’s rest and workload carry across days under the season rules. The random seed comes from the unordered pair of replay keys, so the same two links always produce the same games in either order (rules <code>h2h-bo5-v1</code>, seed policy <code>replay-pair-v1</code>).</p>
-			<p>Game and series MVP (<code>realized-runs-v1</code>) go to the individual on either team with the highest unrounded batting, baserunning, defense, and pitching runs above neutral. The pooled support bullpen is not a candidate. Ties go to the replay whose canonical link sorts first, then the season ID. Series superlatives (<code>realized-runs-awards-v1</code>) use the same tie rule on one component each: Top bat for batting runs, Ace for pitching runs, Glove for defensive runs, Wheels for baserunning runs, and LVP for the lowest total. Glove and Wheels are left out when no one reaches 0.05 runs. Highlights and lowlights are the largest win-expectancy swings from Team A’s side. A series link carries both replay links and optional team names, and recomputes the series when opened; nothing about a series is stored on the server.</p>
-
-			<h3>Your saved seasons</h3>
-			<p>Every season you complete is saved in this browser, separate from the draft in progress, and kept until you delete it. You can rename or delete a season, choose it for head-to-head in My teams, or copy a challenge link, which publishes the replay and copies its short link, or the inline replay link when publishing fails. A season from an older game version stays visible as retired, with its roster and record, but cannot play head-to-head.</p>
-		</div>
+		<h2>Head-to-head series</h2>
+		<p>Choose two saved teams or paste replay links in <a href="/seasons">My teams</a>. Both need the same game version. First to three wins takes the series.</p>
+		<p>The team with more regular-season wins hosts games 1, 2 and 5. Swapping the teams gives you the same games.</p>
+		<details>
+			<summary>How do ties, rest days and awards work?</summary>
+			<p>The game replays both seasons to seed the teams. On a tie, the replay link that sorts first gets home advantage. Identical links favor Team A.</p>
+			<p>Games fall on days 1, 2, 4, 5 and 7. Starters cycle in order and closer fatigue carries over. A series link contains both replays and optional team names. The server doesn’t store the series.</p>
+			<p>Game and series MVP go to the player on either team with the most runs above neutral, counting batting, running, fielding and pitching before rounding. Ties go by replay link, then season ID. The relief pool can’t win.</p>
+			<p>Top bat, Wheels, Glove and Ace reward each skill separately. Wheels and Glove require 0.05 runs. LVP goes to the lowest total. Highlights and lowlights show the biggest swings in Team A’s chance of winning.</p>
+		</details>
 	</section>
 
 	<section id="rankings">
-		<p class="section-number" aria-hidden="true">05</p>
-		<div>
-			<h2>How the season list is ranked</h2>
-			<p>By default the draft list sorts by the WAR/162 printed on each card: what that season is worth in 162-0’s own simulation, as a full-time starter over a full season, in wins above replacement at ten runs per win. A card that prints more wins more games here. Each role is set so its average card matches the average of JEFFBAGWELL, Neil Paine’s published blend of Baseball-Reference and FanGraphs WAR, so the numbers read on a familiar scale, but the order and the gaps are the simulation’s. Hitters rank by their batting value and pitchers by their pitching value. You can switch the list back to the batting and pitching metrics the simulator uses for matchup rates.</p>
-			<p>A collected team bullpen card has no individual WAR; its included and excluded pitcher-seasons remain visible in its card details.</p>
-
-			<h3>What the ranking is not</h3>
-			<p>WAR/162 describes a card; it never boosts a player during a game. It also sets each card’s visual finish (Base, Foil, Emboss, or Gem). Fielding strength comes separately from position-specific defensive stats (<code>fld162</code>). Missing values show as unavailable rather than zero, and incomplete latest-year data is left out.</p>
-
+		<h2>Card rankings</h2>
+		<p><strong>WAR/162</strong> estimates how many more games you’d win with this player than with a replacement over a full season. It sets the default order in Classic and the card’s finish. It doesn’t give the player a boost.</p>
+		<details>
+			<summary>How is WAR/162 calculated?</summary>
+			<p>Hitters rank by batting and pitchers by pitching, at ten runs per win. The simulation sets the gaps between cards. Each role’s average matches the historical data below. Fielding uses separate stats for each position.</p>
+			<p>Missing values aren’t zeros. Incomplete seasons from the latest year are left out. Old team bullpen cards stay in your collection without an individual WAR.</p>
 			<div class="ranking-source">
 				<dl>
 					<div><dt>Dataset</dt><dd>JEFFBAGWELL historical WAR, 1901–2025</dd></div>
@@ -103,138 +107,28 @@
 					<div><dt>Licence</dt><dd><a href="https://github.com/Neil-Paine-1/MLB-WAR-data-historical/blob/master/LICENSE.txt" rel="license">MIT</a></dd></div>
 					<div><dt>Source</dt><dd><a href="https://github.com/Neil-Paine-1/MLB-WAR-data-historical">github.com/Neil-Paine-1/MLB-WAR-data-historical</a></dd></div>
 				</dl>
-				<p class="muted">The published WAR anchors each role’s average and stays separate from simulated statistics and from the app’s realized <code>sim-war-v2</code> estimate. Most event and fielding counts come from the Lahman data described on <a href="/credits">Data and image credits</a>; the separately joined <code>fld162</code> column helps set the bounded aggregate defensive budget. Baseball-Reference and FanGraphs each publish their own WAR definition; JEFFBAGWELL is a third-party average and is labelled as such everywhere it appears.</p>
+				<p>JEFFBAGWELL averages two different WAR formulas. Your season results come from simulated plays. Most play and fielding counts come from the <a href="/credits">Lahman data</a>.</p>
 			</div>
-		</div>
+		</details>
 	</section>
 
-</article>
+	<nav aria-label="Related pages">
+		<a href="/">Go to Play</a>
+		<a href="/how-to-play">How to play</a>
+		<a href="/credits">Data and image credits</a>
+	</nav>
+</ReadingPage>
 
 <style>
-	.about {
-		width: min(100% - 2rem, 70rem);
-		margin: 0 auto;
-		padding: 2rem 0 5rem;
-	}
-
-	.intro {
-		max-width: 48rem;
-		padding: 1rem 0 clamp(3rem, 9vw, 6rem);
-	}
-
-	.back-link {
-		display: inline-flex;
-		margin-bottom: 3rem;
-		color: var(--muted);
-		font-weight: 700;
-		text-decoration: none;
-	}
-
-	.back-link:hover { color: var(--text); }
-
-	h1 {
-		max-width: 12ch;
-		margin: 0.2rem 0 1rem;
-		font-size: clamp(2.8rem, 8vw, 5.8rem);
-		font-weight: 950;
-		line-height: 0.94;
-		letter-spacing: -0.055em;
-	}
-
-	.lede {
-		max-width: 62ch;
-		color: var(--muted);
-		font-size: 1.08rem;
-		line-height: 1.65;
-	}
-
-	nav {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.6rem;
-		margin-top: 2rem;
-	}
-
-	nav a {
-		padding: 0.55rem 0.8rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		color: var(--text);
-		font-size: 0.82rem;
-		font-weight: 700;
-		text-decoration: none;
-	}
-
-	.about > section {
-		display: grid;
-		grid-template-columns: 3.5rem minmax(0, 46rem);
-		gap: 1.25rem;
-		padding: clamp(2.5rem, 7vw, 5rem) 0;
+	nav[aria-label='Related pages'] { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+	nav[aria-label='Related pages'] a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+	ul { list-style: disc; padding-left: var(--space-5); margin-top: var(--space-3); }
+	li + li { margin-top: var(--space-2); }
+	.ranking-source {
+		margin-top: var(--space-6);
+		padding-top: var(--space-5);
 		border-top: 1px solid var(--border);
 	}
-
-	.section-number {
-		margin: 0.35rem 0 0;
-		color: var(--accent);
-		font-weight: 900;
-		font-variant-numeric: tabular-nums;
-	}
-
-	h2 {
-		margin: 0 0 1.5rem;
-		font-size: 2rem;
-		line-height: 1.1;
-	}
-
-	h3 {
-		margin: 2rem 0 0.6rem;
-		font-size: 1.15rem;
-	}
-
-	p,
-	li {
-		line-height: 1.68;
-	}
-
-	li + li { margin-top: 0.6rem; }
-	#simulation p + ul, #simulation ul + p { margin-top: 1.25rem; }
-
-	.ranking-source {
-		margin-top: 1.75rem;
-		padding: 1.25rem;
-		border: 1px solid var(--border);
-		border-radius: 1rem;
-		background: var(--surface);
-	}
-
-	.ranking-source dl { margin-top: 0; }
-
-
-	dt {
-		color: var(--muted);
-		font-size: 0.74rem;
-		font-weight: 750;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-	}
-
-	dd {
-		min-width: 0;
-		margin: 0;
-		line-height: 1.5;
-		overflow-wrap: anywhere;
-	}
-
-	code { font-size: 0.78rem; }
-
-
-
-
-
-
-	@media (max-width: 38rem) {
-		.about { width: min(100% - 1.25rem, 70rem); }
-		.about > section { grid-template-columns: 1fr; gap: 0.4rem; }
-		.section-number { margin-bottom: 0.5rem; }
-	}
+	dl { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+	dt { color: var(--muted); font-size: var(--text-xs); font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
 </style>

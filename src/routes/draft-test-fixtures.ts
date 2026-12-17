@@ -175,14 +175,14 @@ export async function openSavedDraft(page: Page, draft: Draft): Promise<void> {
   if (!localStorage.getItem(key)) localStorage.setItem(key, value);
  }, { key: STORAGE_KEY, value: saved });
  await page.goto('/');
- await page.getByRole('button', { name: 'Resume my team', exact: true }).click();
+ await page.getByRole('button', { name: 'Resume draft', exact: true }).click();
  await expectPool(page);
 }
 
 /** Picks the first stadium in the deck; the session rolls the first franchise right after. */
 /** Opens the foil pack and takes the dealt team card into the roll rail. */
 export async function openPack(page: Page): Promise<void> {
- await page.getByRole('button', { name: 'Roll next franchise', exact: true }).click();
+ await page.getByRole('button', { name: 'Open next pack', exact: true }).click();
  const dealt = page.getByRole('button', { name: /^Take / });
  await expect(dealt).toBeFocused();
  await dealt.click();
@@ -195,7 +195,7 @@ export async function selectStadium(page: Page): Promise<void> {
  await deck.locator('.choice').first().locator('.photo').click();
  await expect(deck.getByRole('radio').first()).toBeChecked();
  await deck.getByRole('button', { name: 'Draft at this stadium', exact: true }).click();
- await expect(page.getByRole('button', { name: 'Roll next franchise', exact: true })).toBeFocused();
+ await expect(page.getByRole('button', { name: 'Open next pack', exact: true })).toBeFocused();
 }
 
 /** Chooses the first stadium, then opens the foil pack that deals the first franchise. */
@@ -209,8 +209,8 @@ export async function chooseStadium(page: Page): Promise<void> {
  * dealt card, Retry loads the pool, and taking the card then reveals the candidates.
  */
 export async function openPackThroughRetry(page: Page): Promise<unknown> {
- await page.getByRole('button', { name: 'Roll next franchise', exact: true }).click();
- const retry = page.locator('dialog.error-dialog[open]').getByRole('button', { name: 'Retry', exact: true });
+ await page.getByRole('button', { name: 'Open next pack', exact: true }).click();
+ const retry = page.getByRole('alertdialog', { name: 'Couldn’t load the players' }).getByRole('button', { name: 'Retry', exact: true });
  await expect(retry).toBeVisible();
  const committed = (await deviceDraft(page)).currentRoll;
  await retry.click();
@@ -264,7 +264,7 @@ export async function pickFirstSeason(page: Page, request: APIRequestContext) {
 /** Drafts a complete team from Home, taking the first legal season each pick. */
 export async function finishRoster(page: Page, request: APIRequestContext) {
  await page.goto('/');
- await page.getByRole('button', { name: /Play now: draft your team/ }).click();
+ await page.getByRole('button', { name: /Start draft/ }).click();
  await chooseStadium(page);
  await expect(page.locator('.player-card').first()).toBeVisible();
  for (let index = 0; index < SLOTS.length; index++) {

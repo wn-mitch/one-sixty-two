@@ -49,7 +49,7 @@
 <section class="team" aria-labelledby="team-heading">
 	<header>
 		<div class="heading">
-			<p class="eyebrow">{entry.status === 'retired' ? 'Retired club' : 'Saved club'} · {saved}</p>
+			<p class="eyebrow">{entry.status === 'retired' ? 'Retired team' : 'Saved team'} · {saved}</p>
 			<h2 id="team-heading">{teamTitle(entry)}</h2>
 			<p class="facts">
 				<strong>{entry.record.wins}–{entry.record.losses}</strong>
@@ -63,7 +63,7 @@
 	</header>
 
 	{#if entry.status === 'retired'}
-		<p class="retired-note">Made with an older version of the game. It stays here as a memento but can no longer play head-to-head.</p>
+		<p class="retired-note">This team is from an older game version. You can view its cards and stats, but you can’t replay the season or play head-to-head.</p>
 	{/if}
 
 	{#if renaming}
@@ -76,8 +76,8 @@
 	{:else}
 		<div class="actions">
 			{#if entry.status === 'playable'}
-				<a class="button primary small" href={libraryLink(entry)}>Full season results</a>
-				<button type="button" class="small" onclick={() => onCopy(entry)}>Copy challenge link</button>
+				<a class="button primary small" href={libraryLink(entry)}>Watch season replay</a>
+				<button type="button" class="small" onclick={() => onCopy(entry)}>Copy replay link</button>
 			{/if}
 			<button type="button" class="small" onclick={startRename} aria-label={`Rename ${teamTitle(entry)}`}>Rename</button>
 			<button type="button" class="small quiet danger" onclick={() => onDelete(entry)} aria-label={`Delete ${teamTitle(entry)}`}>Delete</button>
@@ -128,7 +128,7 @@
 			<ol>
 				{#each history as record (record.id)}
 					{@const result = outcome(record)}
-					<li><a href={record.link}>{result.text} vs {result.opponent}</a> <span class="muted">{new Date(record.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span></li>
+					<li><a href={record.link}>Watch series: {result.text} vs {result.opponent}</a> <span class="muted">{new Date(record.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span></li>
 				{/each}
 			</ol>
 		{:else}

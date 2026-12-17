@@ -6,26 +6,32 @@
 	import { loadManifest } from '#lib/game/data.ts';
 	import { restoreDraft } from '#lib/game/persistence.ts';
 	import { deviceDb } from '#lib/storage/db.ts';
-	import { draftRules } from '#lib/game/rules.ts';
+	import { draftProgress } from '#lib/game/format.ts';
+	import ConfirmNewDraft from '#lib/components/ConfirmNewDraft.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	let notice = $state('');
+	let checking = $state(true);
+	let confirmNew = $state(false);
 	/** The unfinished draft on this device, which can answer the challenge instead of a fresh one. */
 	let inProgress = $state<{ seed: number; label: string } | null>(null);
 
 	onMount(() => {
 		// A daily challenge is answered with today's daily, never with a Classic draft in progress.
-		if (data.daily) return;
+		if (data.daily || !data.record) return;
 		let live = true;
 		void loadManifest().then(async manifest => {
-			let saved;
-			try { saved = await restoreDraft((await deviceDb()).db, manifest); } catch { return; }
-			if (!live || saved.kind !== 'valid' || saved.phase === 'results') return;
-			const picks = saved.draft.picks.length;
-			const slots = draftRules(saved.draft.schemaVersion).slots.length;
-			inProgress = { seed: saved.draft.seed, label: picks === slots ? 'Roster complete' : `${picks} of ${slots} picked` };
-		}).catch(() => { /* without the manifest, accepting starts fresh */ });
+			const saved = await restoreDraft((await deviceDb()).db, manifest);
+			if (!live) return;
+			if (saved.kind === 'unavailable') notice = saved.message;
+			if (saved.kind === 'valid') {
+				if (saved.phase === 'results') notice = 'Your last season still needs saving. Return to Play to recover it first.';
+				else inProgress = { seed: saved.draft.seed, label: draftProgress(saved.draft) };
+			}
+		}).catch(() => {
+			if (live) notice = 'Couldn’t check this device for a saved draft. Reload to try again.';
+		}).finally(() => { if (live) checking = false; });
 		return () => { live = false; };
 	});
 
@@ -77,25 +83,30 @@
 	{#if data.record}
 		<p class="eyebrow">You’ve been challenged</p>
 		<h1>Beat {data.record.wins}–{data.record.losses}</h1>
-		<p class="lede muted">{data.daily === 'event' ? 'They played today’s event. Open 16 packs to draft your own team and play the same 162-game schedule.' : data.daily ? 'They played today’s daily. Open 16 packs to draft your own team and play the same 162-game schedule.' : 'Open 16 packs from baseball history to draft your own team and play a 162-game season.'} Then face off in a best-of-five series.</p>
+		<p class="lede muted">{data.daily ? `Use today’s ${data.daily === 'event' ? 'event' : 'daily'} attempt to answer this challenge.` : 'Draft a team to beat this record.'} Then play a best-of-five against their team.</p>
 		{#if data.poster}<img src={data.poster.url} width={data.poster.width} height={data.poster.height} alt={data.poster.alt} />{/if}
 		<div class="actions">
 			{#if data.daily}
-				<button class="primary" type="button" onclick={() => void accept(false)}>{data.daily === 'event' ? 'Play today’s event' : 'Play today’s daily'}</button>
+				<button class="primary" type="button" onclick={() => void accept(false)}>{data.daily === 'event' ? 'Open event' : 'Open daily'}</button>
+			{:else if checking}
+				<p class="muted" role="status">Checking for a saved draft…</p>
+			{:else if notice}
+				<a class="button primary" href="/">Go to Play</a>
 			{:else if inProgress}
-				<p class="in-progress">You have a draft in progress · {inProgress.label}</p>
-				<button class="primary" type="button" onclick={() => void accept(true)}>Answer with my current draft</button>
-				<button class="secondary" type="button" onclick={() => void accept(false)}>Start a fresh draft</button>
+				<p class="in-progress" id="draft-progress">Classic · {inProgress.label}</p>
+				<button class="primary" type="button" aria-describedby="draft-progress" onclick={() => void accept(true)}>Resume draft</button>
+				<button class="secondary" type="button" onclick={() => confirmNew = true}>New draft</button>
+				<ConfirmNewDraft open={confirmNew} onKeep={() => confirmNew = false} onConfirm={() => { confirmNew = false; void accept(false); }} />
 			{:else}
-				<button class="primary" type="button" onclick={() => void accept(false)}>Draft your team</button>
+				<button class="primary" type="button" onclick={() => void accept(false)}>Start draft</button>
 			{/if}
-			<a class="see-season" href="/r/{data.replayId}">See their season</a>
+			<a class="see-season" href="/r/{data.replayId}">Watch season replay</a>
 		</div>
 		{#if notice}<p class="notice" role="status">{notice}</p>{/if}
 	{:else}
 		<h1>Challenge not found</h1>
 		<p class="lede muted">This challenge link has expired or was made with an older version of the game.</p>
-		<div class="actions"><a class="button primary" href="/classic?new=1">Start a draft</a></div>
+		<div class="actions"><a class="button primary" href="/">Go to Play</a></div>
 	{/if}
 </main>
 

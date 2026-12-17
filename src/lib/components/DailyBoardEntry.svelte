@@ -15,6 +15,7 @@
 	let error = $state('');
 
 	const count = (value: number) => value.toLocaleString('en-US');
+	const mode = $derived(standings.kind === 'event' ? 'Event' : 'Daily');
 	const place = $derived(standings.entry ? standings.board.findIndex(row => row.entry === standings.entry) + 1 : 0);
 	const waiting = $derived(!place && !standings.final && standings.standing.rank <= BOARD_SIZE);
 	const percentile = $derived(standings.standing.total > 1 ? placeLabel(standings.standing) : 'First run');
@@ -44,41 +45,20 @@
 			else pips.push('empty');
 		}
 
-		// Provisional, pace-projected, or official standing badge + compact gap readout.
-		let rankBadge: { label: string; kind: 'official' | 'provisional' | 'pace' } | null = null;
-		let detail = '';
-		if (m.ranked && m.place !== null) {
-			rankBadge = { label: `#${m.place}`, kind: 'official' };
-			if (!m.ahead) detail = `${count(m.wins)} W · Leading`;
-			else {
-				const diff = m.ahead.wins - m.wins;
-				detail = diff === 0 ? `${count(m.wins)} W · Tied #${m.ahead.place}` : `${count(m.wins)} W · ${diff} W off #${m.ahead.place}`;
-			}
-		} else if (m.place !== null) {
-			rankBadge = m.preliminary
-				? { label: `Prov #${m.place}`, kind: 'provisional' }
-				: { label: `Pace #${m.place}`, kind: 'pace' };
-			if (m.preliminary) {
-				if (!m.ahead) detail = `Leading · ${remaining} to rank`;
-				else {
-					const diff = m.ahead.wins - m.wins;
-					detail = `${diff === 0 ? `Tied #${m.ahead.place}` : `${diff} W off #${m.ahead.place}`} · ${remaining} to rank`;
-				}
-			} else {
-				detail = `${remaining} more to rank`;
-			}
-		} else {
-			detail = `${remaining} more to rank`;
+		const rank = m.place === null ? null : m.ranked ? `#${m.place}` : m.preliminary ? `Provisional #${m.place}` : `On pace for #${m.place}`;
+		let detail = `${remaining} more verified ${remaining === 1 ? 'run' : 'runs'} to rank`;
+		if (m.ranked) {
+			const gap = !m.ahead ? 'Leading' : m.ahead.wins === m.wins ? `Tied on wins with #${m.ahead.place}` : `${m.ahead.wins - m.wins} behind #${m.ahead.place}`;
+			detail = `${count(m.wins)} wins · ${gap}`;
 		}
-
-		return { pips, filled, remaining, checkingCount: checking.length, todayRank, rankBadge, detail };
+		return { pips, filled, checkingCount: checking.length, todayRank, rank, ranked: m.ranked, detail };
 	});
 
 	const REFUSALS: Record<NameRefusal, string> = {
 		length: 'Names are 3 to 20 characters.',
 		characters: 'Use letters, numbers, spaces and . \' _ - only.',
 		link: 'Names cannot look like a link or an email address.',
-		blocked: 'It matches a filtered word or the game’s or studio’s name.'
+		blocked: 'Choose a different name. This one is reserved or filtered.'
 	};
 
 	async function submit(event: SubmitEvent): Promise<void> {
@@ -92,17 +72,17 @@
 	}
 </script>
 
-<section class="ticket" aria-label="Today’s daily board">
+<section class="ticket" aria-label={`${mode} standings`}>
 	<a class="stub stub-top" href={`/daily/${standings.date}${standings.kind === 'event' ? '?kind=event' : ''}`}>
 		<div class="rank-col">
-			<span class="kicker">{standings.final ? 'Final field' : 'Today’s field'}</span>
+			<span class="kicker">{mode} · {standings.final ? 'Final' : 'Today'}</span>
 			<div class="rank-line">
 				{#if place}
 					<span class="rank">#{place}</span>
 					<span class="badge">{percentile}</span>
 				{:else if waiting}
 					<span class="rank">~#{standings.standing.rank}</span>
-					<span class="badge badge-wait">Verifying</span>
+					<span class="badge badge-wait">Awaiting verification</span>
 				{:else if standings.standing.total > 1}
 					<span class="rank rank-pct">{percentile}</span>
 				{:else}
@@ -117,11 +97,11 @@
 		<div class="spark-col">
 			{#if standings.total > 1}
 				<div class="spark-box" aria-hidden="true">
-					<WinChart distribution={standings.distribution} wins={standings.wins} subject="Daily runs" spark />
+					<WinChart distribution={standings.distribution} wins={standings.wins} subject={`${mode} runs`} spark />
 					<span class="wins-tag">{standings.wins} W</span>
 				</div>
 			{/if}
-			<span class="cta">Leaderboard <span aria-hidden="true">›</span></span>
+			<span class="cta">{mode} leaderboard <span aria-hidden="true">›</span></span>
 		</div>
 	</a>
 
@@ -151,13 +131,11 @@
 			</div>
 
 			<div class="month-foot">
-				{#if monthCard.rankBadge}
-					<span class="prov-pill" class:official={monthCard.rankBadge.kind === 'official'} class:provisional={monthCard.rankBadge.kind !== 'official'}>
-						{monthCard.rankBadge.label}
-					</span>
+				{#if monthCard.rank}
+					<span class="prov-pill" class:official={monthCard.ranked} class:provisional={!monthCard.ranked}>{monthCard.rank}</span>
 				{/if}
 				<span class="month-detail">{monthCard.detail}</span>
-				<span class="cta">Card <span aria-hidden="true">›</span></span>
+				<span class="cta">Standings <span aria-hidden="true">›</span></span>
 			</div>
 		</a>
 	{/if}
@@ -171,7 +149,7 @@
 					maxlength="20"
 					autocomplete="nickname"
 					spellcheck="false"
-					placeholder="Add board name (optional)…"
+					placeholder="Anonymous"
 					bind:value={draft}
 					disabled={busy}
 					aria-invalid={standings.nameRefusal ? 'true' : undefined}
@@ -182,7 +160,7 @@
 			{#if error}
 				<p id="board-name-note" class="field-error" role="alert">{error}</p>
 			{:else if standings.nameRefusal}
-				<p id="board-name-note" class="field-error" role="alert">That name was not accepted: {REFUSALS[standings.nameRefusal]} Your run is listed as Anonymous until another is. <a href="/conduct">Name rules</a></p>
+				<p id="board-name-note" class="field-error" role="alert">{REFUSALS[standings.nameRefusal]} You’re still listed as Anonymous. <a href="/conduct">Name rules</a></p>
 			{/if}
 		</form>
 	{/if}
@@ -239,6 +217,8 @@
 		white-space: nowrap;
 	}
 	.badge-wait {
+		white-space: normal;
+		overflow-wrap: anywhere;
 		background: color-mix(in oklch, var(--accent) 18%, var(--background));
 		border: 1px solid color-mix(in oklch, var(--accent) 45%, transparent);
 		color: var(--accent);
@@ -337,6 +317,7 @@
 
 	.month-foot {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
 		min-width: 0;
@@ -366,11 +347,8 @@
 		flex: 1 1 auto;
 		min-width: 0;
 		color: var(--muted);
-		font-size: 11.5px;
+		font-size: var(--text-xs);
 		font-weight: 600;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 
 	.name-claim {
@@ -384,7 +362,7 @@
 	.name-row input {
 		flex: 1 1 auto;
 		min-width: 0;
-		height: 36px;
+		min-height: 2.75rem;
 		padding: 0 10px;
 		border: 1px solid var(--border);
 		border-radius: 8px;
@@ -394,7 +372,7 @@
 	}
 	.name-row button {
 		flex: none;
-		height: 36px;
+		min-height: 2.75rem;
 		padding: 0 12px;
 		border: 0;
 		border-radius: 8px;

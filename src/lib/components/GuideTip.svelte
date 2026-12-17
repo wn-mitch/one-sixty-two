@@ -2,12 +2,7 @@
 	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import { guide, GUIDE_STEPS, type GuideStep } from '../game/guide.svelte.ts';
 
-	/**
-	 * A first-season callout pointing at what it explains. It floats beside its anchor (below it when
-	 * there is room, else above) without covering it, and shows only when its step is the earliest one on
-	 * screen. Tapping the anchor, Got it, or leaving the moment (unmounting) counts as seen; a reload
-	 * mid-moment shows it again. Without an anchor on screen it docks at the bottom of the viewport.
-	 */
+	/** Tips about a whole screen stay in the page. Only a specific target gets a floating callout. */
 	let { step, text, anchor, extra }: {
 		step: GuideStep;
 		text: string;
@@ -28,23 +23,27 @@
 	const MARGIN = 12;
 	let callout = $state<HTMLElement>();
 	let place = $state<{ top: number; left: number; arrow: number; above: boolean } | null>(null);
-	/** An open dialog or sheet covers the page, so the callout waits behind it rather than floating over it. */
-	let covered = $state(false);
+	let coversFocus = $state(false);
 
 	/** Moves the callout to the document body so no clipping or stacking context of its anchor's ancestors hides it. */
 	function portal(node: HTMLElement) {
+		if (!anchor) return;
 		document.body.append(node);
 		return { destroy: () => node.remove() };
 	}
 
 	$effect(() => {
-		if (!shown || !callout) return;
+		if (!shown || !callout || !anchor) return;
 		let frame = 0;
 		let target: HTMLElement | null = null;
 		const seen = () => guide.done(step);
 		const measure = () => {
-			const dialog = !!document.querySelector('dialog[open]');
-			if (dialog !== covered) covered = dialog;
+			const focus = document.activeElement;
+			if (callout && focus?.matches(':focus-visible') && !callout.contains(focus)) {
+				const box = focus.getBoundingClientRect();
+				const tip = callout.getBoundingClientRect();
+				coversFocus = tip.left < box.right && box.left < tip.right && tip.top < box.bottom && box.top < tip.bottom;
+			} else coversFocus = false;
 			const element = anchor?.() ?? null;
 			if (element !== target) {
 				target?.removeEventListener('click', seen);
@@ -61,7 +60,7 @@
 			const height = callout.offsetHeight;
 			const viewport = document.documentElement.clientWidth;
 			const below = innerHeight - rect.bottom;
-			const above = below < height + GAP + MARGIN && rect.top > below;
+			const above = below < height + GAP + MARGIN && rect.top > below && scrollY + rect.top >= height + GAP + MARGIN;
 			const center = rect.left + rect.width / 2;
 			const left = Math.min(Math.max(center - width / 2, MARGIN), Math.max(MARGIN, viewport - width - MARGIN));
 			const next = {
@@ -83,9 +82,10 @@
 		use:portal
 		bind:this={callout}
 		class="guide-tip"
-		class:docked={!place}
+		class:inline={!anchor}
+		class:docked={anchor && !place}
 		class:above={place?.above}
-		class:covered
+		class:covered={coversFocus}
 		style:top={place ? `${place.top}px` : null}
 		style:left={place ? `${place.left}px` : null}
 		style:--arrow={place ? `${place.arrow}px` : null}
@@ -93,7 +93,7 @@
 		data-guide-step={step}
 	>
 		<p class="guide-step" aria-hidden="true">Tip {guide.stepNumber(step)} of {GUIDE_STEPS.length}</p>
-		<p role="status">{text}{#if extra}{' '}{@render extra()}{/if}</p>
+		<p class="message" role="status">{text}{#if extra}{' '}{@render extra()}{/if}</p>
 		<div class="guide-actions">
 			<button type="button" class="quiet" onclick={() => guide.done(step)}>Got it</button>
 			<button type="button" class="quiet skip" onclick={() => guide.skip()}>Skip guidance</button>
@@ -133,14 +133,36 @@
 	}
 	.guide-tip.above::before { top: auto; bottom: -7px; transform: rotate(225deg); }
 	.guide-tip.docked { position: fixed; left: 50%; bottom: max(var(--space-4), env(safe-area-inset-bottom)); translate: -50% 0; }
-	.guide-tip.docked::before { display: none; }
-	.guide-tip.covered { visibility: hidden; }
+	.guide-tip.docked::before, .guide-tip.inline::before { display: none; }
+	:global(body:has(dialog[open])) .guide-tip, .guide-tip.covered { visibility: hidden; }
 	.guide-step { margin: 0 0 var(--space-1); color: var(--accent); font-size: var(--text-xs); font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
 	.guide-tip p:not(.guide-step) { margin: 0; line-height: 1.45; }
 	.guide-tip p :global(a) { color: var(--accent); font-weight: 650; }
 	.guide-actions { display: flex; justify-content: flex-end; gap: var(--space-1); }
 	.guide-actions button { min-height: 2.75rem; padding-inline: var(--space-3); font-size: var(--text-sm); }
 	.skip { color: var(--muted); }
+	.guide-tip.inline {
+		position: static;
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		column-gap: var(--space-3);
+		width: auto;
+		padding: 0;
+		border: 0;
+		border-block: 1px solid var(--border);
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+		pointer-events: auto;
+	}
+	.inline .guide-step { margin: 0; }
+	.inline .message { padding-block: var(--space-2); }
+	.inline .guide-actions button { padding-inline: var(--space-2); }
+	@media (max-width: 48rem) {
+		.guide-tip.inline { grid-template-columns: 1fr auto; }
+		.inline .message { grid-column: 1 / -1; grid-row: 1; padding-bottom: 0; }
+	}
 	@keyframes guide-in { from { opacity: 0; } }
 	:global([data-motion='off']) .guide-tip { animation: none; }
 	@media (prefers-reduced-motion: reduce) { .guide-tip { animation: none; } }

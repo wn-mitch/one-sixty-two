@@ -131,7 +131,7 @@ test('lineup uses the site menu and canceling New draft preserves the roster and
  await expect(menu).toHaveCount(1);
  await menu.click();
  await page.getByRole('button', { name: 'New draft', exact: true }).click();
- const confirmation = page.getByRole('dialog', { name: 'Leave this roster behind?' });
+ const confirmation = page.getByRole('dialog', { name: 'Discard your current draft?' });
  await expect(confirmation).toBeVisible();
  await page.keyboard.press('Escape');
  await expect(confirmation).toBeHidden();
@@ -173,8 +173,8 @@ test('a challenge link opens a challenge card, binds the next draft, and offers 
  await page.goto(`/c/${id}`);
  // The challenge card renders after its manifest and replay load, which can take seconds under a busy suite.
  await expect(page.getByRole('heading', { level: 1, name: `Beat ${wins}–${losses}` })).toBeVisible({ timeout: 30_000 });
- await expect(page.getByRole('link', { name: 'See their season', exact: true })).toHaveAttribute('href', `/r/${id}`);
- await page.getByRole('button', { name: 'Draft your team', exact: true }).click();
+ await expect(page.getByRole('link', { name: 'Watch season replay', exact: true })).toHaveAttribute('href', `/r/${id}`);
+ await page.getByRole('button', { name: 'Start draft', exact: true }).click();
  await expect(page.getByRole('heading', { name: 'Choose your home stadium', exact: true })).toBeVisible();
  const bound = {
   challenge: await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), CHALLENGE_KEY),
@@ -187,12 +187,12 @@ test('a challenge link opens a challenge card, binds the next draft, and offers 
  await writeDeviceDraft(page, JSON.stringify({ ...answer, phase: 'lineup' }));
  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [CHALLENGE_KEY, JSON.stringify({ ...bound.challenge, seed: answer.seed })]);
  await page.goto('/');
- await page.getByRole('button', { name: 'Resume my team', exact: true }).click();
+ await page.getByRole('button', { name: 'Resume draft', exact: true }).click();
  await page.getByRole('button', { name: 'Simulate 162 games', exact: true }).click();
  const offer = page.getByRole('complementary', { name: /They went/ });
  await expect(offer).toBeVisible({ timeout: 60000 });
  await expect(offer).toContainText(`They went ${wins}–${losses}.`);
- const play = offer.getByRole('link', { name: 'Play the best-of-five', exact: true });
+ const play = offer.getByRole('link', { name: 'Play best-of-five', exact: true });
  const href = await play.getAttribute('href');
  const params = new URLSearchParams(new URL(href!, origin).hash.slice(1));
  expect(params.get('b')).toBe(`/r/${id}`);
@@ -210,9 +210,13 @@ test('a draft in progress can answer the challenge instead of being replaced', a
   if (!localStorage.getItem(key)) localStorage.setItem(key, value);
  }, { key: STORAGE_KEY, value: JSON.stringify({ ...current, phase: 'draft' }) });
  await page.goto(`/c/${id}`);
- await expect(page.getByText(`You have a draft in progress · 0 of ${SLOTS.length} picked`)).toBeVisible();
- await expect(page.getByRole('button', { name: 'Draft your team', exact: true })).toHaveCount(0);
- await page.getByRole('button', { name: 'Answer with my current draft', exact: true }).click();
+ await expect(page.getByRole('button', { name: 'Resume draft' })).toHaveAccessibleDescription(`Classic · 0 of ${SLOTS.length} picked`);
+ await page.getByRole('button', { name: 'New draft', exact: true }).click();
+ await page.getByRole('dialog', { name: 'Discard your current draft?' }).getByRole('button', { name: 'Keep draft' }).click();
+ await expect(page.getByRole('button', { name: 'New draft', exact: true })).toBeFocused();
+ expect(await page.evaluate(key => localStorage.getItem(key), CHALLENGE_KEY)).toBeNull();
+ await expect(page.getByRole('button', { name: 'Start draft', exact: true })).toHaveCount(0);
+ await page.getByRole('button', { name: 'Resume draft', exact: true }).click();
  // It resumes straight into the same draft rather than replacing it.
  await expectPool(page);
  const stored = {
@@ -234,13 +238,13 @@ test('a daily challenge starts today’s daily and leaves a Classic draft in pro
  }, { key: STORAGE_KEY, value: JSON.stringify({ ...classic, phase: 'draft' }) });
  await page.goto(`/c/${id}`);
  await expect(page.getByRole('heading', { level: 1, name: `Beat ${publication.record.wins}–${publication.record.losses}` })).toBeVisible({ timeout: 30_000 });
- await expect(page.getByText('They played today’s daily.')).toBeVisible();
- await expect(page.getByRole('button', { name: 'Answer with my current draft', exact: true })).toHaveCount(0);
- await expect(page.getByRole('button', { name: 'Draft your team', exact: true })).toHaveCount(0);
- await page.getByRole('button', { name: 'Play today’s daily', exact: true }).click();
+ await expect(page.getByText(/Use today’s daily attempt/)).toBeVisible();
+ await expect(page.getByRole('button', { name: 'Resume draft', exact: true })).toHaveCount(0);
+ await expect(page.getByRole('button', { name: 'Start draft', exact: true })).toHaveCount(0);
+ await page.getByRole('button', { name: 'Open daily', exact: true }).click();
  await expect(page).toHaveURL(/\/daily(\?|$)/);
  await page.getByRole('button', { name: 'Stay anonymous', exact: true }).click();
- await expect(page.getByRole('button', { name: 'Roll next franchise', exact: true })).toBeFocused();
+ await expect(page.getByRole('button', { name: 'Open next pack', exact: true })).toBeFocused();
 
  const date = dailyDate();
  const [run] = await deviceRows(page, 'SELECT json FROM daily_runs WHERE date = ?', [date]);
@@ -250,8 +254,8 @@ test('a daily challenge starts today’s daily and leaves a Classic draft in pro
  expect((await deviceDraft(page)).seed).toBe(classic.seed);
 });
 
-test('a challenge link without a published season says so and still starts a draft', async ({ page }) => {
+test('a missing challenge returns to Play without forcing a new draft', async ({ page }) => {
  await page.goto('/c/aaaaaaaaaaaaaaaaaaaaaa');
  await expect(page.getByRole('heading', { level: 1, name: 'Challenge not found' })).toBeVisible();
- await expect(page.getByRole('link', { name: 'Start a draft', exact: true })).toHaveAttribute('href', '/classic?new=1');
+ await expect(page.getByRole('link', { name: 'Go to Play', exact: true })).toHaveAttribute('href', '/');
 });

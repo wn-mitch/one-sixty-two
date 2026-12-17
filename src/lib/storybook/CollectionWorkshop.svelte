@@ -1,6 +1,6 @@
 <script module lang="ts">
 	export interface CollectionWorkshopProps {
-		initial?: 'binder' | 'empty' | 'blocked';
+		initial?: 'binder' | 'empty' | 'blocked' | 'filtered';
 	}
 </script>
 
@@ -10,15 +10,19 @@
 	import Page from '#lib/components/Page.svelte';
 	import { SITE_ORIGIN } from '#lib/share/site-preview.ts';
 	import { createCardViewModel, type CardViewModel } from '#lib/cards/view-model.ts';
-	import type { CollectedCard } from '#lib/collection/collection.ts';
+	import { collectionCount, type CollectedCard } from '#lib/collection/collection.ts';
 	import { seasonStickers, STICKER_BY_KIND, STICKER_SPOTS, type StickerFamily } from '#lib/collection/stickers.ts';
-	import { STORAGE_NOTICE } from '#lib/game/library.ts';
+	import { READ_SAVES_NOTICE } from '#lib/storage/db.ts';
+	import { setGameOrigin } from '#lib/components/game-link.ts';
 	import type { Manifest } from '#lib/game/types.ts';
 	import { exampleBullpen } from './fixtures.ts';
 	import { getExampleSeries } from './series-fixtures.ts';
 	import StoryFrame from './StoryFrame.svelte';
 
 	let { initial = 'binder' }: CollectionWorkshopProps = $props();
+	setGameOrigin(SITE_ORIGIN);
+	let query = $state('');
+	let notice = $state<string | null>(null);
 	let saved: CollectedCard[] = [];
 	let cards = $state.raw<CollectedCard[]>([]);
 	let views = $state.raw<ReadonlyMap<string, CardViewModel>>(new Map());
@@ -28,8 +32,10 @@
 	let error = $state('');
 
 	function reset(): void {
-		cards = initial === 'binder' ? saved : [];
-		status = initial === 'blocked' ? STORAGE_NOTICE : '';
+		cards = initial === 'binder' || initial === 'filtered' ? saved : [];
+		query = initial === 'filtered' ? 'Missing player' : '';
+		notice = initial === 'blocked' ? READ_SAVES_NOTICE : null;
+		status = '';
 	}
 
 	/** Edits change only this story's copy. */
@@ -81,7 +87,7 @@
 </script>
 
 <StoryFrame onReset={reset} wide fixtureNotice="Cards from two synthetic clubs played through a real season each. Sticker edits stay in this story and are never saved.">
-	<Page title="Collection" meta={cards.length ? `${cards.length.toLocaleString('en-US')} ${cards.length === 1 ? 'card' : 'cards'}` : undefined}>
+	<Page title="Collection" meta={loading || error ? undefined : collectionCount(cards.length)}>
 		{#snippet actions()}
 			<a class="button secondary" href="{SITE_ORIGIN}/factory" target="_blank" rel="noreferrer">Card factory<span class="sr-only"> (opens the game in a new tab)</span></a>
 		{/snippet}
@@ -90,7 +96,8 @@
 		{:else if error}
 			<p class="error" role="alert">{error}</p>
 		{:else}
-			<CollectionBinder {cards} {views} candidates={catalog.candidates} franchises={catalog.franchises} {status}
+			<CollectionBinder {cards} {views} candidates={catalog.candidates} franchises={catalog.franchises} {status} bind:query
+				{notice} onReload={() => { notice = null; cards = saved; }}
 				onMove={(seasonId, family, x, y) => update(seasonId, family, sticker => ({ ...sticker, x, y }))}
 				onHide={(seasonId, family, hidden) => update(seasonId, family, sticker => ({ ...sticker, hidden }))} />
 		{/if}

@@ -15,6 +15,8 @@
 	import LibraryRecords from './library/LibraryRecords.svelte';
 	import LibraryTeam from './library/LibraryTeam.svelte';
 	import LibraryTile from './library/LibraryTile.svelte';
+	import LibraryState from './library/LibraryState.svelte';
+	import ChoiceGroup from './ChoiceGroup.svelte';
 
 	interface Props {
 		entries: readonly LibraryView[];
@@ -23,26 +25,30 @@
 		profiles: ReadonlyMap<string, readonly Profile[]>;
 		manifest: Manifest | null;
 		status: string;
+		notice: string | null;
+		onReload: () => void;
 		onCopy: (entry: LibraryView) => void;
 		onRename: (entry: LibraryView, nickname: string) => void;
 		onDelete: (entry: LibraryView) => void;
 		/** Opens replay-link setup, prefilled with the currently selected saved clubs. */
-		onReplay?: (selected: readonly LibraryView[]) => void;
+		onReplay: (selected: readonly LibraryView[]) => void;
 		/** Clubs selected on first render; one shows that club, two compare them. */
 		initialSelection?: readonly string[];
+		returnToReplay?: boolean;
 	}
-	let { entries, history, profiles, manifest, status, onCopy, onRename, onDelete, onReplay, initialSelection = [] }: Props = $props();
+	let { entries, history, profiles, manifest, status, notice, onReload, onCopy, onRename, onDelete, onReplay, initialSelection = [], returnToReplay = false }: Props = $props();
 	$effect(() => { if (status) toasts.show(status, { id: 'library', tone: /unavailable|could not|blocked|full/i.test(status) ? 'error' : 'info' }); });
 
 	let sort = $state<'wins' | 'date'>('wins');
 	let groupByGrade = $state(false);
-	let headToHead = $state(untrack(() => new Set(initialSelection).size >= 2));
 	let chosen = $state<string[]>(untrack(() => [...new Set(initialSelection)].slice(0, 2)));
+	let headToHead = $state(untrack(() => returnToReplay || chosen.length === 2));
 	let panel = $state<HTMLElement>();
 	let media = $state.raw<MediaManifest | null>(null);
 	let mediaStatus = $state<CardMediaStatus>('loading');
 
 	onMount(() => {
+		if (returnToReplay) document.getElementById('open-replay-setup')?.focus();
 		let live = true;
 		loadMedia().then(value => { if (live) { media = value; mediaStatus = 'ready'; } }).catch(() => { if (live) mediaStatus = 'unavailable'; });
 		return () => { live = false; };
@@ -130,29 +136,20 @@
 {/snippet}
 
 <div class="library">
-	<div class="toolbar">
-		{#if sorted.length}
-			<div class="toggle" role="group" aria-label="Sort clubs">
-				<button type="button" aria-pressed={sort === 'wins'} onclick={() => sort = 'wins'}>Most wins</button>
-				<button type="button" aria-pressed={sort === 'date'} onclick={() => sort = 'date'}>Most recent</button>
-			</div>
+	{#if !sorted.length}
+		<LibraryState kind="teams" {notice} {onReload} onReplay={() => onReplay([])} />
+	{:else}
+		{#if notice}<p class="notice" role="status">{notice}</p>{/if}
+		<div class="toolbar">
+			<ChoiceGroup label="Sort teams" options={[{ value: 'wins', label: 'Most wins' }, { value: 'date', label: 'Most recent' }] as const}
+				value={sort} onChoose={value => sort = value} />
 			<button type="button" class="group-toggle" aria-pressed={groupByGrade} onclick={() => groupByGrade = !groupByGrade}>Group by grade</button>
 			<button type="button" class="head-to-head-toggle" aria-pressed={headToHead} onclick={toggleHeadToHead}>Head-to-head</button>
-		{/if}
-		{#if onReplay && (headToHead || !sorted.length)}
-			<button type="button" class="replay" onclick={() => onReplay?.(selected)}>Use a replay link</button>
-		{/if}
-		{#if sorted.length}<p class="hint" aria-live="polite">{selectionHint}</p>{/if}
-	</div>
-
-	{#if !sorted.length}
-		<div class="empty">
-			<h2>No teams yet</h2>
-			<p class="muted">Finish a season and your team appears here.</p>
-			<a class="button primary" href="/?build=1">Build my team</a>
-			{#if onReplay}<p class="muted">You can still play head-to-head with two replay links.</p>{/if}
+			{#if headToHead}
+				<button type="button" class="replay" id="open-replay-setup" onclick={() => onReplay(selected)}>Use a replay link</button>
+			{/if}
+			<p class="hint" aria-live="polite">{selectionHint}</p>
 		</div>
-	{:else}
 		<div class="columns">
 			<div class="gallery">
 				{#if dailies.length}
@@ -170,12 +167,12 @@
 								{#if group.grade}<GradeBadge grade={group.grade} />{:else}Ungraded{/if}
 								<span class="count" aria-label={`${group.clubs.length} teams`}>{group.clubs.length}</span>
 							</h2>
-							{@render tiles(group.clubs, `${group.grade ?? 'Ungraded'} clubs`)}
+							{@render tiles(group.clubs, `${group.grade ?? 'Ungraded'} teams`)}
 						</section>
 					{/each}
 				{:else}
 					{#if dailies.length}<h2 class="clubs-heading">Teams</h2>{/if}
-					{@render tiles(clubs, 'Saved clubs')}
+					{@render tiles(clubs, 'Saved teams')}
 				{/if}
 			</div>
 			<div class="panel" class:leader-panel={selected.length === 0} bind:this={panel}>
@@ -212,17 +209,11 @@
 <style>
 	.library { display: grid; gap: var(--space-3); min-width: 0; }
 	.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
-	.toggle { display: inline-flex; max-width: 100%; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
-	.toggle button, .group-toggle, .head-to-head-toggle, .replay { min-height: 2.75rem; padding: .25rem .9rem; border-radius: 999px; font-size: var(--text-sm); }
-	.toggle button { border: 0; background: transparent; color: var(--muted); }
-	.toggle button[aria-pressed='true'] { background: var(--surface-raised); color: var(--text); box-shadow: 0 1px 0 color-mix(in oklch, var(--text) 12%, transparent); }
+	.group-toggle, .head-to-head-toggle, .replay { min-height: 2.75rem; padding: .25rem .9rem; border-radius: 999px; font-size: var(--text-sm); }
 	.group-toggle, .head-to-head-toggle { border: 1px solid var(--border); background: transparent; color: var(--muted); }
 	.group-toggle[aria-pressed='true'], .head-to-head-toggle[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in oklch, var(--accent) 10%, transparent); color: var(--accent); }
 	.replay { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 	.hint { flex: 1 1 15rem; margin: 0; color: var(--muted); font-size: var(--text-xs); }
-	.empty { display: grid; justify-items: start; gap: var(--space-3); }
-	.empty h2 { margin: 0; }
-	.empty p { margin: 0; }
 	.columns { display: grid; gap: var(--space-6); align-items: start; min-width: 0; }
 	.gallery { display: grid; gap: var(--space-6); min-width: 0; }
 	.grade-group, .dailies { display: grid; gap: var(--space-3); min-width: 0; scroll-margin-top: var(--space-4); }

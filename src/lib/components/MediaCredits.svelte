@@ -69,11 +69,15 @@
 </script>
 
 <div class="image-credits" aria-busy={loading}>
- <p>Remainder cards use the closest available reviewed team photo from the same franchise. The label gives the photo’s actual date; a group photo does not identify the simulated relief-pool members.</p>
- <p>Reviewed portraits prefer an MLB playing photo from the card’s decade, then another MLB playing photo, a minor-league photo, another baseball playing uniform, and finally a later coaching or old-timers uniform. Within each group, the nearest evidenced date wins, followed by the matching team and image quality. Approximate and unknown dates are labelled. Previously published career photos remain available while their uniform classifications are reviewed.</p>
- <p>Atmosphere photographs are context only. Stadium cards show a photo of each franchise's current park, sometimes taken before later renovations or renaming; photos never affect the simulation. Marks without a verified historical year range are labelled as current franchise marks.</p>
- <p>Image copyright licences are separate from the statistical-data licence and do not grant trademark, privacy, publicity, or likeness rights. All club marks identify actual franchises in this game and its season share images. Some reviewed marks rely on an asserted fair-use basis; their copyright disclosure is not a reuse licence or established permission. This game is not affiliated with or endorsed by the clubs or league.</p>
- <p>Display files are auto-oriented, stripped of metadata, resized, and re-encoded as WebP. Portraits may be cropped to fit the layout. Source files, creator credits, licences or rights disclosures, and available evidence are linked below. Portraits and atmosphere photographs require documented reusable sources.</p>
+ <p>Each image links to its source, credit and licence or rights notice. The data licence doesn’t cover images. Image licences don’t grant trademark, privacy, publicity or likeness rights.</p>
+ <p>We use club marks to identify teams in the game and shared images. We claim fair use for some marks. That doesn’t give you permission to reuse them. The game has no affiliation with or endorsement from the clubs or league.</p>
+ <details>
+  <summary>How we choose and edit photos</summary>
+  <p>We use portraits and background photos with documented reuse rights. Photos don’t affect play. Stadium cards show the current park, sometimes before a renovation or name change. We label marks with no verified dates as current.</p>
+  <p>For portraits we prefer an MLB playing photo from the card’s decade, then another MLB photo, a minor league photo, another playing uniform or a coaching or old-timers uniform. We break ties by date, team and quality. We label uncertain dates and keep earlier photos available during uniform review.</p>
+  <p>Remainder cards use the closest reviewed team photo from that franchise. The date belongs to the photo. The people pictured aren’t necessarily the simulated relievers.</p>
+  <p>We rotate, resize and convert photos to WebP, remove metadata and sometimes crop portraits.</p>
+ </details>
  {#if loading}
   <p class="muted" role="status">Loading image provenance…</p>
  {:else if error}
@@ -116,6 +120,9 @@
 
 <style>
  .image-credits { min-width: 0; }
+ .image-credits > p + p, details { margin-top: var(--space-3); }
+ summary { font-weight: 650; }
+ details p { margin-bottom: var(--space-3); }
  .coverage { font-weight: 650; }
  label { display: block; margin: 1.5rem 0 .5rem; font-weight: 650; }
  input { width: 100%; }

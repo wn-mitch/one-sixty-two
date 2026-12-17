@@ -39,23 +39,27 @@ async function expectFinalRecord(page: Page, result: ExampleSeason['result']): P
 test.describe('application workshop stories', () => {
 	test('starts or resumes a draft, and reset restores the welcome state', async ({ page }) => {
 		await openStory(page, 'application-welcome--start');
-		await page.getByRole('button', { name: /build my team/i }).click();
-		await expect(page.locator('.draft-board')).toBeVisible();
-		await expect(page.locator('.picked-count')).toContainText('0');
+		await expect(page.locator('.welcome button.primary')).toHaveAccessibleName('Start draft');
+		await page.getByRole('button', { name: 'Start draft' }).click();
+		await expect(page.getByRole('region', { name: 'Choose your home stadium' })).toBeVisible();
 		await page.getByRole('button', { name: 'Reset story', exact: true }).click();
 		await expect(page.getByRole('heading', { name: /can you go/i })).toBeVisible();
 
 		await openStory(page, 'application-welcome--resume-available');
-		await page.getByRole('button', { name: /resume my team/i }).click();
+		const resume = page.getByRole('button', { name: 'Resume draft' });
+		await expect(resume).toHaveAccessibleDescription('Classic 6 of 16 picked');
+		await page.getByRole('button', { name: 'New draft' }).click();
+		await page.getByRole('button', { name: 'Keep draft' }).click();
+		await resume.click();
 		await expect(page.locator('.draft-board')).toBeVisible();
 		await expect(page.locator('.picked-count')).toContainText('6');
 		await page.getByRole('button', { name: 'Reset story', exact: true }).click();
-		await expect(page.getByRole('button', { name: /resume my team/i })).toBeVisible();
+		await expect(resume).toBeVisible();
 	});
 
 	test('keeps welcome actions unavailable while its data is loading', async ({ page }) => {
 		await openStory(page, 'application-welcome--loading');
-		await expect(page.getByRole('button', { name: /build my team/i })).toBeDisabled();
+		await expect(page.getByRole('button', { name: 'Start draft' })).toBeDisabled();
 		await expect(page.getByRole('status')).toBeVisible();
 	});
 
@@ -325,9 +329,35 @@ test.describe('application workshop stories', () => {
 		await expect(lastGame.locator('tbody th').first()).toBeVisible();
 	});
 
+	test('keeps a manual copy selectable until a new outcome replaces it', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 720 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await openStory(page, 'patterns-feedback--action-outcomes');
+		const trigger = page.getByRole('button', { name: 'Clipboard blocked' });
+		const before = await trigger.boundingBox();
+		await trigger.click();
+		const link = page.getByRole('textbox', { name: 'Challenge link' });
+		await expect(link).toBeInViewport({ ratio: 1 });
+		await link.click();
+		expect(await link.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!))).toMatch(/^https:\/\//);
+		expect(await trigger.boundingBox()).toEqual(before);
+		await page.getByRole('button', { name: 'Copy succeeds' }).click();
+		await expect(page.locator('[data-toast]')).toHaveText(['Challenge link copied.']);
+		await expect(link).toHaveCount(0);
+	});
+
+	test('returns to the invalid replay without announcing a second error', async ({ page }) => {
+		await openStory(page, 'modes-head-to-head--link-errors');
+		await page.getByRole('button', { name: 'Use Team B replay' }).click();
+		const input = page.getByLabel('Team B replay link');
+		await expect(input).toBeFocused();
+		await expect(input).toHaveAccessibleDescription(/example replay link/);
+		await expect(page.locator('[data-toast]')).toHaveCount(0);
+	});
+
 	test('shows publication and publishing failure states', async ({ page }) => {
 		await openStory(page, 'results-season--share-link');
-		await expect(page.locator('#published-share-link')).toHaveValue(/example\.invalid/);
+		await expect(page.getByRole('textbox', { name: 'Challenge link' })).toHaveValue(/example\.invalid/);
 		await expect(page.locator('[data-toast]')).toContainText(/no upload/i);
 		await openStory(page, 'results-season--share-unavailable');
 		await expect(page.locator('[data-toast].error')).toContainText(/unavailable/i);

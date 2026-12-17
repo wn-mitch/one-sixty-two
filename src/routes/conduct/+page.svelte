@@ -1,3 +1,7 @@
+<script lang="ts">
+	import ReadingPage from '#lib/components/ReadingPage.svelte';
+</script>
+
 <svelte:head>
 	<title>Board names | 162-0</title>
 	<meta name="description" content="Rules for names on the 162-0 daily board, how reports work, and how to ask about a hidden name." />
@@ -8,30 +12,21 @@
 	<meta property="og:description" content="Rules for names on the 162-0 daily board, how reports work, and how to ask about a hidden name." />
 </svelte:head>
 
-<main class="conduct">
-	<header>
-		<h1>Board names</h1>
-		<p class="lede">A name is optional. It appears only next to your run on the daily board, and anyone can see it.</p>
-	</header>
+<ReadingPage title="Board names">
+	{#snippet intro()}
+		<p>Your name is optional and public. Use a nickname. Save it in Settings to use it on every Daily.</p>
+	{/snippet}
 
 	<section aria-labelledby="name-rules">
-		<h2 id="name-rules">What a name can be</h2>
-		<p>Names are 3 to 20 letters, digits, spaces and <code>. - ' _</code>. We refuse names that are profane, sexual, hateful, threatening, or about drugs; names that look like links or social handles; and names that pretend to be 162-0, its studio or staff, or a real person. Our filter is strict on purpose and sometimes refuses a harmless name. A refused name never costs you your run: it is listed as “Anonymous”, and you can try another name that day. A name saved in Settings goes with every daily you finish. Please do not use your real name.</p>
+		<h2 id="name-rules">Pick a nickname</h2>
+		<p>Use 3 to 20 characters: letters, digits, spaces or <code>. - ' _</code>.</p>
+		<p>No profanity, sexual content, hate, threats, drug references, links or social handles. Don’t impersonate a real person, the game, its studio or staff.</p>
+		<p>The filter sometimes blocks harmless names. Your run still counts as “Anonymous”. Try another name that day.</p>
 	</section>
 
 	<section aria-labelledby="reports">
 		<h2 id="reports">Reports and removal</h2>
-		<p>Anyone who finished the same daily can report a name. A reported name may be hidden while we review it. We can hide any name and can remove a device from the board and from everyone’s standings, without notice, if it breaks these rules or submits a record the game did not produce.</p>
-		<p>To ask about a hidden name, contact Alpaca Software from the link in the website footer and include the replay link.</p>
+		<p>Anyone who finished the same Daily can report a name. We may hide it during review. For rule violations or fake scores, we can remove a device from all standings without notice.</p>
+		<p>Was your name hidden? Email Alpaca Software through the footer link and include your replay link.</p>
 	</section>
-</main>
-
-<style>
-	.conduct { width: min(100%, 68ch); margin-inline: auto; padding: var(--space-8) 0 var(--space-16); }
-	header { padding-bottom: var(--space-6); }
-	h1 { font-size: var(--text-3xl); }
-	.lede { color: var(--muted); }
-	section { padding-block: var(--space-6); border-top: 1px solid var(--border); }
-	h2 { margin: 0 0 var(--space-4); font-size: var(--text-xl); }
-	p { margin: var(--space-3) 0 0; line-height: 1.65; overflow-wrap: anywhere; }
-</style>
+</ReadingPage>

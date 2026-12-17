@@ -2,7 +2,6 @@
  import { onMount, tick, untrack, type Snippet } from 'svelte';
  import { canReopenPacks, extraPackAllowance, extraPacksLeft, maxPacks, rollYears } from '../game/draft.ts';
  import type { BoardSource } from '../game/board-source.ts';
- import { draftRules } from '../game/rules.ts';
  import { isBustTheme } from '../game/themes.ts';
  import { HITTER_SLOTS, compareId, isJackpot, type Draft, type FieldSlot, type HitterSlot, type Manifest, type Profile } from '../game/types.ts';
  import { loadMedia } from '../media/client.ts';
@@ -187,11 +186,10 @@
  const shortName = (name: string) => name.split(' ').filter(part => !/^(Jr\.?|Sr\.?|II|III|IV)$/.test(part)).at(-1) ?? name;
  const selectedName = $derived(selectedProfile ? shortName(selectedProfile.displayName) : '');
  const pitcherOnly = $derived(destinations.length > 0 && destinations.every(slot => !HITTER_SLOTS.includes(slot as HitterSlot)));
- /** Explain only a missing destination; the chosen card and slot already identify a valid pick. */
  const placementGuide = $derived(!selectedProfile ? '' : !places.length
-  ? `No open spot fits ${selectedName}. Move a hitter on your field to make room, or cancel.`
-  : !pendingSlot ? `Tap ${pitcherOnly && !benchLegal ? 'a highlighted pitching spot' : benchLegal ? 'a highlighted spot or the bench' : 'a highlighted spot on the field'} for ${selectedName}, then Draft.`
-  : '');
+  ? `No open spot fits ${selectedName} in ${selectedProfile.year}. ${selectedProfile.primaryHitterSlot ? 'Move a hitter or pick another card.' : 'Pick another card.'}`
+  : pendingSlot ? `Draft locks in ${selectedProfile.displayName} (${selectedProfile.year}).`
+  : `Preview ${selectedName} at ${benchLegal ? 'a highlighted spot or on the bench' : pitcherOnly ? 'a highlighted pitching spot' : 'a highlighted spot'}.`);
  const extraLeft = $derived(draft ? extraPacksLeft(draft) : 0);
  let draftMenuOpen = $state(false);
  let draftMenuTrigger = $state<HTMLButtonElement>();
@@ -256,7 +254,7 @@
  function closeInspectionOnEscape(event: KeyboardEvent): void {
   if (event.key === 'Escape' && draftMenuOpen) { draftMenuOpen = false; return; }
   if (event.key !== 'Escape' || !inspectedSeasonId) return;
-  if (document.activeElement?.closest('.settings-dialog[open], .error-dialog[open]')) return;
+  if (document.activeElement?.closest('dialog[open]:not(.draft-sheet), .menu-panel')) return;
   preserveSheetCancel = true;
   event.preventDefault();
   event.stopPropagation();
@@ -285,7 +283,7 @@
   }
   if (!selectedProfile || busy) return;
   if (event.composedPath().some(node => node instanceof Element &&
-   node.matches('[data-app-settings], .site-menu, .draft-menu, .error-dialog, [data-candidate-card], [data-slot], [data-bench-open], [data-bench-season], [data-pool-load], .card-review, .field-footer, .sheet-footer, .sheet-header, .open-field'))) return;
+   node.matches('[data-app-settings], .site-menu, .draft-menu, dialog:not(.draft-sheet), [data-candidate-card], [data-slot], [data-bench-open], [data-bench-season], [data-pool-load], .card-review, .field-footer, .sheet-footer, .sheet-header, .open-field'))) return;
   clearTransient();
   sheetOpen = false;
  }
@@ -794,14 +792,14 @@
 {#snippet fieldFooter()}
  {#if movingSeasonId}
   <div class="move-controls">
-   {#if cardsWide && movingProfile}<p><strong>Moving {movingProfile.displayName} · {movingProfile.year}</strong></p>{/if}
+   <p aria-live="polite">{#if cardsWide && movingProfile}<strong>{movingProfile.displayName} · {movingProfile.year}</strong><br />{/if}{moveTargets.length ? 'Choose a highlighted spot to move or swap immediately.' : 'No legal moves or swaps.'}</p>
    <button type="button" class="secondary" onclick={cancelMove}>Cancel move</button>
   </div>
  {:else if selectedProfile}
   <div class="pick-confirmation" data-pending-slot={pendingSlot ?? ''} data-selected-season={selectedSeasonId}>
-  {#if placementGuide}<p class="placement-hint" id="{uid}-placement-hint" aria-live="polite">{placementGuide}</p>{/if}
+   <p class="placement-hint" id="{uid}-placement-hint" aria-live="polite">{placementGuide}</p>
    <div class="confirmation-actions">
-    <button type="button" class="primary" disabled={!canConfirm} aria-label={pendingSlot === 'bench' ? `Draft ${selectedName} to the bench` : pendingSlot ? `Draft ${selectedName} at ${pendingSlot}` : `Draft ${selectedName}`} aria-describedby={placementGuide ? `${uid}-placement-hint` : undefined} onclick={() => void confirmPick()}>{pendingSlot === 'bench' ? 'Draft to bench' : pendingSlot ? `Draft at ${pendingSlot}` : 'Draft'}</button>
+    <button type="button" class="primary" disabled={!canConfirm && !leaving} aria-disabled={!canConfirm} aria-label={pendingSlot === 'bench' ? `Draft ${selectedName} to the bench` : pendingSlot ? `Draft ${selectedName} at ${pendingSlot}` : `Draft ${selectedName}`} aria-describedby="{uid}-placement-hint" onclick={() => void confirmPick()}>{pendingSlot === 'bench' ? 'Draft to bench' : pendingSlot ? `Draft at ${pendingSlot}` : 'Draft'}</button>
     {#if pendingSlot && places.length > 1}<button type="button" class="secondary" onclick={() => pendingSlot = null}>Change slot</button>{/if}
     <button type="button" class="quiet" onclick={cancelSelection}>Cancel</button>
    </div>
@@ -819,7 +817,7 @@
  {/if}
  {#if showingCandidates && draft}
   {@const total = extraPackAllowance(draft)}
-  <button type="button" class={['secondary', 'reroll', canReopenPacks(draft) && 'paired']} disabled={busy || leaving || extraLeft <= 0} aria-label={`Extra pack: add another franchise pack to choose from, ${extraLeft} of ${total} left this draft`} onclick={addPackFromPool}>
+  <button type="button" class={['secondary', 'reroll', canReopenPacks(draft) && 'paired']} disabled={busy || leaving || extraLeft <= 0} aria-label={`Extra pack: ${extraLeft} of ${total} left this draft`} onclick={addPackFromPool}>
    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.5v9M3.5 8h9"></path></svg>
    <span class="reroll-word" aria-hidden="true">Extra<span class="trim">{' '}pack</span></span>
    <span class="reroll-count" aria-hidden="true">· {extraLeft}<span class="trim">{' '}left</span></span>
@@ -869,9 +867,9 @@
      <span class="sr-only">Draft options</span>
     </button>
     <div class="draft-menu-panel" id="{uid}-draft-menu" hidden={!draftMenuOpen}>
-     <button type="button" onclick={() => { draftMenuOpen = false; baseballGuide?.open(draftMenuTrigger); }}>Baseball guide</button>
-     <button type="button" disabled={loading} onclick={() => { draftMenuOpen = false; draftMenuTrigger?.focus({ preventScroll: true }); onNew(); }}>New draft…</button>
+     <button type="button" disabled={loading} onclick={() => { draftMenuOpen = false; draftMenuTrigger?.focus({ preventScroll: true }); onNew(); }}>New draft</button>
      <a href="/how-to-play">How to play</a>
+     <button type="button" onclick={() => { draftMenuOpen = false; baseballGuide?.open(draftMenuTrigger); }}>Baseball guide</button>
     </div>
    </div>
    <BaseballGuide bind:this={baseballGuide} showTrigger={false} />
@@ -880,20 +878,22 @@
  <div class="board-columns">
   <section class="draft-browser" aria-label="Make your next pick" inert={leaving}>
    {#if classic && draft && draft.picks.length === 0 && (phase === 'ready' || dealing)}
-    <GuideTip step="pack" anchor={() => visible('.foil-pack')} text={`You’ll open ${pickTotal} packs to build your team. Each pack gives you one MLB team from one decade — tap the pack to open it, then tap the card to see its players.`} />
+    <GuideTip step="pack" anchor={() => visible('.foil-pack')} text="You get one pick. Look through the whole pack before you decide." />
    {:else if classic && draft && showingCandidates && draft.picks.length === 0}
-    <GuideTip step="card" anchor={() => visible('.candidate-card')} text="Each card is one real player’s season. New to baseball stats? Look at WAR/162 — higher means a better season." />
+    <GuideTip step="card" anchor={() => visible('.candidate-card')} text={source.blind
+     ? 'Check the year and positions on each card.'
+     : 'Check the year. WAR/162 estimates how many wins that season adds.'} />
     <GuideTip step="slots" anchor={() => visible(cardsWide ? '.candidate-card .placement:enabled' : '.candidate-card .compact-qualification')} text={cardsWide
-     ? 'The buttons under each card are the open spots that player can fill on your team. Click a position, then click Draft.'
-     : '“Open” shows which empty spots this player can fill. Tap a card, pick a highlighted spot on your field, then tap Draft.'} />
+     ? 'Choose a position under a card to preview that season on your field.'
+     : 'Tap a card to see where that season fits on your field.'} />
    {:else if classic && draft && showingCandidates && draft.picks.length >= 1}
-    <GuideTip step="field" anchor={() => visible(wide ? '.field-panel .panel-header' : '.open-field')} text="Your field holds 16 players: 9 hitters (including a Designated Hitter, DH, who bats only), 3 starting pitchers (SP), a closer (CL), and 3 relief pitchers (RP)." />
+    <GuideTip step="field" anchor={() => visible(wide ? '.field-panel .panel-header' : '.open-field')} text="Need a spot? Select a drafted hitter to see where else he can play." />
     {#if extraLeft > 0}
      <GuideTip step="extra" anchor={() => visible('.reroll:not(.back-to-packs)')} text={draft.bonusPack && extraLeft === extraPackAllowance(draft)
-      ? `You have a free bonus pack! Tap Extra pack to open another team and choose between them before picking. Every draft gets ${extraLeft - 1}; your first gets ${extraLeft}.`
-      : `Extra pack opens another team to choose from before you pick. You have ${extraLeft} left for this draft and they don’t refill, so save them for a tough pack.`} />
+      ? 'Extra pack gives you more choices for this pick. Your first draft includes a free bonus pack.'
+      : 'Extra pack gives you more choices for this pick. You can still go back to this pack.'} />
     {/if}
-    <GuideTip step="free" anchor={() => visible('a.shop-link')} text={`Everything in 162-0 is free, with no ads. Extra packs can't be bought: ${draft.bonusPack ? 'after this first draft, ' : ''}every draft gets ${draftRules(draft.schemaVersion).extraPacks}. Tokens come from finishing seasons and only change how your cards look in the Shop.`} extra={freeExtra} />
+    <GuideTip step="free" anchor={() => visible('a.shop-link')} text="Extra packs can't be bought. Tokens only change how your cards look." extra={freeExtra} />
    {/if}
    {#if pile && phase === 'ready'}
     {@render pile.opening()}

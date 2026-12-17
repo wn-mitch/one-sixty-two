@@ -194,7 +194,7 @@ test.describe('draft interaction boundaries', () => {
 		expect(committed.picks).toHaveLength(before.picks.length + 1);
 		expect(committed.actions).toHaveLength((before.actions?.length ?? 0) + 1);
 		expect(committed.actions?.at(-1)).toEqual({ type: 'pick', seasonId: scenario.profile.seasonId, slot: scenario.slot });
-		await expect(page.getByRole('button', { name: 'Roll next franchise', exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Open next pack', exact: true })).toBeVisible();
 	});
 
 	test('keeps open-slot text inside its slot when the reader enlarges the browser font size', async ({ page, request }) => {
@@ -202,7 +202,6 @@ test.describe('draft interaction boundaries', () => {
 		const scenario = await cardScenario(request, manifest, () => true);
 		await openSavedDraft(page, scenario.draft);
 		await page.addStyleTag({ content: 'html { font-size: 200%; }' });
-		// A selected candidate marks its legal slots with the extra Place line.
 		await selectWideCandidate(page, scenario.profile);
 		const panel = page.locator('.field-panel');
 		await expect(panel.locator('.highlighted .slot-placeholder small').first()).toBeVisible();
@@ -273,13 +272,20 @@ test.describe('draft interaction boundaries', () => {
 			exact: true
 		});
 		await expect(placement).toBeVisible();
-		await placement.click();
+		await placement.press('Enter');
 		const confirmation = page.locator('.field-panel .pick-confirmation');
+		await expect(confirmation).toHaveAttribute('data-pending-slot', scenario.slot);
+		await expect(confirmation.getByRole('button', { name: /^Draft .+ at / })).toHaveAccessibleDescription(new RegExp(`\\b${scenario.profile.year}\\b`));
+		const menu = page.getByRole('button', { name: 'Menu', exact: true });
+		await menu.click();
+		await page.getByRole('button', { name: 'New draft', exact: true }).click();
+		await page.getByRole('button', { name: 'Keep draft', exact: true }).click();
+		await expect(menu).toBeFocused();
 		await expect(confirmation).toHaveAttribute('data-selected-season', scenario.profile.seasonId);
 		await expect(confirmation).toHaveAttribute('data-pending-slot', scenario.slot);
 		await expectNoPersistenceChange(page, before);
 
-		await confirmation.getByRole('button', { name: new RegExp(`^Draft .+ at ${scenario.slot}$`) }).click();
+		await confirmation.getByRole('button', { name: new RegExp(`^Draft .+ at ${scenario.slot}$`) }).press('Enter');
 		await expect.poll(async () => (await savedDraft(page)).picks.length).toBe(before.picks.length + 1);
 	});
 });
@@ -297,6 +303,20 @@ test.describe('draft sheet interaction boundaries', () => {
 		const sheet = page.locator('dialog.draft-sheet[open]');
 		await expect(sheet.locator('.pick-confirmation')).toHaveAttribute('data-pending-slot', scenario.slot);
 		await expect(sheet.getByRole('button', { name: new RegExp(`^Draft .+ at ${scenario.slot}$`) })).toBeEnabled();
+		// A blank composited field can still pass visibility and hit-testing checks.
+		const preview = sheet.locator('[data-preview="true"] .card-frame');
+		await expect(preview).toBeInViewport();
+		const image = await page.screenshot({ clip: (await preview.boundingBox())! });
+		const painted = await page.evaluate(async source => {
+			const card = new Image();
+			card.src = `data:image/png;base64,${source}`;
+			await card.decode();
+			const ctx = new OffscreenCanvas(16, 16).getContext('2d')!;
+			ctx.drawImage(card, 0, 0, 16, 16);
+			const { data } = ctx.getImageData(0, 0, 16, 16);
+			return data.some((channel, index) => Math.abs(channel - data[index % 4]) > 32);
+		}, image.toString('base64'));
+		expect(painted, 'The drafted season must be visible before confirmation').toBe(true);
 		await expectNoPersistenceChange(page, before);
 		await page.keyboard.press('Escape');
 		await expect(sheet).toHaveCount(0);
@@ -408,7 +428,7 @@ test('a reload with packs still on the table deals them face up, and the taken o
 	// Dealt cards drift like any card unless the system asks for reduced motion; a drifting card is never stable to click.
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.goto('/');
-	await page.getByRole('button', { name: 'Resume my team', exact: true }).click();
+	await page.getByRole('button', { name: 'Resume draft', exact: true }).click();
 	const cards = page.locator('.foil-pack .dealt-card');
 	await expect(cards).toHaveCount(2);
 	const chosen = draft.packs[1];

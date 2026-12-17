@@ -84,10 +84,10 @@
  let flippedPlayerId = $state<string | null>(null);
  const showBlocked = $derived(appSettings.showBlockedCards);
  let browseRevision = $state(0);
- let sort = $state('war');
- /** A mode's own sort, when one is chosen; WAR and OPS / ERA rank through `rankGroups`. */
- const modeSort = $derived(source.sorts.find(option => option.value === sort));
  const blind = $derived(!!source.blind);
+ const sorts = $derived(blind ? source.sorts : [{ value: 'war', label: 'WAR' }, { value: 'metrics', label: 'OPS / ERA' }, ...source.sorts]);
+ let sort = $derived(blind ? 'alphabetical' : 'war');
+ const modeSort = $derived(source.sorts.find(option => option.value === sort));
  const rankingSort = $derived<RankingSort>(sort === 'metrics' ? 'metrics' : 'war');
  const candidateIndex = $derived(new Set(source.offer.map(profile => profile.seasonId)));
  const viableSeasonIds = $derived(new Set(source.offer.map(profile => profile.seasonId).filter(seasonId => source.viable(seasonId))));
@@ -128,9 +128,7 @@
   }
   // Hitters and pitchers share one ranking, led by each player's default season, so choosing another exact
   // season never moves the card out from under the player.
-  const mixed = blind
-   ? [...filtered].sort((a, b) => defaultEntry(a).profile.displayName.localeCompare(defaultEntry(b).profile.displayName) || defaultEntry(a).profile.year - defaultEntry(b).profile.year)
-   : modeSort
+  const mixed = modeSort
    ? [...filtered].sort((a, b) => modeSort.compare(defaultEntry(a).profile, defaultEntry(b).profile))
    : mixGroups(filtered, rankingSort, rankings, defaultEntry);
   // When shown, blocked players follow every player who can still be placed.
@@ -344,8 +342,7 @@
 <svelte:window onpointerdown={handlePointerDown} onfocusin={handleFocusIn} />
 <div use:candidateGridMotion={gridMotion} class:candidates-wide={wide} class="candidates">
 <CardBrowser label="Choose a historical player season" {wide} {busy} searchable={false}
- sorts={blind ? [] : [{ value: 'war', label: 'WAR' }, { value: 'metrics', label: 'OPS / ERA' }, ...source.sorts.map(({ value, label }) => ({ value, label }))]} {sort}
- sortHelp="WAR/162 measures overall value (higher is better). OPS measures hitting (higher is better) and ERA measures pitching runs allowed (lower is better)."
+ {sorts} {sort}
  onSort={value => reshuffle(() => sort = value)}
  filters={filterOptions.map(option => ({ value: option, title: option === 'All' ? 'All positions' : `${option} — ${positionName(option)}`, count: option === 'All' ? visibleGroups.length : filterCounts.get(option) ?? 0 }))}
  filter={activeFilter} filterLegend="Open positions" filterToggle="Positions" onFilter={value => reshuffle(() => filter = value as FilterSlot)}
@@ -355,11 +352,11 @@
    <p class="ranking-status muted" role="status">Blindfolded: no stats until the season starts.</p>
   {:else if rankingLoading}
    <!-- A small spinner says rankings are on the way; the full explanation is for screen readers and the tooltip. -->
-   {@const rankingNote = `Loading WAR rankings.${sort === 'war' ? ' You can sort by OPS / ERA or start drafting now.' : ''} Drafting is available.`}
+   {@const rankingNote = 'WAR rankings are loading. You can draft now.'}
    <p class="ranking-status ranking-loading muted" role="status" title={rankingNote}><span class="ranking-spinner" aria-hidden="true"></span><span aria-hidden="true">Ranking WAR</span><span class="sr-only">{rankingNote}</span></p>
   {:else if rankingError}
    <div class="ranking-status">
-    <p role="status">WAR rankings couldn’t load right now.{sort === 'war' ? ' Sort by OPS / ERA, retry, or keep drafting.' : ''} You can still draft.</p>
+    <p role="status">WAR rankings couldn’t load. You can still draft.</p>
     <button type="button" class="secondary" onclick={onRetryRankings}>Retry rankings</button>
    </div>
   {/if}
@@ -368,7 +365,7 @@
   {#if source.waiting}
    <p class="notice">{source.waiting}</p>
   {:else if groups.length === 0 && !showBlocked && blockedGroupCount > 0}
-   <p class="notice">None of these players fit an open spot on your field. Turn on Blocked players in Settings to view them and rearrange your roster.</p>
+   <p class="notice">No one fits an open spot. Move a hitter or turn on Blocked players in Settings to see the full list.</p>
   {:else if groups.length === 0}
    {#if activeFilter !== 'All'}
     <div class="empty">

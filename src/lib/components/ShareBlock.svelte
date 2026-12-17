@@ -19,10 +19,11 @@
 		publication: SharePublication | null;
 		sharing: boolean;
 		status: string;
+		manualLink?: string;
 		onShare: (action: ShareAction, format: ShareFormat) => void;
 	}
 
-	let { model, publication, sharing, status, onShare }: Props = $props();
+	let { model, publication, sharing, status, manualLink, onShare }: Props = $props();
 	const FORMAT_LABELS: Record<ShareFormat, string> = { field: 'Field', fan: 'Cards' };
 	let format = $state<ShareFormat>(SHARE_FORMATS[0]);
 	let choseFormat = false;
@@ -81,7 +82,10 @@
 	let statusIsError = $derived(/unavailable|could not|denied|incompatible|cannot be published/i.test(status));
 
 	// Share progress and outcomes are toasts; one slot so an outcome replaces its progress message.
-	$effect(() => { if (status) toasts.show(status, { id: 'share', tone: statusIsError ? 'error' : 'info' }); });
+	$effect(() => {
+		if (manualLink) toasts.manualCopy('share', 'Challenge link', manualLink);
+		else toasts.show(status, { id: 'share', tone: statusIsError ? 'error' : 'info' });
+	});
 
 	let altText = $derived(shareAltText(model, format));
 	/** Copies the image's description, for players who post the PNG somewhere that asks for alt text. */
@@ -90,7 +94,7 @@
 			await navigator.clipboard.writeText(altText);
 			toasts.show('Alt text copied.', { id: 'share' });
 		} catch {
-			toasts.show('Could not copy alt text.', { id: 'share', tone: 'error' });
+			toasts.manualCopy('share', 'Alt text', altText);
 		}
 	}
 
@@ -102,7 +106,7 @@
 <section class="share-panel" aria-labelledby="share-art-heading" aria-busy={sharing} use:nearScreen>
 	<header>
 		<div>
-			<h3 id="share-art-heading">Share your season</h3>
+			<h3 id="share-art-heading">Share this season</h3>
 		</div>
 	</header>
 

@@ -1,22 +1,24 @@
 <script module lang="ts">
+	import type { LibraryView } from '#lib/game/library.ts';
 	export interface SeriesWorkshopProps {
 		initial?: 'setup' | 'saved-replay' | 'errors' | 'running' | 'results';
+		selected?: readonly LibraryView[];
+		onBack?: () => void;
 	}
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import SeriesResults from '#lib/components/SeriesResults.svelte';
 	import SeriesSetup from '#lib/components/SeriesSetup.svelte';
 	import SeriesProgress from '#lib/components/h2h/SeriesProgress.svelte';
-	import type { LibraryView } from '#lib/game/library.ts';
 	import type { SeriesClub, SeriesClubStatus } from '#lib/game/series-session.svelte.ts';
 	import type { SeriesField } from '#lib/game/replay-link.ts';
 	import type { SeriesTeamId } from '#lib/sim/series-types.ts';
 	import { getExampleSeries, type ExampleSeries } from './series-fixtures.ts';
 	import StoryFrame from './StoryFrame.svelte';
 
-	let { initial = 'setup' }: SeriesWorkshopProps = $props();
+	let { initial = 'setup', selected, onBack }: SeriesWorkshopProps = $props();
 	const EXAMPLE_LINK = 'https://example.invalid/r/';
 	const blank = (): Record<SeriesTeamId, SeriesField> => ({ 'team-a': { link: '', name: '' }, 'team-b': { link: '', name: '' } });
 
@@ -68,6 +70,15 @@
 
 	function loadInitialClubs(value: ExampleSeries): void {
 		const entries = value.library.filter(entry => entry.status === 'playable').slice(0, 2);
+		if (selected) {
+			// Each side must match the draft in the precomputed series.
+			for (const [i, id] of (['team-a', 'team-b'] as const).entries()) {
+				const saved = selected.find(entry => entry.key === entries[i].key);
+				if (saved) choose(id, saved);
+				else fields[id].link = `${EXAMPLE_LINK}${entries[i].key}`;
+			}
+			return;
+		}
 		if ((initial === 'saved-replay' || running) && entries[0]) choose('team-a', entries[0]);
 		if (running && entries[1]) choose('team-b', entries[1]);
 		else if (initial === 'saved-replay' && entries[1]) fields['team-b'].link = `${EXAMPLE_LINK}${entries[1].key}`;
@@ -94,15 +105,27 @@
 	}
 
 	/** Checks for a link in each field, then shows the precomputed example series; nothing is fetched. */
-	function submit(event: SubmitEvent): void {
+	async function submit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		fieldErrors = {
 			'team-a': fields['team-a'].link.trim() ? '' : 'Paste a replay link.',
 			'team-b': fields['team-b'].link.trim() ? '' : 'Paste a replay link.'
 		};
 		for (const id of ['team-a', 'team-b'] as const) if (!fieldErrors[id] && !clubs[id]) validateReplay(id);
-		if (fieldErrors['team-a'] || fieldErrors['team-b'] || !clubs['team-a'] || !clubs['team-b']) return;
+		const invalid = (['team-a', 'team-b'] as const).find(id => fieldErrors[id]);
+		if (invalid) {
+			await tick();
+			document.getElementById(`${invalid}-link`)?.focus();
+			return;
+		}
+		if (!clubs['team-a'] || !clubs['team-b']) return;
 		screen = 'results';
+		await tick();
+		document.getElementById('series-heading')?.focus();
+	}
+
+	function focusSetup(heading: HTMLHeadingElement) {
+		if (onBack || series) heading.focus();
 	}
 
 	onMount(() => {
@@ -117,6 +140,7 @@
 </script>
 
 <StoryFrame onReset={reset} wide fixtureNotice="Two synthetic clubs played through a real best-of-five. Links are examples; nothing is fetched, copied, or uploaded.">
+	{#if onBack}<button type="button" class="secondary" onclick={onBack}>Back to My teams</button>{/if}
 	{#if screen === 'results'}
 		{#if series}
 			<SeriesResults
@@ -140,8 +164,7 @@
 		</div>
 	{:else}
 		<div class="page">
-			<h1>Replay challenge</h1>
-			<p class="lede muted">Add a replay opponent to your selected team, or use two replay links.</p>
+			<h1 tabindex="-1" use:focusSetup>Head-to-head</h1>
 			{#if stage}<p role="status">{stage}</p>{/if}
 			<SeriesSetup
 				{fields}
@@ -149,7 +172,7 @@
 				{clubs}
 				{clubStatus}
 				manifest={series?.manifest ?? null}
-				loading={false}
+				loading={!series}
 				error={loadError}
 				onValidate={validateReplay}
 				onChange={changeTeam}
@@ -162,6 +185,5 @@
 <style>
 	.page { display: grid; gap: var(--space-6); width: min(100%, 84rem); }
 	h1 { margin: 0; font-size: var(--text-3xl); letter-spacing: -.03em; }
-	.lede { margin: 0; max-width: 68ch; }
 	.error { margin: 0; color: var(--error); }
 </style>

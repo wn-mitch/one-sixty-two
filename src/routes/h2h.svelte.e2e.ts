@@ -62,20 +62,20 @@ test('grade grouping toggles without changing selection and sorts within each gr
   { key: LEGACY_KEYS.library, value: JSON.stringify(library) });
  await page.goto('/seasons');
  const grouping = page.getByRole('button', { name: 'Group by grade', exact: true });
- const flat = page.getByRole('list', { name: 'Saved clubs', exact: true });
+ const flat = page.getByRole('list', { name: 'Saved teams', exact: true });
  await expect(grouping).toHaveAttribute('aria-pressed', 'false');
  await expect(flat.locator('.title')).toHaveText(['S club', 'Strong A', 'Recent A', 'Partial club']);
  await flat.getByRole('button').filter({ hasText: 'Recent A' }).click();
  await grouping.click();
  await expect(grouping).toHaveAttribute('aria-pressed', 'true');
  expect(await page.locator('.grade-group').evaluateAll(groups => groups.map(group => group.getAttribute('aria-label')))).toEqual(['S teams', 'A teams', 'Ungraded teams']);
- const gradeA = page.getByRole('list', { name: 'A clubs', exact: true });
+ const gradeA = page.getByRole('list', { name: 'A teams', exact: true });
  await expect(gradeA.locator('.title')).toHaveText(['Strong A', 'Recent A']);
  await expect(gradeA.getByRole('button').filter({ hasText: 'Recent A' })).toHaveAttribute('aria-pressed', 'true');
  await page.getByRole('button', { name: 'Most recent', exact: true }).click();
  await expect(gradeA.locator('.title')).toHaveText(['Recent A', 'Strong A']);
  await expect(page.getByRole('region', { name: 'S teams', exact: true })).toContainText('Retired');
- await expect(page.getByRole('list', { name: 'Ungraded clubs', exact: true }).locator('.title')).toHaveText(['Partial club']);
+ await expect(page.getByRole('list', { name: 'Ungraded teams', exact: true }).locator('.title')).toHaveText(['Partial club']);
  await grouping.click();
  await expect(flat.locator('.title')).toHaveText(['Recent A', 'Strong A', 'S club', 'Partial club']);
  await expect(flat.getByRole('button').filter({ hasText: 'Recent A' })).toHaveAttribute('aria-pressed', 'true');
@@ -107,7 +107,7 @@ test('retired teams display identifiable cards without restoring replay or head-
  await page.addInitScript(({ key, value }) => { localStorage.setItem(key, value); },
   { key: LEGACY_KEYS.library, value: JSON.stringify([archived, current]) });
  await page.goto('/seasons');
- const tiles = page.getByRole('list', { name: 'Saved clubs' });
+ const tiles = page.getByRole('list', { name: 'Saved teams' });
  const retired = tiles.getByRole('button').filter({ hasText: 'Archived club' });
  await expect(retired).toContainText('Retired');
  const savedRows = () => page.evaluate(async () => {
@@ -122,11 +122,11 @@ test('retired teams display identifiable cards without restoring replay or head-
  await expect(detail.locator('.roster .placeholder')).toHaveText(draft.picks[draft.picks.length - 1].slot);
  await expect(retired.locator('.collage img').first()).toHaveAttribute('src', portrait.photo.url);
  await expect(retired.locator('.collage img').first()).toHaveJSProperty('complete', true);
- await expect(detail.getByRole('link', { name: 'Full season results' })).toHaveCount(0);
- await expect(detail.getByRole('button', { name: 'Copy challenge link' })).toHaveCount(0);
+ await expect(detail.getByRole('link', { name: 'Watch season replay' })).toHaveCount(0);
+ await expect(detail.getByRole('button', { name: 'Copy replay link' })).toHaveCount(0);
  await page.getByRole('button', { name: 'Head-to-head', exact: true }).click();
  await tiles.getByRole('button').filter({ hasText: 'Current club' }).click();
- await expect(page.getByText('A retired club can’t play head-to-head.', { exact: true })).toBeVisible();
+ await expect(page.getByText('A retired team can’t play head-to-head.', { exact: true })).toBeVisible();
  await expect(page.getByRole('link', { name: 'Play best-of-five' })).toHaveCount(0);
  expect(await savedRows()).toEqual(before);
 });
@@ -156,12 +156,12 @@ test('pairs gallery cards, preserves cancelled selections, shares identical game
  }, { key: STORAGE_KEY, active: ACTIVE_SAVE, libraryKey: LEGACY_KEYS.library, value: JSON.stringify(library) });
 
  await page.goto('/seasons');
- const tiles = page.getByRole('list', { name: 'Saved clubs' }).locator('button[data-entry]');
+ const tiles = page.getByRole('list', { name: 'Saved teams' }).locator('button[data-entry]');
  await expect(tiles).toHaveCount(3);
  await expect(tiles.locator('.title')).toHaveText(['Old timers', 'Bombers', 'Aces']);
  await expect(tiles.nth(0)).toContainText('Retired');
 
- const tile = (name: string) => page.getByRole('list', { name: 'Saved clubs' }).getByRole('button').filter({ hasText: name });
+ const tile = (name: string) => page.getByRole('list', { name: 'Saved teams' }).getByRole('button').filter({ hasText: name });
  await page.getByRole('button', { name: 'Head-to-head', exact: true }).click();
  await tile('Aces').click();
  await tile('Bombers').click();
@@ -205,7 +205,7 @@ test('pairs gallery cards, preserves cancelled selections, shares identical game
  // Empty setup URLs return to the gallery; a shared URL still runs without any saved clubs.
  await other.goto('/h2h');
  await expect(other).toHaveURL(/\/seasons$/);
- await expect(other.getByRole('button', { name: 'Use a replay link' })).toBeVisible();
+ await expect(other.getByRole('button', { name: 'Use two replay links' })).toBeVisible();
  await other.goto(seriesUrl);
  expect(await gameSummaries(other)).toEqual(played);
  // A new hash on the existing results page starts the same deterministic matchup.
@@ -228,7 +228,7 @@ test('pairs gallery cards, preserves cancelled selections, shares identical game
  // A saved club returns to its own full results page without disturbing the active run.
  await page.goto('/seasons');
  await tile('Aces').click();
- const results = page.getByRole('region', { name: 'Aces' }).getByRole('link', { name: 'Full season results' });
+ const results = page.getByRole('region', { name: 'Aces' }).getByRole('link', { name: 'Watch season replay' });
  await expect(results).toHaveAttribute('href', `/#replay=${library[0].token}`);
  await results.click();
  await expect(page.locator('#results-heading')).toBeVisible({ timeout: 120000 });
@@ -241,16 +241,16 @@ test('plays two pasted replay links from an empty gallery without collecting eit
  const replayA = encodeReplay(completeDraft(manifest, 201, 2));
  const replayB = encodeReplay(completeDraft(manifest, 301, 8));
  await page.goto('/seasons');
- await page.getByRole('button', { name: 'Use a replay link' }).click();
+ await page.getByRole('button', { name: 'Use two replay links' }).click();
 
  await page.getByLabel('Team A replay link').fill(`/#replay=${replayA}`);
- await page.getByLabel('Club name').first().fill('Visitors');
+ await page.getByLabel('Team name').first().fill('Visitors');
  await page.getByRole('button', { name: 'Use Team A replay' }).click();
  await expect(page.getByRole('heading', { level: 2, name: 'Visitors' })).toBeVisible();
  await expect(page.getByRole('region', { name: 'Visitors roster' }).getByRole('button', { name: /Inspect/ })).toHaveCount(16);
 
  await page.getByLabel('Team B replay link').fill(`/#replay=${replayB}`);
- await page.getByLabel('Club name').fill('Hosts');
+ await page.getByLabel('Team name').fill('Hosts');
  await page.getByRole('button', { name: 'Use Team B replay' }).click();
  await expect(page.getByRole('heading', { level: 2, name: 'Hosts' })).toBeVisible();
  await expect(page.getByRole('button', { name: 'Play best-of-five' })).toBeEnabled();
@@ -262,7 +262,7 @@ test('plays two pasted replay links from an empty gallery without collecting eit
  await expect(page).toHaveURL(/\/h2h#a=.+&an=Visitors&b=.+&bn=Hosts$/);
  await gameSummaries(page);
  await page.getByRole('button', { name: 'Play another series' }).click();
- await expect(page.getByRole('list', { name: 'Saved clubs' }).getByRole('button')).toHaveCount(0);
+ await expect(page.getByRole('list', { name: 'Saved teams' }).getByRole('button')).toHaveCount(0);
  await page.getByRole('button', { name: 'Menu' }).click();
  await page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Collection' }).click();
  await expect(page.getByRole('heading', { name: 'No cards yet' })).toBeVisible();
@@ -272,7 +272,7 @@ test('names broken challenge links, focuses the first error, and lets a correcte
  const replayA = encodeReplay(completeDraft(manifest, 401, 1));
  const replayB = encodeReplay(completeDraft(manifest, 501, 3));
  await page.goto('/seasons');
- await page.getByRole('button', { name: 'Use a replay link' }).click();
+ await page.getByRole('button', { name: 'Use two replay links' }).click();
  await page.getByLabel('Team A replay link').fill('https://example.com/r/aaaaaaaaaaaaaaaaaaaaaa');
  await page.getByLabel('Team B replay link').fill('/r/aaaaaaaaaaaaaaaaaaaaaa');
  await page.getByRole('button', { name: 'Play best-of-five' }).click();
@@ -281,9 +281,10 @@ test('names broken challenge links, focuses the first error, and lets a correcte
  await expect(page.getByLabel('Team A replay link')).toBeFocused();
  await expect(page).toHaveURL(/\/seasons$/);
  await page.getByLabel('Team A replay link').fill(`/#replay=${replayA}`);
- await page.getByRole('button', { name: 'Use Team A replay' }).click();
+ await page.getByRole('button', { name: 'Retry Team A replay' }).click();
+ await expect(page.getByLabel('Team B replay link')).toBeFocused();
  await page.getByLabel('Team B replay link').fill(`/#replay=${replayB}`);
- await page.getByRole('button', { name: 'Use Team B replay' }).click();
+ await page.getByRole('button', { name: 'Retry Team B replay' }).click();
  await expect(page.getByText('Replay ready', { exact: true })).toHaveCount(2);
  await page.getByRole('button', { name: 'Play best-of-five' }).click();
  await expect(page).toHaveURL(/\/h2h#a=/);
@@ -302,8 +303,13 @@ test('prefills one saved team, accepts a replay opponent, and restores the galle
  const saved = entry(manifest, savedDraft, await libraryKey(savedDraft), 94, 'Home club');
  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: LEGACY_KEYS.library, value: JSON.stringify([saved]) });
  await page.goto('/seasons');
- const savedTile = page.getByRole('list', { name: 'Saved clubs' }).getByRole('button').filter({ hasText: 'Home club' });
+ const savedTile = page.getByRole('list', { name: 'Saved teams' }).getByRole('button').filter({ hasText: 'Home club' });
  await savedTile.click();
+ await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+ await page.getByRole('button', { name: 'Copy replay link' }).click();
+ await expect(page.getByText('Replay link copied.', { exact: true })).toBeVisible();
+ const copied = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+ expect(copied.pathname).toMatch(/^\/r\/[\w-]+$/);
  await expect(page.getByRole('button', { name: 'Use a replay link' })).toHaveCount(0);
  await page.getByRole('button', { name: 'Head-to-head', exact: true }).click();
  await page.getByRole('button', { name: 'Use a replay link' }).click();
@@ -311,15 +317,15 @@ test('prefills one saved team, accepts a replay opponent, and restores the galle
  await expect(page.getByRole('region', { name: 'Home club roster' }).getByRole('button', { name: /Inspect/ })).toHaveCount(16);
  await page.getByRole('button', { name: 'Back to My teams' }).click();
  await expect(savedTile).toHaveAttribute('aria-pressed', 'true');
- await page.getByRole('button', { name: 'Head-to-head', exact: true }).click();
- await page.getByRole('button', { name: 'Use a replay link' }).click();
+ await expect(page.getByRole('button', { name: 'Use a replay link' })).toBeFocused();
+ await page.keyboard.press('Enter');
  await page.getByLabel('Team B replay link').fill(replay.url);
- await page.getByLabel('Club name').fill('Replay rival');
+ await page.getByLabel('Team name').fill('Replay rival');
  await page.getByRole('button', { name: 'Play best-of-five' }).click();
  await expect(page).toHaveURL(/\/h2h#a=.+&an=Home\+club&b=.+&bn=Replay\+rival$/);
  await gameSummaries(page);
  await page.getByRole('button', { name: 'Play another series' }).click();
- await expect(page.getByRole('list', { name: 'Saved clubs' }).locator('button[data-entry]')).toHaveCount(1);
+ await expect(page.getByRole('list', { name: 'Saved teams' }).locator('button[data-entry]')).toHaveCount(1);
  await expect(savedTile).toBeVisible();
 });
 
@@ -334,13 +340,13 @@ test('a broken shared matchup offers retry and editing in the gallery, never a s
  await expect(page.getByRole('textbox')).toHaveCount(0);
  await page.getByRole('button', { name: 'Retry series' }).click();
  await expect(page.getByRole('alert')).toContainText('Team A: No replay exists at that link.');
- await page.getByRole('link', { name: 'Edit replay challenge' }).click();
+ await page.getByRole('link', { name: 'Edit matchup' }).click();
  await expect(page).toHaveURL(/\/seasons#a=/);
  await expect(page.getByLabel('Team A replay link')).toHaveValue('/r/aaaaaaaaaaaaaaaaaaaaaa');
  await expect(page.getByLabel('Team B replay link')).toHaveValue('https://example.com/r/aaaaaaaaaaaaaaaaaaaaaa');
  await page.getByRole('button', { name: 'Back to My teams' }).click();
  await expect(page).toHaveURL(/\/seasons$/);
- await expect(page.getByRole('button', { name: 'Use a replay link' })).toBeVisible();
+ await expect(page.getByRole('button', { name: 'Use two replay links' })).toBeVisible();
 });
 
 test('head-to-head from a shared result carries that team into setup and asks only for the opponent', async ({ page, request }) => {

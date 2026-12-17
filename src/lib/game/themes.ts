@@ -369,7 +369,7 @@ const THEMES: Record<string, Theme | ThemeFamily> = {
 	},
 	blindfolded: {
 		name: 'Blindfolded',
-		summary: 'Cards show only name, team and year while you draft. No stats, no sorting.',
+		summary: 'Stats stay hidden while you draft. Sort players only by name or position.',
 		blind: true
 	},
 	asterisk: {

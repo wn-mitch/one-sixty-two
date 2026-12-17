@@ -123,10 +123,10 @@
   const targetName = target?.swapWith ? bySeason.get(target.swapWith)?.displayName ?? 'unavailable selected season' : null;
 
   let action = 'Unavailable';
-  if (isPreview) action = `Preview, confirm ${slot}`;
+  if (isPreview) action = 'Preview only';
   else if (source) action = blind ? 'Cancel move' : 'Review card';
   else if (target) action = targetName ? `Swap with ${targetName}` : `Move to open ${slot}`;
-  else if (legalPlacement) action = `Place at open ${slot}`;
+  else if (legalPlacement) action = `Preview at ${slot}`;
   else if (unavailable) action = 'Unavailable selected season';
   else if (occupied && movable) action = !blind && rosterFirstClick === 'review' ? 'Review card' : 'Move or swap';
   else if (occupied) action = blind ? 'Placed' : 'Review card';
@@ -135,7 +135,7 @@
   const actionShort = isPreview ? 'Preview'
    : source ? 'Moving'
    : target ? target.swapWith ? 'Swap' : 'Move'
-   : legalPlacement ? 'Place'
+   : legalPlacement ? 'Preview'
    : '';
 
   return {
@@ -257,7 +257,7 @@
       class:surplus={card.surplus && !card.preview}
       data-bench-season={card.seasonId}
       data-preview={card.preview ? 'true' : undefined}
-      aria-label={`Bench${card.surplus ? ', no roster spot' : ''}, ${card.profile ? profileLabel(card.profile) : 'unavailable selected season'}. ${card.preview ? 'Preview, confirm bench' : source || rosterFirstClick === 'review' ? 'Review card' : 'Move or swap'}.`}
+      aria-label={`Bench${card.surplus ? ', no roster spot' : ''}, ${card.profile ? profileLabel(card.profile) : 'unavailable selected season'}. ${card.preview ? 'Preview only' : source || rosterFirstClick === 'review' ? 'Review card' : 'Move or swap'}.`}
       aria-expanded={!card.preview ? card.seasonId === inspectedSeasonId : undefined}
       aria-controls={!card.preview ? inspectionId : undefined}
       disabled={busy || card.preview || (!!movingSeasonId && !source)}
@@ -270,8 +270,8 @@
      </button>
     {/each}
     {#if benchOpen}
-     <button type="button" class="bench-slot highlighted" data-bench-open aria-label={movingSeasonId ? 'Bench. Move to the bench.' : 'Bench. Place on the bench.'} disabled={busy} onclick={event => onBench?.(null, event.currentTarget as HTMLButtonElement)}>
-      <span class="card-frame" aria-hidden="true"><span class="slot-placeholder"><b>Bench</b><span>Open</span><small>{movingSeasonId ? 'Move' : 'Place'}</small></span></span>
+     <button type="button" class="bench-slot highlighted" data-bench-open aria-label={movingSeasonId ? 'Bench. Move to the bench.' : 'Bench. Preview on the bench.'} disabled={busy} onclick={event => onBench?.(null, event.currentTarget as HTMLButtonElement)}>
+      <span class="card-frame" aria-hidden="true"><span class="slot-placeholder"><b>Bench</b><span>Open</span><small>{movingSeasonId ? 'Move' : 'Preview'}</small></span></span>
      </button>
     {/if}
    </div>
@@ -320,15 +320,20 @@
   /* In the phone sheet the field also fits the height left to it (424 × 678 card units). */
   width: min(100%, 30rem, calc(var(--sheet-field-height, 100000px) * 424 / 678));
   margin: 0 auto var(--space-2);
-  perspective: 1400px;
  }
- .flipper { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform var(--motion-field-flip) var(--ease-out); }
- .turned .flipper { transform: rotateY(180deg); }
- .face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: calc(100cqi * 14 / 424); }
- /* WebKit draws the slots' own transforms through a hidden backface, so each face also hides outright once
-    the card is edge-on: 10% of the flip on the --ease-out curve. */
- .face { transition: visibility 0s linear calc(var(--motion-field-flip) * .1); }
+ .flipper { position: relative; width: 100%; height: 100%; }
+ .face { position: absolute; inset: 0; border-radius: calc(100cqi * 14 / 424); }
  .turned .front, .field-card:not(.turned) .back { visibility: hidden; }
+ /* A static sheet needs only visibility. A preserved 3D layer can disappear when a scrolled draft opens the sheet. */
+ @media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-motion='off'])) {
+   .field-card { perspective: 1400px; }
+   .flipper { transform-style: preserve-3d; transition: transform var(--motion-field-flip) var(--ease-out); }
+   .turned .flipper, .back { transform: rotateY(180deg); }
+   /* Hide the outgoing slots at the edge-on point, including their own transforms in WebKit. */
+   .face { backface-visibility: hidden; transition: visibility 0s linear calc(var(--motion-field-flip) * .1); }
+  }
+ }
  .front { box-shadow: 0 1rem 2rem oklch(8% .01 255 / .35); }
  .back {
   display: grid;
@@ -336,7 +341,6 @@
   gap: var(--space-3);
   padding: var(--space-4);
   overflow-y: auto;
-  transform: rotateY(180deg);
   color: var(--stock-ink, var(--text));
   background: var(--stock, var(--surface-raised));
  }
@@ -428,7 +432,7 @@
   gap: .15rem;
   width: var(--roster-mini-width);
   aspect-ratio: 5 / 7;
-  padding: .3rem;
+  padding-block: .3rem;
   border: 1.5px dashed var(--muted);
   border-radius: var(--radius);
   color: var(--muted);
@@ -440,7 +444,7 @@
  }
  .slot-placeholder b { font-size: 1rem; letter-spacing: .04em; }
  .slot-placeholder span { font-size: 12px; letter-spacing: .06em; }
- .slot-placeholder small { color: var(--accent); font-size: min(11px, calc(100cqi * 15 / 424)); letter-spacing: .05em; }
+ .slot-placeholder small { color: var(--accent); font-size: min(11px, calc(100cqi * 14 / 424)); }
  .highlighted .card-frame { outline-color: var(--accent); }
  .highlighted .slot-placeholder { border-color: var(--accent); color: var(--accent); background: color-mix(in oklch, var(--accent) 14%, transparent); }
  .preview .card-frame { outline-style: dashed; }
@@ -499,6 +503,4 @@
  .slot-placeholder b { font-size: calc(100cqi * 15 / 424); }
  /* Slot text is card art: it scales with the field, never with the reader's font size, which would spill it out of fixed-size slots. Small fields (beside the iPhone Duo fold) shrink the state line; phone sheets keep 12px. */
  .slot-placeholder span { font-size: max(8px, min(12px, calc(100cqi * 16 / 424))); }
- @media (prefers-reduced-motion: reduce) { .flipper { transition: none; } }
- :global([data-motion='off']) .flipper { transition: none; }
 </style>

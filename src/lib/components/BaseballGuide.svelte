@@ -63,17 +63,16 @@
 	<div class="guide-panel">
 		<header class="guide-header">
 			<div>
-				<h2 id={titleId}>Baseball &amp; card guide</h2>
-				<p class="subtitle">New to baseball? Here is everything you need to pick a great team. <a href="/how-to-play" onclick={close}>Full how to play</a></p>
+				<h2 id={titleId}>Baseball guide</h2>
+				<p class="subtitle">Positions, stats and card terms. For a walkthrough, see <a href="/how-to-play" onclick={close}>How to play</a>.</p>
 			</div>
 			<button type="button" class="close-button" aria-label="Close baseball guide" onclick={close}>×</button>
 		</header>
 
 		<div class="guide-body">
 			<section aria-labelledby={`${uid}-basics`}>
-				<h3 id={`${uid}-basics`}>The 10-second rules</h3>
-				<p>You open <strong>16 packs</strong> and pick <strong>1 player</strong> from each to fill a 16-player roster: <strong>9 hitters</strong> and <strong>7 pitchers</strong>. Then your team plays a 162-game season against real 2025 MLB clubs.</p>
-				<p><strong>Quick tip:</strong> If you don't know the players, sort by <strong>WAR</strong> and look for the highest <strong>WAR/162</strong> number that fits an open spot.</p>
+				<h3 id={`${uid}-basics`}>Your roster</h3>
+				<p>You have 16 picks: <strong>9 hitters</strong> and <strong>7 pitchers</strong>. Extra packs give you more choices for the same pick.</p>
 			</section>
 
 			<section aria-labelledby={`${uid}-stats`}>
@@ -139,7 +138,7 @@
 		</div>
 
 		<footer class="guide-footer">
-			<a class="button secondary" href="/how-to-play" onclick={close}>Full how to play</a>
+			<a class="button secondary" href="/how-to-play" onclick={close}>How to play</a>
 			<button type="button" class="primary" onclick={close}>Back to game</button>
 		</footer>
 	</div>

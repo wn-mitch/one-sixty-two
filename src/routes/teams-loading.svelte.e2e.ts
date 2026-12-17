@@ -21,12 +21,15 @@ for (const reducedMotion of [false, true]) {
 		await page.route(`**${chunk}`, async route => { await held; await route.continue(); });
 		await page.goto('/seasons', { waitUntil: 'domcontentloaded' });
 		await expect(page.getByRole('status')).toContainText('Loading your seasons');
-		await expect(page.getByRole('list', { name: 'Saved clubs' })).toHaveCount(0);
+		const main = page.getByRole('main');
+		await expect(main).toHaveCSS('opacity', '0');
+		await expect(page.getByRole('list', { name: 'Saved teams' })).toHaveCount(0);
 		release();
-		const clubs = page.getByRole('list', { name: 'Saved clubs' });
+		const clubs = page.getByRole('list', { name: 'Saved teams' });
 		await expect(clubs.locator('button[data-entry]')).toHaveCount(1);
 		await expect(page.getByRole('status')).toHaveCount(0);
 		await expect(clubs).toBeVisible();
-		if (!reducedMotion) await expect(page.locator('main.page')).toHaveClass(/ready/);
+		await expect(main).toHaveCSS('opacity', '1');
+		if (reducedMotion) await expect(main).toHaveCSS('transition-duration', '0s');
 	});
 }

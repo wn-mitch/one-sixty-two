@@ -6,6 +6,9 @@
 	import type { ShopSnapshot } from '../../cosmetics/ledger.ts';
 	import { appearanceOf, choiceName, eraChoice, tierLabel, wornChoice } from '../../cosmetics/factory.ts';
 	import FinishSample from '../FinishSample.svelte';
+	import { gameLinks } from '../game-link.ts';
+
+	const link = gameLinks();
 
 	/** The factory's entry view: one real card per era, each wearing its current finish for the tier. Each links to that era's editor. */
 	let { tier, snapshot, cards }: {
@@ -23,7 +26,7 @@
 		{@const own = !!eraChoice(snapshot, tier, era)}
 		{@const card = cards.get(era)}
 		<li>
-			<a class="slot" href={`/factory?era=${era}`} data-era={era}
+			<a class="slot" {...link(`/factory?era=${era}`)} data-era={era}
 				aria-label={`${era}, ${own ? choiceName(worn) : 'Deck default'}`}>
 				<span class="art" aria-hidden="true">
 					{#if card}

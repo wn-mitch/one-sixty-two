@@ -105,7 +105,7 @@ These hide some seasons inside packs.
 
 | Theme | Rule | Notes |
 | --- | --- | --- |
-| Blindfolded | Cards show name, team and year only, with no stats | Display only. The pick list sorts by name, cards show "?" for stats in base finish and don't flip. The Worker and the native draft need nothing |
+| Blindfolded | Cards show name, team and year only, with no stats | Players start in alphabetical order. Position follows roster order, then name. Cards show "?" for stats in base finish and don't flip. |
 | Bullpen Day | Every pitcher, starters included, must have come out of the bullpen that season | `relief` (games minus games started) |
 
 ## Delivery

@@ -9,6 +9,9 @@
 	import { ERA_HOLO } from '../cards/surface/holo-films.ts';
 	import { appearanceFor, finishName, itemsForTier, type CustomTier } from '../cosmetics/catalogue.ts';
 	import type { ShopSnapshot } from '../cosmetics/ledger.ts';
+	import { gameLinks } from './game-link.ts';
+
+	const link = gameLinks();
 	// Players browse two families of finishes; a foil plate unlock covers both foil tiers.
 	let { tier = $bindable<CustomTier>('gem'), snapshot, cards, loading, error, busy, onRetry, onUnlock, share }: {
 		/** The share image category's content; it joins the finish families in the rail. */
@@ -133,7 +136,7 @@
 		{:else}<p class="muted">No preview card is available for this tier.</p>{/if}
 		<div class="commit">
 			{#if owned}
-				<a class="button primary" href="/factory">Card factory <span aria-hidden="true">↗</span></a>
+				<a class="button primary" {...link('/factory')}>Card factory <span aria-hidden="true">↗</span></a>
 			{:else if selected}
 				{@const defaultEras = eraDefaults.filter(([, pattern]) => pattern === (selected.film ?? selected.plate)).map(([era]) => era)}
 				{#if defaultEras.length}<p class="default-note">Already on {defaultEras.join(', ')} cards by default. Unlock it to choose it for any era in the card factory.</p>{/if}
@@ -169,7 +172,7 @@
 						onChoose={trigger => void choose(item.id, trigger)} />
 				</li>
 			{/each}
-			{#if !items.length}<li class="load-more"><p class="muted">You own every {family === 'gem' ? 'holo pattern' : 'foil finish'}. Apply them in the <a href="/factory">card factory</a>.</p></li>{/if}
+			{#if !items.length}<li class="load-more"><p class="muted">You own every {family === 'gem' ? 'holo pattern' : 'foil finish'}. Apply them in the <a {...link('/factory')}>card factory</a>.</p></li>{/if}
 			{#if hasMore}
 				<li class="load-more" bind:this={sentinel}><button type="button" class="secondary" onclick={loadMore}>More finishes</button></li>
 			{/if}

@@ -18,7 +18,7 @@
  /** A card's season so far against its own line, tinted when it runs well above or below the card. */
  export type LineupForm = { now: string; card: string; form: 'hot' | 'cold' | null };
  let {
-  lineup, manifest, profiles, rankings, rankingLoading, rankingError, busy,
+  lineup, manifest, profiles, rankings, rankingError, busy,
   title = 'Set your lineup', action = { label: 'Simulate 162 games', busyLabel: 'Preparing your season…' }, exit = true,
   intro, status, rowControl, form, onMove, onOrder, onRoles, onsimulate
  }: {
@@ -26,7 +26,6 @@
   manifest: Manifest;
   profiles: readonly Profile[];
   rankings: WarRankings | null;
-  rankingLoading: boolean;
   rankingError: boolean;
   busy: boolean;
   title?: string;
@@ -389,25 +388,25 @@
    <h2 id="lineup-heading" bind:this={lineupHeading} tabindex="-1">{title}</h2>
    <div class="heading-tools">
     <BaseballGuide compact showLineupStats />
-    {@render smartButton('Smart all', battingIsSmart && startersAreSmart && rolesAreSmart, applySmartAll, 'Automatically sets your batting order, starting pitchers, and bullpen roles using baseball analytics. Great if you want to jump straight into the season.', true)}
+    {@render smartButton('Smart all', battingIsSmart && startersAreSmart && rolesAreSmart, applySmartAll, intro ? 'Sets the batting order, rotation and relief roles without changing field positions.' : undefined, true)}
    </div>
   </div>
-  {#if !intro}<p class="lineup-intro muted">Adjust your batting order, pitching rotation, and bullpen roles — or tap <strong>Smart all</strong> to set them automatically.</p>{/if}
-  {#if !rankings && (rankingLoading || rankingError)}
-   <p class="muted">{rankingLoading ? 'Loading WAR rankings…' : 'WAR rankings couldn’t load.'} You can still edit your lineup.</p>
+  {#if !intro}<p class="lineup-intro muted"><strong>Smart all</strong> sets the batting order, rotation and relief roles. You can edit all three.</p>{/if}
+  {#if !rankings && rankingError}
+   <p class="muted">WAR rankings couldn’t load. You can still edit your lineup.</p>
   {/if}
  </header>
  <p class="announcement" aria-live="polite" aria-atomic="true">{announcement}</p>
  {@render intro?.()}
  <div class="lineup-columns">
   <section aria-labelledby="batting-heading">
-   <div class="section-heading"><h3 id="batting-heading">Batting order</h3>{@render smartButton('Smart lineup', battingIsSmart, () => applySmartOrder('batting'), 'Puts your three best hitters in spots 1, 2, and 4 — your highest on-base hitter leads off and your biggest power hitter bats 4th. Each spot down the order bats about 18 fewer times over the season.')}</div>
+   <div class="section-heading"><h3 id="batting-heading">Batting order</h3>{@render smartButton('Smart lineup', battingIsSmart, () => applySmartOrder('batting'), 'Your three best hitters bat first, second and fourth. The one who gets on base most leads off. The stronger power hitter of the other two bats fourth.')}</div>
    {@render orderList('batting', lineup.battingOrder)}
   </section>
   <section aria-labelledby="rotation-heading">
-   <div class="section-heading"><h3 id="rotation-heading">Starting rotation</h3>{@render smartButton('Ace first', startersAreSmart, () => applySmartOrder('starter'), 'Your three starters take turns in this order — 54 starts each. Ace first puts your best pitcher on the mound for Opening Day.')}</div>
+   <div class="section-heading"><h3 id="rotation-heading">Starting rotation</h3>{@render smartButton('Ace first', startersAreSmart, () => applySmartOrder('starter'), 'Ranks your starters by home runs, walks, hit batters and strikeouts. They take turns in this order.')}</div>
    {@render orderList('starter', lineup.starterOrder)}
-   <div class="section-heading relief-heading"><h3 id="relief-heading">Relief</h3>{@render smartButton('Smart roles', rolesAreSmart, applySmartRoles, "Assigns your best reliever as Closer (9th inning), the next two as Setup (7th–8th), and the rest to middle and long relief. Rest rules still apply between games.")}</div>
+   <div class="section-heading relief-heading"><h3 id="relief-heading">Relief</h3>{@render smartButton('Smart roles', rolesAreSmart, applySmartRoles, 'Sets both roles for each reliever. Your best reliever closes and the next two work setup.')}</div>
    <ul class="order fixed" aria-labelledby="relief-heading">
     {#each lineup.bullpen as { slot, seasonId } (slot)}
      {@const profile = seasonId ? bySeason.get(seasonId) : undefined}

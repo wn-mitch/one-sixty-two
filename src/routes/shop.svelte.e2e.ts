@@ -28,6 +28,7 @@ test('shop swatches drift at rest and become still under reduced motion', async 
 test('shop unlocks a finish type once without equipping, then factory applies it free', async ({ page }) => {
 	await page.goto('/shop');
 	await expect(page.locator('[data-token-wallet]')).toHaveText('0 unlock tokens');
+	await expect(page.getByRole('link', { name: 'Play to earn' })).toBeInViewport();
 	await expect(page.getByLabel('Show card')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Holo patterns', exact: true }).click();
 	await page.getByRole('button', { name: 'Refractor, 1 token', exact: true }).scrollIntoViewIfNeeded();
@@ -105,6 +106,7 @@ test('one shop foil unlock is reusable free in factory for independent era and t
 	await expect(detail.locator('.card')).toHaveAttribute('data-finish', 'foil');
 	await expect.poll(() => finishState(page)).toEqual(purchased);
 	await detail.getByRole('link', { name: 'Card factory', exact: true }).click();
+	await expect(page.getByRole('link', { name: '← Shop', exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Silver foil', exact: true }).click();
 	await page.getByRole('link', { name: /^1980s,/ }).click();
 	await page.locator('.tray').getByRole('button', { name: `${finishName(plate)}, Owned`, exact: true }).click();

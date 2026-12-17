@@ -10,7 +10,9 @@
  import { toasts } from '#lib/toast.svelte.ts';
  import { clearStage, stash } from './phase-motion.ts';
  import VenueCard from './VenueCard.svelte';
+ import ChoiceGroup from './ChoiceGroup.svelte';
  import GuideTip from './GuideTip.svelte';
+ import { guide } from '#lib/game/guide.svelte.ts';
  import WinChart from './WinChart.svelte';
  import { loadParkSummaries, type ParkSummary } from '#lib/game/stadium-standings.ts';
  import { MIN_RUNS } from '#lib/game/win-distribution.ts';
@@ -51,12 +53,17 @@
   else favorites.add(id);
   persist();
  }
+ function parkChosen(): void {
+  if (guide.shows('stadium')) guide.done('stadium');
+ }
+
  function pickRandom(): void {
   if (!ordered.length || busy) return;
   const pool = ordered.length > 1 ? ordered.filter(stadium => stadium.ref.id !== selected) : ordered;
   const choice = pool[Math.floor(Math.random() * pool.length)];
   if (!choice) return;
   selected = choice.ref.id;
+  parkChosen();
   void tick().then(() => {
    deck?.querySelector<HTMLElement>('.choice.selected')?.scrollIntoView({ block: 'center', behavior: appSettings.effectiveEnabled ? 'smooth' : 'auto' });
   });
@@ -85,16 +92,14 @@
 
 <section bind:this={deck} class="stadium-deck" aria-labelledby="stadium-heading" inert={leaving}>
  <h2 id="stadium-heading" tabindex="-1">Choose your home stadium</h2>
- <p class="intro muted">Your team plays half its games (81 of 162) here. Fence distances and altitude affect how far the ball carries for both teams — any park is a great place to start.</p>
- <GuideTip step="stadium" anchor={() => deck?.querySelector<HTMLElement>('.choice-wrap')} text="Welcome to 162-0! Your goal is to draft a 16-player baseball team that wins all 162 games. Tap any ballpark below (or Pick a random park) to make it your home." />
+ <p class="intro muted">You play 81 games here. Short fences and high altitude help both teams hit home runs.</p>
+ <GuideTip step="stadium" text="Draft 16 players. Aim for 162 wins." />
  <div class="deck-tools">
   <label class="search"><span class="sr-only">Find a stadium by park or team</span>
    <input type="search" placeholder="Find a park or team" autocomplete="off" bind:value={query} />
   </label>
-  <div class="sort-toggle" role="group" aria-label="Sort stadiums by">
-   <button type="button" aria-pressed={sort === 'stadium'} onclick={() => setSort('stadium')}>Stadium</button>
-   <button type="button" aria-pressed={sort === 'team'} onclick={() => setSort('team')}>Team</button>
-  </div>
+  <ChoiceGroup label="Sort stadiums by" options={[{ value: 'stadium', label: 'Stadium' }, { value: 'team', label: 'Team' }] as const}
+   value={sort} disabled={busy || leaving} onChoose={setSort} />
   <button type="button" class="secondary random-park" disabled={busy || !ordered.length} onclick={pickRandom}>Pick a random park</button>
   <p class="muted">{favorites.size ? `${favorites.size} favorite${favorites.size === 1 ? '' : 's'} pinned first` : 'Star a park to pin it first'}</p>
  </div>
@@ -108,7 +113,7 @@
      {@const park = parks.get(stadium.ref.id)}
      <div class="choice-wrap" animate:flip={reorder()}>
       <label class="choice" class:selected={selected === stadium.ref.id}>
-       <input type="radio" name="stadium" value={stadium.ref.id} bind:group={selected} disabled={busy} />
+       <input type="radio" name="stadium" value={stadium.ref.id} bind:group={selected} onchange={parkChosen} disabled={busy} />
        <VenueCard {stadium} franchiseName={franchiseName(stadium.franchiseId)} />
        {#if park && park.total >= MIN_RUNS}
         <span class="park-record"><WinChart distribution={park.distribution} subject={`Runs at ${stadium.name}`} spark /><span>Typical {park.typical} W</span><span>Top 10% {park.top10}+ W</span></span>
@@ -122,7 +127,7 @@
    </div>
   </fieldset>
   <div class="commit">
-   <p class="muted" aria-live="polite">{chosen ? chosen.name : 'Pick any park above, or try a random one'}</p>
+   <p class="muted" aria-live="polite">{chosen?.name ?? ''}</p>
    <button class="primary" type="submit" disabled={busy || !selected}>Draft at this stadium</button>
   </div>
  </form>
@@ -142,9 +147,6 @@
  .search { flex: 1 1 14rem; max-width: 22rem; }
  .search input { position: static; width: 100%; height: auto; min-height: 2.75rem; opacity: 1; pointer-events: auto; padding-inline: var(--space-3); }
  .no-match { margin: 0 0 var(--space-3); }
- .sort-toggle { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 999px; }
- .sort-toggle button { min-height: 2.5rem; padding: 0 var(--space-4); border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: var(--text-sm); }
- .sort-toggle button[aria-pressed='true'] { background: var(--text); color: var(--background); }
  .choice-wrap { position: relative; min-width: 0; }
  .favorite { position: absolute; z-index: 1; top: .6rem; left: .6rem; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; color: var(--text); background: oklch(17% .012 255 / .72); }
  .favorite svg { fill: none; }
@@ -165,6 +167,12 @@
   */
  .commit { position: sticky; z-index: 2; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom)); background: var(--background); border-top: 1px solid var(--border); margin-top: var(--space-4); box-shadow: 0 var(--space-16) 0 0 var(--background); }
  .commit p { margin: 0; }
+ @media (max-width: 30rem) {
+  .search { flex-basis: 100%; max-width: none; }
+  .commit p:empty { display: none; }
+  .commit button { width: 100%; }
+ }
+ .choice input, .favorite, .choice :global(button) { scroll-margin-block: 5rem 8rem; }
  .park-record { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--space-2); margin-top: var(--space-2); color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
  .park-record > span:not(:first-child) { white-space: nowrap; }
 </style>

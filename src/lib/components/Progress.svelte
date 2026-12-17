@@ -29,7 +29,7 @@
 		for (let index = 0; index < lit; index++) if (games[index]?.win) wins++;
 		return { wins, losses: lit - wins };
 	});
-	let phase = $derived(heading ?? (revealing ? 'Revealing the season' : 'Playing the season'));
+	let phase = $derived(heading ?? (revealing ? 'Game results' : 'Simulating the season'));
 	let progressText = $derived(`${shown} of 162 games ${revealing ? 'revealed' : 'simulated'}`);
 	let shell = $state<HTMLElement>();
 
@@ -48,8 +48,6 @@
 		<p class="game-count"><strong>{shown}</strong><span>/ 162</span></p>
 		{#if record}
 			<p class="record"><span class="win">{record.wins} W</span><span aria-hidden="true">·</span><span class="loss">{record.losses} L</span></p>
-		{:else}
-			<p class="record muted">Simulating every game…</p>
 		{/if}
 	</div>
 	<SeasonReel {games} {seed} shown={lit} />
@@ -57,11 +55,7 @@
 	<div class="progress-track">
 		<progress value={shown} max="162" aria-label="Season simulation progress" aria-valuetext={progressText}>{progressText}</progress>
 	</div>
-	<p class="muted explanation">
-		{note ?? (revealing
-			? 'Your 162-game season is complete — revealing the results.'
-			: 'All 162 games are played out, even after a loss.')}
-	</p>
+	{#if note}<p class="muted explanation">{note}</p>{/if}
 
 	<button class="secondary" type="button" onclick={onskip}>Skip animation</button>
 </section>
@@ -78,10 +72,9 @@
 	.game-count strong { font-size: var(--text-score); font-weight: 850; line-height: 1; letter-spacing: -.05em; }
 	.game-count > span { color: var(--muted); font-size: var(--text-xl); font-weight: 650; }
 	.record { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-lg); font-weight: 750; }
-	.record.muted { display: block; font-weight: 500; font-size: var(--text-sm); }
 	.win { color: var(--success); }
 	.loss { color: var(--error); }
-	.progress-track { width: 100%; margin-top: var(--space-3); }
+	.progress-track { width: 100%; margin-block: var(--space-3); }
 	progress { display: block; width: 100%; height: var(--space-2); border: 0; background: var(--surface-raised); overflow: hidden; }
 	progress::-webkit-progress-bar { background: var(--surface-raised); }
 	progress::-webkit-progress-value { background: var(--accent); }

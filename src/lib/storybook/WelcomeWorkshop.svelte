@@ -8,6 +8,10 @@
 	import { untrack } from 'svelte';
 	import { createDialKitController } from 'dialkit/svelte';
 	import Welcome from '#lib/components/Welcome.svelte';
+	import ConfirmNewDraft from '#lib/components/ConfirmNewDraft.svelte';
+	import StadiumDeck from '#lib/components/StadiumDeck.svelte';
+	import { theme } from '#lib/game/themes.ts';
+	import ResultsWorkshop from './ResultsWorkshop.svelte';
 	import { createCardViewModel } from '#lib/cards/view-model.ts';
 	import type { CardEra } from '#lib/cards/view-model.ts';
 	import { createExampleFixtures } from './fixtures.ts';
@@ -38,13 +42,16 @@
 		date: dailyDate, wins: 138, standing: { rank: 4, total: 4, topPercent: 100 }, total: 4, distribution: [[144, 1], [139, 2], [138, 1]] as [number, number][],
 		final: false, entry: null, name: null, nameRefusal: null, board: []
 	};
-	let screen = $state<'welcome' | 'ready' | 'partial'>('welcome');
+	const unplayed = { date: dailyDate, run: { kind: 'unplayed' as const } };
+	let screen = $state<'welcome' | 'stadium' | 'ready' | 'partial' | 'blindfolded' | 'results'>('welcome');
+	let confirmNew = $state(false);
 	let instance = $state(0);
 	let observedInitial = untrack(() => initial);
 
 	function reset(): void {
 		dials.setValue('eraWidth', 128);
 		screen = 'welcome';
+		confirmNew = false;
 		instance += 1;
 	}
 	$effect(() => {
@@ -59,9 +66,18 @@
 	<div style={`--home-era-card-width:${dials.values.eraWidth}px`}>
 	{#key instance}
 		{#if screen === 'welcome'}
-			<Welcome manifest={fixtures.manifest} loading={initial === 'loading'} hasSavedDraft={initial === 'resume'} {cards}
-				daily={initial === 'daily-done' ? finishedDaily : null} dailyStandings={initial === 'daily-done' ? dailyStandings : null}
-				onStart={() => screen = 'ready'} onResume={() => screen = 'partial'} />
+			<Welcome manifest={fixtures.manifest} loading={initial === 'loading'} savedDraft={initial === 'resume' ? fixtures.partialDraft : null} {cards}
+				firstSeasonBonus={initial === 'start'}
+				daily={initial === 'daily-done' ? finishedDaily : initial === 'loading' ? null : unplayed}
+				dailyStandings={initial === 'daily-done' ? dailyStandings : null}
+				event={initial === 'loading' ? null : unplayed} eventTheme={theme('blindfolded')}
+				onDaily={() => screen = initial === 'daily-done' ? 'results' : 'ready'} onEvent={() => screen = 'blindfolded'}
+				onStart={() => { if (initial === 'resume') confirmNew = true; else screen = 'stadium'; }} onResume={() => screen = 'partial'} />
+			<ConfirmNewDraft open={confirmNew} onKeep={() => confirmNew = false} onConfirm={() => { confirmNew = false; screen = 'stadium'; }} />
+		{:else if screen === 'stadium'}
+			<StadiumDeck manifest={fixtures.manifest} busy={false} onSelect={() => screen = 'ready'} />
+		{:else if screen === 'results'}
+			<ResultsWorkshop />
 		{:else}
 			<DraftWorkshop initial={screen} embedded />
 		{/if}

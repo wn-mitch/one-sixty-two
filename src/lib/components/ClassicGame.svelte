@@ -6,7 +6,7 @@
  import Welcome from '#lib/components/Welcome.svelte';
  import ConfirmNewDraft from '#lib/components/ConfirmNewDraft.svelte';
  import DailyNamePrompt from '#lib/components/DailyNamePrompt.svelte';
- import ErrorDialog from '#lib/components/ErrorDialog.svelte';
+ import ActionDialog from '#lib/components/ActionDialog.svelte';
  import DraftSkeleton from '#lib/components/skeletons/DraftSkeleton.svelte';
  import LineupSkeleton from '#lib/components/skeletons/LineupSkeleton.svelte';
  import ProgressSkeleton from '#lib/components/skeletons/ProgressSkeleton.svelte';
@@ -139,7 +139,7 @@
     void created.initialize();
    });
   loaded.catch(() => {
-   if (!disposed) gameLoadError = 'The game could not load. Reload the page to try again.';
+   if (!disposed) gameLoadError = 'Reload the page to try again.';
   });
   void loadMedia()
    .then(value => { if (!disposed) { media = value; mediaStatus = 'ready'; } })
@@ -171,7 +171,6 @@
  };
  $effect(() => {
   const phase = session?.phase;
-  const failed = () => { phaseLoadError = 'This stage could not load. Reload the page to try again.'; };
   const current = phase === 'stadium' ? 'stadium' : phase === 'ready' || phase === 'revealing' || phase === 'choosing' ? 'draft' : phase === 'lineup' ? 'lineup' : phase === 'simulating' ? 'progress' : phase === 'results' ? 'results' : null;
   if (!current) {
    // The welcome screen loads the first stages while idle, so Start draft and Resume usually open with no skeleton.
@@ -181,7 +180,12 @@
     for (const stage of resumesPastDraft ? ['stadium', 'draft', 'lineup'] as const : ['stadium', 'draft'] as const) void stages[stage]()?.catch(() => {});
    });
   }
-  void stages[current]()?.catch(failed);
+  void stages[current]()?.catch(() => {
+   if (session?.phase === phase) phaseLoadError = {
+    stadium: 'Couldn’t open the stadiums', draft: 'Couldn’t open the draft', lineup: 'Couldn’t open your lineup',
+    progress: 'Couldn’t show season progress', results: 'Couldn’t open the results'
+   }[current];
+  });
   // The next stage loads ahead so its hand-off plays the moment the phase changes, with no loading frame between.
   const next = { stadium: 'draft', draft: 'lineup', lineup: 'progress', progress: 'results', results: null } as const;
   const upcoming = next[current];
@@ -284,20 +288,20 @@
 {/if}
 
 <main class:home-start={mode === 'classic' && (!session || session.phase === 'start')}>
- <ErrorDialog message={gameLoadError || phaseLoadError} onDismiss={() => { gameLoadError = ''; phaseLoadError = ''; }}>
+ <ActionDialog title={phaseLoadError || 'Couldn’t load the game'} message={gameLoadError || (phaseLoadError && 'Reload the page to try again.')} onDismiss={() => { gameLoadError = ''; phaseLoadError = ''; }}>
   {#snippet actions()}<button type="button" class="primary" onclick={() => location.reload()}>Reload</button>{/snippet}
- </ErrorDialog>
+ </ActionDialog>
  {#if mode === 'draft'}
   {#if draftSession}
    {@const currentDraft = draftSession}
    <div class="session-feedback">
-    <ErrorDialog message={currentDraft.error} onDismiss={() => currentDraft.error = ''}>
+    <ActionDialog title={currentDraft.canRetry ? 'Couldn’t play this chapter' : 'Couldn’t load Draft Mode'} message={currentDraft.error} onDismiss={() => currentDraft.error = ''}>
      {#snippet actions()}
       {#if currentDraft.canRetry}<button type="button" class="primary" disabled={currentDraft.playing} onclick={() => void currentDraft.retry()}>Retry chapter</button>
       {:else}<button type="button" class="primary" onclick={() => location.reload()}>Reload</button>{/if}
      {/snippet}
-    </ErrorDialog>
-    <ConfirmNewDraft open={currentDraft.confirmNew} message="This run moves to My teams and won’t resume. A new draft starts with a fresh franchise and seed." onKeep={() => currentDraft.confirmNew = false} onDiscard={() => void currentDraft.startNew()} />
+    </ActionDialog>
+    <ConfirmNewDraft retire open={currentDraft.confirmNew} onKeep={() => currentDraft.confirmNew = false} onConfirm={() => void currentDraft.startNew()} />
    </div>
    {#if DraftModeStages && currentDraft.screen !== 'loading'}<DraftModeStages session={currentDraft} {media} {mediaStatus} {rankings} />{/if}
   {/if}
@@ -305,18 +309,18 @@
   {@const currentSession = session}
   <div class="sr-only" aria-live="polite" aria-atomic="true">{currentSession.announce}</div>
   <div class="session-feedback">
-   <ErrorDialog message={currentSession.error} onDismiss={() => currentSession.error = ''}>
+   <ActionDialog title={currentSession.errorTitle} message={currentSession.error} onDismiss={() => currentSession.error = ''}>
     {#snippet actions()}
      {#if currentSession.canRetry}<button type="button" class="primary" disabled={currentSession.loading} onclick={() => void currentSession.retry()}>Retry</button>{/if}
      {#if currentSession.incompatible}<button type="button" class="primary" disabled={currentSession.loading} onclick={() => { currentSession.error = ''; currentSession.requestNew(); }}>Start new draft</button>{/if}
     {/snippet}
-   </ErrorDialog>
-   <ConfirmNewDraft open={currentSession.confirmNew} onKeep={() => currentSession.confirmNew = false} onDiscard={() => void currentSession.startNew()} />
+   </ActionDialog>
+   <ConfirmNewDraft open={currentSession.confirmNew} onKeep={() => currentSession.confirmNew = false} onConfirm={() => void currentSession.startNew()} />
    <DailyNamePrompt open={currentSession.promptDailyName} busy={currentSession.loading} onSave={name => currentSession.confirmDailyName(name)} onAnonymous={() => currentSession.playDailyAnonymous()} onCancel={() => currentSession.cancelDailyName()} />
   </div>
 
   {#if currentSession.phase === 'start'}
-   <Welcome manifest={currentSession.manifest} loading={currentSession.loading} hasSavedDraft={!!currentSession.savedDraft} firstSeasonBonus={shopState.snapshot?.firstSeasonBonus ?? false} daily={currentSession.daily} dailyStandings={currentSession.dailyStandings} onDaily={() => void currentSession.playDaily()} event={currentSession.event} eventStandings={currentSession.eventStandings} eventTheme={currentSession.eventTheme} onEvent={() => void currentSession.playDaily(undefined, 'event')} onDailyRollover={() => void currentSession.refreshDaily()} onStart={() => currentSession.requestNew()} onResume={() => void currentSession.resume()} cards={showcaseCards} showcaseStatus={showcaseLoading ? 'loading' : showcaseError ? 'unavailable' : 'ready'} {mediaStatus} />
+   <Welcome manifest={currentSession.manifest} loading={currentSession.loading} savedDraft={currentSession.savedDraft} firstSeasonBonus={shopState.snapshot?.firstSeasonBonus ?? false} daily={currentSession.daily} dailyStandings={currentSession.dailyStandings} onDaily={() => void currentSession.playDaily()} event={currentSession.event} eventStandings={currentSession.eventStandings} eventTheme={currentSession.eventTheme} onEvent={() => void currentSession.playDaily(undefined, 'event')} onDailyRollover={() => void currentSession.refreshDaily()} onStart={() => currentSession.requestNew()} onResume={() => void currentSession.resume()} cards={showcaseCards} showcaseStatus={showcaseLoading ? 'loading' : showcaseError ? 'unavailable' : 'ready'} {mediaStatus} />
   {:else if currentSession.draft && currentSession.manifest}
    {#if currentSession.phase === 'stadium'}
     {#if StadiumDeck}
@@ -335,9 +339,9 @@
       onNew={() => currentSession.requestNew()} />
     {:else if !phaseLoadError}<DraftSkeleton pool={currentSession.phase === 'choosing' && currentSession.draft.packs.length <= 1} />{/if}
    {:else if currentSession.phase === 'lineup'}
-    <GuideTip step="roster" anchor={() => document.querySelector<HTMLElement>('.lineup .simulate button.primary')} text="Your 16-player roster is set! You can tweak the batting order and bullpen roles — or tap Smart all at the top to optimize them automatically — then play all 162 games." />
+    <GuideTip step="roster" anchor={() => document.querySelector<HTMLElement>('.lineup .simulate button.primary')} text="Once you start the season, this lineup plays all 162 games." />
     {#if Lineup}
-     <Lineup lineup={classicLineupView(currentSession.draft, currentSession.manifest, currentSession.profiles)} profiles={currentSession.profiles} manifest={currentSession.manifest} {rankings} {rankingLoading} {rankingError} busy={currentSession.busy} onMove={(id, slot) => currentSession.reassign(id, slot as HitterSlot)} onOrder={(kind, order) => currentSession.order(kind, order)} onRoles={reliefRoles => currentSession.roles(reliefRoles as ReliefAssignment[])} onsimulate={() => void currentSession.simulate()} />
+     <Lineup lineup={classicLineupView(currentSession.draft, currentSession.manifest, currentSession.profiles)} profiles={currentSession.profiles} manifest={currentSession.manifest} {rankings} {rankingError} busy={currentSession.busy} onMove={(id, slot) => currentSession.reassign(id, slot as HitterSlot)} onOrder={(kind, order) => currentSession.order(kind, order)} onRoles={reliefRoles => currentSession.roles(reliefRoles as ReliefAssignment[])} onsimulate={() => void currentSession.simulate()} />
     {:else if !phaseLoadError}<LineupSkeleton />{/if}
    {:else if currentSession.phase === 'simulating'}
     {#if Progress}
@@ -346,12 +350,14 @@
    {:else if currentSession.phase === 'results' && currentSession.result}
     {#if !currentSession.shared}<GuideTip step="results" anchor={() => document.querySelector<HTMLElement>('.scoreboard .record-block')} text="Here’s your final record — 162-0 is a perfect season. Season grades your actual wins, Draft shows how many wins your roster was built for, and the gap is luck. Every finished season earns a token for the Shop." />{/if}
     {#if Results}
-     <Results result={currentSession.result} draft={currentSession.draft} profiles={currentSession.profiles} manifest={currentSession.manifest} {rankings} {rankingLoading} {rankingError} onNew={() => currentSession.requestNew()} onShare={(action, format, model) => void currentSession.share(action, format, model)} publication={currentSession.publication} sharing={currentSession.sharing} shareStatus={currentSession.shareStatus} challenge={currentSession.challenge} newStickers={currentSession.newStickers} newCards={currentSession.newCards} reward={currentSession.reward} ownSeason={!currentSession.shared} dailyStandings={currentSession.draftStandings} stadiumStandings={currentSession.stadiumStandings} onDailyName={(name) => currentSession.nameDaily(currentSession.draft!.daily!, name, dailyKind(currentSession.draft!) ?? 'classic')} />
+     <Results result={currentSession.result} draft={currentSession.draft} profiles={currentSession.profiles} manifest={currentSession.manifest} {rankings} {rankingLoading} {rankingError} onNew={() => currentSession.requestNew()} onShare={(action, format, model) => void currentSession.share(action, format, model)} publication={currentSession.publication} sharing={currentSession.sharing} shareStatus={currentSession.shareStatus}
+      manualLink={currentSession.textCopyFallback ? currentSession.shareLink : undefined}
+      challenge={currentSession.challenge} newStickers={currentSession.newStickers} newCards={currentSession.newCards} reward={currentSession.reward} ownSeason={!currentSession.shared} dailyStandings={currentSession.draftStandings} stadiumStandings={currentSession.stadiumStandings} onDailyName={(name) => currentSession.nameDaily(currentSession.draft!.daily!, name, dailyKind(currentSession.draft!) ?? 'classic')} />
     {:else if !phaseLoadError}<ResultsSkeleton />{/if}
    {/if}
   {/if}
  {:else if !gameLoadError}
-  <Welcome manifest={null} loading hasSavedDraft={false} onStart={() => {}} onResume={() => {}} cards={[]} showcaseStatus="loading" {mediaStatus} />
+  <Welcome manifest={null} loading onStart={() => {}} onResume={() => {}} cards={[]} showcaseStatus="loading" {mediaStatus} />
  {/if}
 </main>
 

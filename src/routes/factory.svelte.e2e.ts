@@ -9,6 +9,39 @@ const rack = (page: Page) => page.getByRole('list', { name: /cards by era$/ });
 const allEras = (page: Page) => page.getByRole('link', { name: '← All eras', exact: true }).click();
 const colorwayTab = (page: Page) => page.getByRole('tab', { name: /^Colorway/ }).click();
 
+test('switching eras keeps the rack in history and returns to the original collection', async ({ page }) => {
+	await page.goto('/collection');
+	await page.getByRole('main').getByRole('link', { name: 'Card factory' }).click();
+	await rack(page).getByRole('link', { name: /^1980s,/ }).click();
+	await page.getByRole('navigation', { name: 'Era' }).getByRole('link', { name: '1990s' }).click();
+	await expect(page).toHaveURL(/\/factory\?era=1990s$/);
+	await allEras(page);
+	await expect(rack(page)).toBeVisible();
+	await expect(page.getByRole('link', { name: '← Collection' })).toBeVisible();
+	await page.goBack();
+	await expect(page).toHaveURL(/\/collection$/);
+});
+
+test('All eras still opens the rack after Back restores a direct editor link', async ({ page }) => {
+	await page.goto('/factory?era=1980s');
+	await allEras(page);
+	await expect(rack(page)).toBeVisible();
+	await page.goBack();
+	await expect(page.getByRole('heading', { name: '1980s Gem holo' })).toBeVisible();
+	await allEras(page);
+	await expect(rack(page)).toBeVisible();
+});
+
+test('the factory menu link returns to the page it came from, including its fragment', async ({ page }) => {
+	await page.goto('/about#simulation');
+	// The server renders the menu button before its click handler is attached.
+	await expect(page.getByRole('link', { name: /^Shop, / })).toBeVisible();
+	await page.getByRole('button', { name: 'Menu', exact: true }).click();
+	await page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Card factory' }).click();
+	await page.getByRole('main').getByRole('link', { name: '← Back' }).click();
+	await expect(page).toHaveURL(/\/about#simulation$/);
+});
+
 for (const width of [390, 1440]) {
 	test(`the factory opens on a real card per era and edits one era at a time at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });

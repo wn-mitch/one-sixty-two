@@ -149,16 +149,19 @@ export function standingLines(me: MonthlyStanding, month: string, today: string)
 	const counted = Math.min(me.days, MONTH_BEST);
 	const needed = MONTH_BEST - me.days;
 	const left = daysLeft(month, today, me.runs.some(run => run.date === today));
-	const days = needed === 1 ? 'day' : 'days';
-	const status = me.ranked ? null : needed > left ? `${needed} more ${days} needed, ${left} left this month` : `${needed} more ${days} to rank`;
+	const runs = needed === 1 ? 'run' : 'runs';
+	const pending = me.runs.reduce((n, run) => run.state === 'checking' ? n + 1 : n, 0);
+	const status = me.ranked ? null : needed > left + pending
+		? `${needed} more verified ${runs} needed, ${left} ${left === 1 ? 'day' : 'days'} left this month`
+		: `${needed} more verified ${runs} to rank`;
 	if (me.place === null) return { status, gap: null };
 	const pace = perDay(me.wins, counted);
-	if (!me.ahead) return { status, gap: me.ranked ? 'Leading the month' : me.preliminary ? 'Leading the preliminary board' : `Your ${pace}-win pace would lead the board` };
+	if (!me.ahead) return { status, gap: me.ranked ? 'Leading the month' : me.preliminary ? 'Provisional leader' : `Your ${pace}-win pace would lead the board` };
 	const who = `${me.ahead.name ?? 'Anonymous'} (#${me.ahead.place})`;
 	if (me.ranked || me.preliminary) {
 		const wins = me.ahead.wins - me.wins;
 		const gap = wins === 0 ? `level on wins with ${who}, behind on runs` : `${wins} ${wins === 1 ? 'win' : 'wins'} behind ${who}`;
-		return { status, gap: me.ranked ? gap[0].toUpperCase() + gap.slice(1) : `#${me.place} on the preliminary board, ${gap}` };
+		return { status, gap: me.ranked ? gap[0].toUpperCase() + gap.slice(1) : `Provisional #${me.place}, ${gap}` };
 	}
 	const behind = me.ahead.wins / MONTH_BEST - me.wins / counted;
 	const amount = behind < 0.05 ? 'Just' : `${behind.toFixed(1)} wins a day`;

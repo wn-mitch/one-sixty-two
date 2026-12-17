@@ -1,15 +1,16 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	let { title, meta, actions, children }: {
+	let { title, meta, actions, children, pending = false }: {
 		title: string;
+		pending?: boolean | 'rise';
 		meta?: string;
 		actions?: Snippet;
 		children: Snippet;
 	} = $props();
 </script>
 
-<main>
+<main class:pending class:rise={pending === 'rise'}>
 	<header>
 		<div class="identity">
 			<h1>{title}</h1>
@@ -28,7 +29,10 @@
 		width: min(100%, 84rem);
 		margin-inline: auto;
 		padding-block: var(--space-5) var(--space-8);
+		transition: opacity 280ms ease-out, transform 280ms ease-out;
 	}
+	main.pending { opacity: 0; }
+	main.rise { transform: translateY(.5rem); }
 	header, .identity, .actions {
 		display: flex;
 		flex-wrap: wrap;

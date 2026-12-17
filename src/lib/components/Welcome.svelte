@@ -1,9 +1,11 @@
 <script lang="ts">
  import DailyStandings from '#lib/components/DailyStandings.svelte';
  import type { DailyStandingsView } from '#lib/game/standings.ts';
- import type { Manifest } from '#lib/game/types.ts';
+ import { draftProgress } from '#lib/game/format.ts';
+ import type { Draft, Manifest } from '#lib/game/types.ts';
  import type { DailyRun } from '#lib/game/persistence.ts';
  import { countdown, dailyLabel, dailyStadium, nextDailyAt } from '#lib/game/daily.ts';
+ import { MONTH_BEST } from '#lib/game/monthly.ts';
  import type { CardMediaStatus, CardViewModel } from '#lib/cards/view-model.ts';
  import Card from '#lib/cards/Card.svelte';
  import CardReview from '#lib/cards/CardReview.svelte';
@@ -17,10 +19,10 @@
   playerId: string;
   model: CardViewModel;
  }
- let { manifest, loading, hasSavedDraft, firstSeasonBonus = false, daily = null, dailyStandings = null, onDaily = () => {}, event = null, eventStandings = null, eventTheme = null, onEvent = () => {}, onDailyRollover = () => {}, onStart, onResume, cards = [], showcaseStatus = 'ready', mediaStatus = 'ready' }: {
+ let { manifest, loading, savedDraft = null, firstSeasonBonus = false, daily = null, dailyStandings = null, onDaily = () => {}, event = null, eventStandings = null, eventTheme = null, onEvent = () => {}, onDailyRollover = () => {}, onStart, onResume, cards = [], showcaseStatus = 'ready', mediaStatus = 'ready' }: {
   manifest: Manifest | null;
   loading: boolean;
-  hasSavedDraft: boolean;
+  savedDraft?: Draft | null;
   /** No season has completed on this device yet, so the first one earns a bonus token. */
   firstSeasonBonus?: boolean;
   /** Today's daily and this device's run of it; null until read. */
@@ -52,7 +54,7 @@
  // Until today's daily is finished it leads the screen and Classic play steps back to a secondary button.
  const dailyPending = $derived(daily?.run.kind === 'unplayed' || daily?.run.kind === 'active');
  // A first visit, before any season or team: drafting a team leads, ahead of the daily.
- const newcomer = $derived(firstSeasonBonus && !hasSavedDraft);
+ const newcomer = $derived(firstSeasonBonus && !savedDraft);
  const dailyLeads = $derived(dailyPending && !newcomer);
  const dailyPark = $derived(daily && manifest?.stadiums.length ? dailyStadium(daily.date, manifest).name : null);
  let now = $state(new Date());
@@ -100,11 +102,11 @@
 <section class="welcome" aria-labelledby="home-heading">
  <div class="welcome-copy">
   <h1 id="home-heading">Can you go <strong>162-0?</strong></h1>
-  <p class="pitch">Open 16 packs from baseball history, draft a team, and chase an undefeated season.</p>
+  <p class="pitch">Draft 16 players from baseball history and try to win every game.</p>
   <!-- Lead with the primary playable action: Classic play when daily is finished or on a first visit, Daily when it is live and unplayed. -->
   {#if !dailyLeads}{@render actions()}{/if}
   {#if daily}
-   <section class="daily" class:done={!dailyPending} aria-labelledby="daily-heading">
+   <section class="daily" aria-labelledby="daily-heading">
     {#if daily.run.kind === 'complete'}
      <div class="daily-head">
       <h2 id="daily-heading"><span>Daily</span> {dailyLabel(daily.date)}</h2>
@@ -116,7 +118,7 @@
      </div>
      <div class="daily-links">
       {#if daily.run.draft}<button class="secondary" disabled={loading || !manifest} onclick={onDaily}>See results</button>{/if}
-      <a class="button secondary" href={`/daily/${daily.date}`} aria-label="See today’s leaderboard">Leaderboard <span aria-hidden="true">›</span></a>
+      <a class="button secondary" href={`/daily/${daily.date}`} aria-label="Daily leaderboard">Leaderboard <span aria-hidden="true">›</span></a>
      </div>
     {:else if daily.run.kind === 'unavailable'}
      <h2 id="daily-heading"><span>Daily</span> {dailyLabel(daily.date)}</h2>
@@ -124,19 +126,20 @@
     {:else}
      <div class="daily-head">
       <h2 id="daily-heading"><span>Daily</span> {dailyLabel(daily.date)}</h2>
-      <span class="daily-help"><InfoTooltip label="Daily" text="Same ballpark and opening pack for everyone today. One attempt. Earns 2 tokens." /></span>
+      <span class="daily-help">{#if daily.run.kind === 'active'}{draftProgress(daily.run.draft)}{/if}<InfoTooltip label="Daily" text="One try a day. Same park and opening pack for everyone. Your best {MONTH_BEST} verified Daily runs count toward the monthly Ball Knower standings. Finish Daily or Event first for a bonus token." /></span>
      </div>
      {#if dailyPark}<p class="daily-park">Home ballpark: <strong>{dailyPark}</strong></p>{/if}
-     <button class="start daily-start" class:primary={!newcomer} class:secondary={newcomer} disabled={loading || !manifest} onclick={onDaily}>{daily.run.kind === 'active' ? 'Resume today’s daily' : 'Play today’s daily'} <span aria-hidden="true">↗</span></button>
+     <button class="start daily-start" class:primary={dailyLeads} class:secondary={!dailyLeads} disabled={loading || !manifest} onclick={onDaily}>{daily.run.kind === 'active' ? 'Resume daily' : 'Play daily'} <span aria-hidden="true">↗</span></button>
     {/if}
    </section>
   {/if}
+  {#if dailyLeads && savedDraft}{@render actions()}{/if}
   {#if event && eventTheme}
-   <section class="daily done event" aria-labelledby="event-heading">
+   <section class="daily event" aria-labelledby="event-heading">
     <div class="daily-head">
      <h2 id="event-heading"><span>Event</span> {eventTheme.name}</h2>
      {#if event.run.kind !== 'complete' && event.run.kind !== 'unavailable'}
-      <span class="daily-help"><InfoTooltip label="Event" text="One attempt on its own leaderboard, separate from Ball Knower." /></span>
+      <span class="daily-help">{#if event.run.kind === 'active'}{draftProgress(event.run.draft)}{/if}<InfoTooltip label="Event" text="One try a day on a separate leaderboard. Event won’t use your Daily attempt or count toward monthly standings. The first mode you finish earns the day’s bonus token." /></span>
      {/if}
     </div>
     {#if event.run.kind === 'complete'}
@@ -146,24 +149,25 @@
      </div>
      <div class="daily-links">
       {#if event.run.draft}<button class="secondary" disabled={loading || !manifest} onclick={onEvent}>See results</button>{/if}
-      <a class="button secondary" href={`/daily/${event.date}?kind=event`} aria-label="See today’s event leaderboard">Leaderboard <span aria-hidden="true">›</span></a>
+      <a class="button secondary" href={`/daily/${event.date}?kind=event`} aria-label="Event leaderboard">Leaderboard <span aria-hidden="true">›</span></a>
      </div>
     {:else if event.run.kind === 'unavailable'}
      <p class="daily-rules">{event.run.message}</p>
     {:else}
      <p class="daily-park">{eventTheme.summary}</p>
-     <button class="start daily-start secondary" disabled={loading || !manifest} onclick={onEvent}>{event.run.kind === 'active' ? 'Resume today’s event' : 'Play today’s event'} <span aria-hidden="true">↗</span></button>
+     <button class="start daily-start secondary" disabled={loading || !manifest} onclick={onEvent}>{event.run.kind === 'active' ? 'Resume event' : 'Play event'} <span aria-hidden="true">↗</span></button>
     {/if}
    </section>
   {/if}
-  {#if dailyLeads}{@render actions()}{/if}
+  {#if dailyLeads && !savedDraft}{@render actions()}{/if}
   {#snippet actions()}
-   <div class="actions" class:secondary-actions={dailyLeads}>
-    {#if hasSavedDraft}
-     <button class="start resume" class:primary={!dailyLeads} class:secondary={dailyLeads} disabled={loading} onclick={onResume}>Resume my team <span aria-hidden="true">↗</span></button>
-     <button class="secondary new-team" disabled={loading || !manifest} onclick={onStart}>Build a new team</button>
+   <div class="actions">
+    {#if savedDraft}
+     <h2 id="draft-progress"><span>Classic</span> {draftProgress(savedDraft)}</h2>
+     <button class="start resume" class:primary={!dailyLeads} class:secondary={dailyLeads} aria-describedby="draft-progress" disabled={loading} onclick={onResume}>Resume draft <span aria-hidden="true">↗</span></button>
+     <button class="secondary new-team" disabled={loading || !manifest} onclick={onStart}>New draft</button>
     {:else}
-     <button class="start" class:primary={!dailyLeads} class:secondary={dailyLeads} disabled={loading || !manifest} onclick={onStart}>Play now: draft your team <span aria-hidden="true">↗</span></button>
+     <button class="start" class:primary={!dailyLeads} class:secondary={dailyLeads} disabled={loading || !manifest} onclick={onStart}>Start draft <span aria-hidden="true">↗</span></button>
     {/if}
    </div>
   {/snippet}
@@ -224,37 +228,31 @@
   letter-spacing: -.065em;
  }
  .pitch { max-width: 36ch; margin: var(--space-5) 0; color: var(--muted); font-size: var(--text-lg); text-wrap: pretty; }
- .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
- .actions:has(+ .daily) { margin-bottom: var(--space-4); }
+ .actions, .daily { max-width: 26rem; gap: var(--space-3); }
+ :is(.actions, .daily) + :is(.actions, .daily) {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+ }
+ .actions { display: flex; flex-wrap: wrap; align-items: center; }
+ .actions h2 { width: 100%; }
+ .resume { flex: 1; }
  .start {
   display: flex;
   width: 100%;
-  max-width: 20rem;
-  min-height: 3.5rem;
+  min-height: 3rem;
   align-items: center;
   justify-content: space-between;
   padding-inline: var(--space-5);
   font-size: var(--text-base);
  }
- .new-team { min-height: 3.5rem; white-space: nowrap; }
- .secondary-actions .start, .secondary-actions .new-team { min-height: 3rem; }
- .daily {
-  display: grid;
-  gap: var(--space-2);
-  max-width: 26rem;
-  margin-bottom: var(--space-4);
-  padding: var(--space-4) var(--space-5) var(--space-5);
-  border: 1px solid color-mix(in oklch, var(--accent) 55%, var(--border));
-  border-radius: var(--radius-lg);
-  background: oklch(16% .009 255 / .94);
- }
- .daily.done { gap: var(--space-2); margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4); border-color: var(--border); }
- .daily h2 { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; color: var(--muted); font: italic 800 var(--text-lg) / 1 'Barlow Condensed', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
- .daily h2 span { color: var(--accent); }
+ .new-team { min-height: 3rem; white-space: nowrap; }
+ .daily { display: grid; }
+ h2 { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; color: var(--muted); font: italic 800 var(--text-lg) / 1 'Barlow Condensed', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+ h2 span { color: var(--accent); }
  .daily p { margin: 0; }
  .daily-park { font-size: var(--text-base); }
  .daily-rules, .daily-next { color: var(--muted); font-size: var(--text-sm); }
- .daily-start { max-width: none; margin-top: var(--space-2); }
  /* Every few seconds a sheen crosses the primary start button and its arrow nudges. */
  .start.primary {
   position: relative;
@@ -289,7 +287,7 @@
   .start.primary span { animation: none; }
  }
  .daily-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
- .daily-help { margin: -12px -12px -12px 0; }
+ .daily-help { display: inline-flex; align-items: center; margin: -12px -12px -12px 0; color: var(--muted); font-size: var(--text-xs); }
  .daily-head .daily-next { font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
  .daily-result { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
  .daily .daily-record { font-size: 2rem; font-weight: 850; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
@@ -297,8 +295,6 @@
  .daily-result :global(.summary) { color: var(--muted); }
  .daily-links { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-2); }
  .daily-links > * { gap: var(--space-1); min-height: 2.5rem; font-size: var(--text-sm); }
- /* A finished daily steps aside for Classic play, whose first button takes the card's width so their edges align. */
- .welcome-copy:has(.daily.done) .start { max-width: 26rem; }
  .home-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; font-size: var(--text-sm); }
  .bonus-note { color: var(--accent); font-size: var(--text-sm); font-weight: 650; }
  .start-status { margin: var(--space-3) 0 0; color: var(--muted); font-size: var(--text-xs); }
@@ -345,12 +341,9 @@
   h1 { font-size: var(--text-xl); }
   h1 strong { margin-top: 2px; font-size: 3.75rem; }
   .pitch { margin: var(--space-3) 0 var(--space-4); font-size: var(--text-base); }
-  .actions { align-items: stretch; }
-  .start { max-width: none; }
-  .daily { max-width: none; margin-bottom: var(--space-3); }
-  .actions:has(+ .daily) { margin-bottom: var(--space-3); }
-  .daily.done { padding-inline: var(--space-4); }
-  .new-team { width: 100%; }
+  .actions, .daily { max-width: none; gap: var(--space-2); }
+  :is(.actions, .daily) + :is(.actions, .daily) { margin-top: var(--space-4); padding-top: var(--space-4); }
+  .start { padding-inline: var(--space-3); }
   .era-strip { margin: 0 max(var(--space-4), env(safe-area-inset-right)) var(--space-6) max(var(--space-4), env(safe-area-inset-left)); }
   .era-strip figure { gap: 4px; }
   .era-strip figcaption { font-size: var(--text-xs); letter-spacing: 0; }

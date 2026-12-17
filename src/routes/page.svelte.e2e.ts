@@ -84,7 +84,7 @@ async function verifyPublication(
 	expect(crawler.status()).toBe(200);
 	const html = await crawler.text();
 	const { wins, losses, firstLoss, longestWinningStreak } = publication.record;
-	expect(html).toContain(`<title>${wins}-${losses} season | 162-0</title>`);
+	expect(html).toContain(`<title>${wins}-${losses} season replay | 162-0</title>`);
 	expect(html).toContain(`property=\"og:url\" content=\"${publication.replayUrl}\"`);
 	// Unfurls use the landscape link preview, not the portrait share images.
 	expect(html).toContain(`property=\"og:image\" content=\"${publication.images.og.url}\"`);
@@ -124,7 +124,7 @@ test('renders complete decodable franchise marks without substituting a wordmark
 
 test('keeps the slot choice and draft action reachable after choosing a season', async ({ page, request }) => {
 	await page.goto('/');
-	await page.getByRole('button', { name: /Play now: draft your team/ }).click();
+	await page.getByRole('button', { name: /Start draft/ }).click();
 	await chooseStadium(page);
 	const { target, sheet } = await selectExactSeason(page, request);
 	await sheet.locator(`[data-slot="${target.slot}"]`).click();
@@ -139,7 +139,7 @@ test('keeps the slot choice and draft action reachable after choosing a season',
 	expect(reachability.visible).toBe(true);
 	expect(reachability.bottom).toBeLessThanOrEqual(reachability.viewport);
 	await draftButton.click();
-	await expect(page.getByRole('button', { name: /Roll next franchise/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /Open next pack/ })).toBeVisible();
 });
 
 
@@ -147,7 +147,7 @@ test('resumes its exact roll, finishes a roster, and recomputes every shared sco
 	const errors: string[] = [];
 	page.on('pageerror', error => errors.push(error.message));
 	await page.goto('/');
-	await page.getByRole('button', { name: /Play now: draft your team/ }).click();
+	await page.getByRole('button', { name: /Start draft/ }).click();
 	await chooseStadium(page);
 	await expect(page.locator('.player-card').first()).toBeVisible();
 	await expect(page.locator('.candidates .content')).toBeFocused();
@@ -353,7 +353,7 @@ test('rejects invalid replay uploads and unknown replay ids', async ({ request }
 
 test('retries a failed chunk without rerolling the committed draft', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('button', { name: /Play now: draft your team/ })).toBeEnabled();
+	await expect(page.getByRole('button', { name: /Start draft/ })).toBeEnabled();
 	let aborted = false;
 	await page.route('**/data/**/*.json', route => {
 		const url = new URL(route.request().url());
@@ -361,7 +361,7 @@ test('retries a failed chunk without rerolling the committed draft', async ({ pa
 		if (isChunk && !aborted) { aborted = true; return route.abort(); }
 		return route.continue();
 	});
-	await page.getByRole('button', { name: /Play now: draft your team/ }).click();
+	await page.getByRole('button', { name: /Start draft/ }).click();
 	await selectStadium(page);
 	const committed = await openPackThroughRetry(page);
 	await expect(page.locator('.player-card').first()).toBeVisible();
@@ -377,7 +377,7 @@ test('reports an incompatible active draft nonmodally and clears only its slot',
 	await expect(page.getByText('An older draft could not resume. Your saved seasons and collection are unchanged.')).toBeVisible();
 	await expect(page.getByRole('dialog')).not.toBeVisible();
 	expect(await deviceDraftText(page)).toBeNull();
-	await page.getByRole('button', { name: 'Play now: draft your team', exact: true }).click();
+	await page.getByRole('button', { name: 'Start draft', exact: true }).click();
 	await chooseStadium(page);
 	await expect(page.locator('.player-card').first()).toBeVisible();
 	expect((await deviceDraft(page)).schemaVersion).toBe(CURRENT_REPLAY_SCHEMA_VERSION);
@@ -396,7 +396,7 @@ test('imports an incompatible legacy draft once without repeating the notice aft
 	expect(await deviceDraftText(page)).toBeNull();
 	expect(await page.evaluate(() => localStorage.getItem('162-zero:v1'))).toBeNull();
 	await page.reload();
-	await expect(page.getByRole('button', { name: 'Play now: draft your team', exact: true })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Start draft', exact: true })).toBeEnabled();
 	await expect(page.getByText('An older draft could not resume. Your saved seasons and collection are unchanged.')).toHaveCount(0);
 	expect(await deviceDraftText(page)).toBeNull();
 });
@@ -407,7 +407,7 @@ test('permits in-memory play when storage is blocked', async ({ page }) => {
 	await page.route('**/sqlite3-*.wasm', route => route.abort());
 	await page.goto('/');
 	await expect(page.getByText('Resume unavailable: browser storage is blocked. You can still play.')).toBeVisible();
-	await page.getByRole('button', { name: /Play now: draft your team/ }).click();
+	await page.getByRole('button', { name: /Start draft/ }).click();
 	await chooseStadium(page);
 	await expect(page.locator('.player-card').first()).toBeVisible();
 });
@@ -428,18 +428,23 @@ test('asks for a reload, not unblocked storage, when saves come from a newer rel
 
 test('reports a missing replay link instead of an unhandled failure', async ({ page }) => {
 	await page.goto('/r/aaaaaaaaaaaaaaaaaaaaaa');
-	await expect(page.getByRole('alert')).toContainText('Replay not found');
+	const failure = page.getByRole('alertdialog', { name: 'Couldn’t open this replay' });
+	await expect(failure).toHaveAccessibleDescription(/Replay not found/);
+	await expect(failure.getByRole('button', { name: 'Retry' })).toBeEnabled();
 });
 
 test('still rejects a malformed historical fragment replay', async ({ page }) => {
 	await page.goto('/#replay=invalid!');
-	await expect(page.getByRole('alert')).toContainText('Invalid replay link');
+	const failure = page.getByRole('alertdialog', { name: 'Couldn’t open this replay' });
+	await expect(failure).toHaveAccessibleDescription(/Invalid replay link/);
+	await failure.getByRole('button', { name: 'Start new draft' }).click();
+	await expect(page.getByRole('region', { name: 'Choose your home stadium' })).toBeVisible();
 });
 
 for (const invalid of ['empty', 'wrong-roll']) {
 	test(`recovers a ${invalid} chunk through Retry without changing the roll`, async ({ page }) => {
 		await page.goto('/');
-		await expect(page.getByRole('button', { name: /Play now: draft your team/ })).toBeEnabled();
+		await expect(page.getByRole('button', { name: /Start draft/ })).toBeEnabled();
 		// A jackpot roll loads several chunks; only the first one fails, and Retry fetches it once more.
 		const chunks: string[] = [];
 		await page.route('**/data/**/*.json', route => {
@@ -450,7 +455,7 @@ for (const invalid of ['empty', 'wrong-roll']) {
 			}
 			return route.continue();
 		});
-		await page.getByRole('button', { name: /Play now: draft your team/ }).click();
+		await page.getByRole('button', { name: /Start draft/ }).click();
 		await selectStadium(page);
 		const committed = await openPackThroughRetry(page);
 		await expect(page.locator('.player-card').first()).toBeVisible({ timeout: 5000 });
@@ -463,7 +468,7 @@ test('route teardown cancels resumed hydration without overwriting an unfinished
 	// The draft rolls a random seed, so a first-season tip could cover the card it picks; this test is not about the guide.
 	await page.addInitScript(() => localStorage.setItem('162-zero:guide:v2', JSON.stringify({ skipped: true, done: [], bonusPack: false })));
 	await page.goto('/');
-	await page.getByRole('button', { name: /Play now: draft your team/ }).click();
+	await page.getByRole('button', { name: /Start draft/ }).click();
 	await chooseStadium(page);
 	for (let index = 0; index < SLOTS.length; index++) {
 		await pickFirstSeason(page, request);
@@ -483,9 +488,10 @@ test('route teardown cancels resumed hydration without overwriting an unfinished
 		}
 		await route.continue();
 	});
-	await page.getByRole('button', { name: 'Resume my team', exact: true }).click();
+	await page.getByRole('button', { name: 'Resume draft', exact: true }).click();
 	await paused.promise;
 	await page.getByRole('button', { name: 'Menu', exact: true }).click();
+	await page.getByRole('button', { name: 'Help & info' }).click();
 	await page.getByRole('link', { name: 'Rules & model', exact: true }).click();
 	await expect(page).toHaveURL(/\/about#simulation$/);
 	gate.resolve();
@@ -519,8 +525,8 @@ test('keeps completed seasons in history without reopening results or starting a
 	expect(token).toBeTruthy();
 	await page.goto('/classic');
 	await expect(page).toHaveURL(/\/$/);
-	await expect(page.getByRole('button', { name: 'Play now: draft your team', exact: true })).toBeEnabled();
-	await expect(page.getByRole('button', { name: 'Resume my team', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Start draft', exact: true })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Resume draft', exact: true })).toHaveCount(0);
 	await expect(page.locator('#results-heading')).toHaveCount(0);
 	expect(await deviceDraftText(page)).toBeNull();
 	await page.goto('/shop');
@@ -539,7 +545,7 @@ test('keeps the Home copy width when centering on ultrawide screens', async ({ p
 	await page.setViewportSize({ width: 1440, height: 1000 });
 	await page.goto('/');
 	const intro = page.locator('.welcome-copy .pitch');
-	await expect(page.getByRole('button', { name: 'Play now: draft your team', exact: true })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Start draft', exact: true })).toBeEnabled();
 	await expect(intro).toBeVisible();
 	await page.evaluate(() => document.fonts.ready.then(() => undefined));
 	const readableWidth = await intro.evaluate(node => node.getBoundingClientRect().width);
@@ -550,21 +556,25 @@ test('keeps the Home copy width when centering on ultrawide screens', async ({ p
 
 test('confirms a new draft in a modal without moving the page', async ({ page }) => {
 	await page.goto('/');
-	await page.getByRole('button', { name: /Play now: draft your team/ }).click();
+	await page.getByRole('button', { name: /Start draft/ }).click();
 	await chooseStadium(page);
 	await expect(page.locator('.player-card').first()).toBeVisible();
 	const savedSeed = () => deviceDraft<Draft>(page).then(draft => draft.seed);
 	const seed = await savedSeed();
 	// Phones keep New draft in the draft options menu, away from the labelled Extra pack control.
 	const options = page.getByRole('button', { name: 'Draft options', exact: true });
-	const newDraft = page.getByRole('button', { name: 'New draft…', exact: true });
+	const newDraft = page.getByRole('button', { name: 'New draft', exact: true });
 	const before = await options.boundingBox();
 
 	await options.click();
 	await newDraft.click();
-	const confirm = page.getByRole('dialog', { name: 'Leave this roster behind?' });
+	const confirm = page.getByRole('dialog', { name: 'Discard your current draft?' });
+	await expect(confirm).toHaveAccessibleDescription(/erases your current picks/);
+	await expect(confirm).toHaveCSS('animation-name', 'none');
 	await expect(confirm).toBeVisible();
 	expect(await confirm.evaluate(dialog => dialog.matches(':modal'))).toBe(true);
+	await expect(confirm.getByRole('heading')).toBeFocused();
+	await page.keyboard.press('Tab');
 	await expect(confirm.getByRole('button', { name: 'Keep draft', exact: true })).toBeFocused();
 	expect(await options.boundingBox()).toEqual(before);
 
@@ -584,7 +594,7 @@ test('confirms a new draft in a modal without moving the page', async ({ page })
 
 test('keeps the draft at /classic so Back returns home and Forward resumes it', async ({ page }) => {
 	await page.goto('/');
-	await page.getByRole('button', { name: /Play now: draft your team/ }).click();
+	await page.getByRole('button', { name: /Start draft/ }).click();
 	await expect(page).toHaveURL(/\/classic$/);
 	await chooseStadium(page);
 	await expect(page.locator('.player-card').first()).toBeVisible();
@@ -592,7 +602,7 @@ test('keeps the draft at /classic so Back returns home and Forward resumes it', 
 
 	await page.goBack();
 	await expect(page).toHaveURL(/\/$/);
-	await expect(page.getByRole('button', { name: 'Resume my team', exact: true })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Resume draft', exact: true })).toBeEnabled();
 
 	await page.goForward();
 	await expect(page).toHaveURL(/\/classic$/);

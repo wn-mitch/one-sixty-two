@@ -20,13 +20,10 @@ test('shop keeps the screen loader through delayed content and fades in when pre
 	// The request is held by the route handler before readiness can be published.
 
 	const loader = page.locator('[data-card-loader]');
-	const destination = page.locator('.shop-page');
-	await expect(destination).toHaveClass(/motion-enabled/);
+	const destination = page.getByRole('main').filter({ has: page.getByRole('heading', { name: 'Shop', exact: true }) });
 	await expect(loader).toBeVisible();
-	await expect(destination).not.toHaveClass(/content-ready/);
-	await expect.poll(() => destination.evaluate(node => getComputedStyle(node).opacity)).toBe('0');
+	await expect(destination).toHaveCSS('opacity', '0');
 	release();
-	await expect(destination).toHaveClass(/content-ready/, { timeout: 30_000 });
 	await expect(page.getByRole('heading', { name: 'Shop' })).toBeVisible();
 	await expect(destination).toHaveCSS('opacity', '1', { timeout: 30_000 });
 	await expect(destination).toHaveCSS('transform', 'none');

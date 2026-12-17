@@ -12,6 +12,7 @@ export interface Toast {
 	id: string | null;
 	message: string;
 	tone: ToastTone;
+	copy?: { label: string; value: string };
 }
 
 interface ShowOptions {
@@ -32,12 +33,23 @@ class ToastStore {
 
 	/** Safe to call from an effect: the store's own state is read untracked. */
 	show(message: string, options: ShowOptions = {}): void {
-		if (message) untrack(() => this.#show(message, options));
+		untrack(() => {
+			if (message) this.#show(message, options);
+			else if (options.id) this.#clear(options.id);
+		});
 	}
 
-	#show(message: string, { id, tone = 'info', duration }: ShowOptions): void {
-		if (id) for (const item of this.items) if (item.id === id) this.dismiss(item.key);
-		const toast: Toast = { key: this.#next++, id: id ?? null, message, tone };
+	manualCopy(id: string, label: string, value: string): void {
+		untrack(() => this.#show('Select and copy the text below.', { id, tone: 'error', duration: null }, { label, value }));
+	}
+
+	#clear(id: string): void {
+		for (const item of this.items) if (item.id === id) this.dismiss(item.key);
+	}
+
+	#show(message: string, { id, tone = 'info', duration }: ShowOptions, copy?: Toast['copy']): void {
+		if (id) this.#clear(id);
+		const toast: Toast = { key: this.#next++, id: id ?? null, message, tone, copy };
 		this.items = [...this.items, toast].slice(-MAX_TOASTS);
 		// A message carrying a link to copy by hand stays until the reader is done with it.
 		const wait = duration !== undefined ? duration : /https?:\/\//.test(message) ? null : tone === 'error' ? ERROR_MS : INFO_MS;

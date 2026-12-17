@@ -3,15 +3,15 @@
 	import { COSMETICS, costOf, finishName, SHARE_STYLE_COSTS } from '../cosmetics/catalogue.ts';
 	import { dailyDate } from '../game/daily.ts';
 	import { honourBrag, honourKey, type MonthlyHonour } from '../game/monthly.ts';
-	import { syncBoardTeam } from '../game/standings.ts';
-	import { readShop, setShareStyle, shareStyleUnlocks, type ShopSnapshot } from '../cosmetics/ledger.ts';
-	import { shopState } from '../cosmetics/store.svelte.ts';
+	import { shareStyleUnlocks, type ShopSnapshot } from '../cosmetics/ledger.ts';
 	import type { MediaManifest } from '../media/types.ts';
 	import ShareArtwork from '../share/ShareArtwork.svelte';
 	import { ERA_PREFIX, NAMEPLATE_FINISHES, nameplateLadder, resolveShareStyle, SHARE_ERAS, SHARE_TIERS, THEME_FRANCHISES, THEME_PREFIX, TIER_PREFIX, tierLadder, type NameplateFinish, type ShareStyleChoice } from '../share/style.ts';
 	import type { ShareRenderModel } from '../share/types.ts';
-	import { deviceDb } from '../storage/db.ts';
 	import { toasts } from '../toast.svelte.ts';
+	import { gameLinks } from './game-link.ts';
+
+	const link = gameLinks();
 
 	/**
 	 * The Shop's share image category: era looks, their finish, a team theme and the nameplate as tiles beside a
@@ -19,7 +19,8 @@
 	 * an era look: Standard print is free, and Silver, Gold and Gem are upgrades, each needing the one below. One button buys what the choice still needs and applies it.
 	 * An honour earned on the monthly board is free to print.
 	 */
-	let { snapshot, model, media, honours = null }: {
+	let { snapshot, model, media, honours = null, onApply }: {
+		onApply: (choice: ShareStyleChoice) => Promise<void> | void;
 		snapshot: ShopSnapshot | null;
 		/** A sample season to draw the preview from; null while it loads or when it could not be built. */
 		model: Omit<ShareRenderModel, 'style'> | null;
@@ -74,10 +75,7 @@
 		busy = true;
 		const spent = cost;
 		try {
-			const { db } = await deviceDb();
-			await setShareStyle(db, choice);
-			void syncBoardTeam(db, choice.theme, location.origin);
-			shopState.snapshot = await readShop(db);
+			await onApply(choice);
 			toasts.show(spent ? `Share style unlocked and applied to your next share images.` : 'Share style applied to your next share images.', { id: 'shop' });
 		} catch (caught) {
 			toasts.show(caught instanceof Error ? caught.message : 'The share style was not saved. Please retry.', { id: 'shop', tone: 'error' });
@@ -85,6 +83,9 @@
 	}
 </script>
 
+{#snippet boardLink()}
+	<a {...link(`/daily/${dailyDate()}?board=month`)}>Ball Knower board</a>
+{/snippet}
 {#snippet price(id: string, amount: number)}
 	{#if amount === 0}<span class="state">Free</span>{:else if owned.has(id)}<span class="state">Owned</span>{:else}<span class="price"><TokenAmount {amount} /></span>{/if}
 {/snippet}
@@ -142,8 +143,8 @@
 			<legend>Honour</legend>
 			<p class="hint">
 				{#if honourKeys.length}Your places on the monthly Ball Knower board. Earned, so they're free to print.
-				{:else if honours === null}Checking the <a href={`/daily/${dailyDate()}?board=month`}>Ball Knower board</a> for your honours…
-				{:else}Finish a month in the top 25 of the <a href={`/daily/${dailyDate()}?board=month`}>Ball Knower board</a> to earn a plaque for your share images.{/if}
+				{:else if honours === null}Checking the {@render boardLink()} for your honours…
+				{:else}Finish a month in the top 25 of the {@render boardLink()} to earn a plaque for your share images.{/if}
 			</p>
 			<div class="tiles">
 				<button type="button" class="tile" aria-pressed={brag === ''} onclick={() => brag = ''}><b>None</b></button>

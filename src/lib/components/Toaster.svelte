@@ -18,7 +18,16 @@
 
 {#snippet item(toast: (typeof toasts.items)[number])}
 	<div class="toast" class:error={toast.tone === 'error'} data-toast>
-		<p>{toast.message}</p>
+		{#if toast.copy}
+			<label>
+				<strong>{toast.copy.label} couldn’t be copied.</strong>
+				<span>{toast.message}</span>
+				<input readonly value={toast.copy.value} aria-label={toast.copy.label}
+					onfocus={event => event.currentTarget.select()} onclick={event => event.currentTarget.select()} />
+			</label>
+		{:else}
+			<p>{toast.message}</p>
+		{/if}
 		<button type="button" class="dismiss" aria-label="Dismiss message" onclick={() => toasts.dismiss(toast.key)}>
 			<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
 		</button>
@@ -66,7 +75,9 @@
 	.toast.error { border-color: color-mix(in oklch, var(--error) 60%, var(--border)); }
 	.toast.error p { color: var(--error); }
 	.toast p { margin: 0; font-size: var(--text-sm); overflow-wrap: anywhere; user-select: text; }
-	.dismiss { display: grid; place-items: center; flex: none; width: 2.25rem; min-height: 2.25rem; padding: 0; border: 0; background: transparent; color: var(--muted); }
+	label { display: grid; gap: var(--space-1); min-width: 0; width: min(22rem, 100%); font-size: var(--text-sm); }
+	input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; }
+	.dismiss { display: grid; place-items: center; flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--muted); }
 	.dismiss:hover { color: var(--text); }
 	@keyframes toast-in {
 		from { opacity: 0; transform: translateY(.75rem); }

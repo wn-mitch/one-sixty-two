@@ -2,14 +2,14 @@
 	import { onDestroy, untrack } from 'svelte';
 	import DraftBoard from '#lib/components/DraftBoard.svelte';
 	import { classicBoardSource } from '#lib/game/board-source.ts';
-	import ErrorDialog from '#lib/components/ErrorDialog.svelte';
+	import ActionDialog from '#lib/components/ActionDialog.svelte';
 	import { addPack, choosePack, commitPick, reassignPick, reopenPacks, rollContains, rollDraft } from '#lib/game/draft.ts';
 	import type { Draft, HitterSlot, Profile, Slot } from '#lib/game/types.ts';
 	import type { WarRankings } from '#lib/rankings/types.ts';
 	import { createExampleFixtures, type ExampleFixtures } from './fixtures.ts';
 	import StoryFrame from './StoryFrame.svelte';
 
-	type InitialState = 'ready' | 'revealing' | 'choosing' | 'partial';
+	type InitialState = 'ready' | 'revealing' | 'choosing' | 'blindfolded' | 'partial';
 	type RankingState = 'ready' | 'loading' | 'unavailable';
 	type DraftPhase = 'ready' | 'revealing' | 'choosing';
 
@@ -74,6 +74,13 @@
 				phase = 'revealing';
 				pool = [];
 				beginReveal();
+				break;
+			case 'blindfolded':
+				draft = { ...fixtures.choosingDraft, theme: 'blindfolded' };
+				phase = 'choosing';
+				// Alternate primary positions so sorting the same names by position visibly regroups them.
+				pool = poolFor(draft).map(profile => profile.eligibleSlots.includes('CF')
+					? { ...profile, primaryHitterSlot: 'CF', appearances: { '2B': 43, CF: 76 } } : profile);
 				break;
 			case 'choosing':
 				draft = fixtures.choosingDraft;
@@ -174,7 +181,7 @@
 	function draftPlayer(seasonId: string, slot: Slot): void {
 		if (busy || phase !== 'choosing') return;
 		if (commitError) {
-			error = 'Example draft confirmation failed';
+			error = 'Your pick is still selected. Check the position and try again.';
 			return;
 		}
 		try {
@@ -249,7 +256,7 @@
 				onNew={reset}
 			/>
 		{/key}
-		<ErrorDialog message={error} onDismiss={() => error = ''} />
+		<ActionDialog title={commitError ? 'Couldn’t draft this player' : 'Couldn’t update the draft'} message={error} onDismiss={() => error = ''} />
 	</div>
 {/snippet}
 

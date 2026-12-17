@@ -1,20 +1,20 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Page from '#lib/components/Page.svelte';
 	import ScreenLoading from '#lib/components/ScreenLoading.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import CollectionBinder from '#lib/components/collection/CollectionBinder.svelte';
 	import { createCardViewModel, type CardMediaStatus, type CardViewModel } from '#lib/cards/view-model.ts';
-	import { loadCollection, moveSticker, setStickerHidden, type CollectedCard } from '#lib/collection/collection.ts';
+	import { collectionCount, loadCollection, moveSticker, setStickerHidden, type CollectedCard } from '#lib/collection/collection.ts';
 	import { refreshStickers } from '#lib/collection/store.svelte.ts';
 	import type { StickerFamily } from '#lib/collection/stickers.ts';
 	import { loadChunk, loadManifest } from '#lib/game/data.ts';
-	import { STORAGE_NOTICE } from '#lib/game/library.ts';
 	import type { Manifest, Profile } from '#lib/game/types.ts';
 	import { loadMedia } from '#lib/media/client.ts';
 	import type { MediaManifest } from '#lib/media/types.ts';
 	import { loadRankings } from '#lib/rankings/client.ts';
 	import type { WarRankings } from '#lib/rankings/types.ts';
-	import { deviceDb } from '#lib/storage/db.ts';
+	import { deviceDb, READ_SAVES_NOTICE, storageNotice } from '#lib/storage/db.ts';
 	import { HITTER_SLOTS } from '#lib/game/types.ts';
 
 	const LAST_VISIT_KEY = '162-zero:collection-visit:v1';
@@ -29,6 +29,7 @@
 	let loading = $state(true);
 	let error = $state('');
 	let status = $state('');
+	let saveNotice = $state<string | null>(null);
 	/** Sticker kinds earned since the last visit, by player-season; they slap on when their card first opens. */
 	let fresh = $state.raw<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
 	let lastVisit: string | null | undefined;
@@ -72,8 +73,10 @@
 			const device = await deviceDb();
 			cards = await loadCollection(device.db);
 			noteVisit(cards);
-			if (device.notice) status = device.notice;
-		} catch { status = STORAGE_NOTICE; }
+			saveNotice = device.notice;
+		} catch (caught) {
+			saveNotice = storageNotice(caught, READ_SAVES_NOTICE);
+		}
 		await loadProfiles();
 	}
 
@@ -130,21 +133,16 @@
 </svelte:head>
 <ScreenLoading active={loading} label="Loading your collection…" />
 
-<main class="page">
-	<header class="intro"><h1>Collection</h1>{#if !loading && !error}<span class="card-count">{cards.length.toLocaleString('en-US')} {cards.length === 1 ? 'card' : 'cards'}</span>{/if}<a class="button secondary factory-link" href="/factory">Card factory</a></header>
+<Page title="Collection" meta={loading || error || saveNotice ? undefined : collectionCount(cards.length)}>
+	{#snippet actions()}
+		<a class="button secondary" href="/factory">Card factory</a>
+	{/snippet}
 	{#if loading}
 		<p class="muted" role="status">Loading your collection…</p>
 	{:else if error}
 		<p class="error" role="alert">{error}</p>
 	{:else if manifest}
-		<CollectionBinder {cards} {views} {war} {fresh} candidates={manifest.candidates} franchises={manifest.franchises} {status} {onMove} {onHide} />
+		<CollectionBinder {cards} {views} {war} {fresh} candidates={manifest.candidates} franchises={manifest.franchises}
+			{status} notice={saveNotice} onReload={() => location.reload()} {onMove} {onHide} />
 	{/if}
-</main>
-
-<style>
-	.page { display: grid; gap: var(--space-3); width: min(100%, 84rem); padding-block: var(--space-4); }
-	.intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); padding-right: var(--clear-top-right, 0px); }
-	h1 { margin: 0; font-size: var(--text-2xl); letter-spacing: -.03em; }
-	.card-count { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-	.factory-link { margin-left: auto; align-self: center; }
-</style>
+</Page>

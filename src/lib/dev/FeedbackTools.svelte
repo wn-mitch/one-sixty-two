@@ -114,13 +114,16 @@
 				if (shadow) observer.observe(shadow, observerOptions);
 				observedShadow = shadow;
 			}
-			// Popup removal happens inside Agentation's shadow root, outside the document subtree.
-			if (sheet && !sheet.contains(document.activeElement)) {
-				sheet.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
-			}
 		}
 
-		const observer = new MutationObserver(synchronizeTools);
+		const observer = new MutationObserver(records => {
+			synchronizeTools();
+			// Only repair focus lost to a removed toolbar popup. Native dialogs restore their own trigger.
+			if (currentSheet && document.activeElement === document.body &&
+				records.some(record => record.removedNodes.length && record.target.getRootNode() === observedShadow)) {
+				currentSheet.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+			}
+		});
 		observer.observe(document.documentElement, observerOptions);
 		// Popover toggles change no attributes, so the observer cannot see a card reader open.
 		document.addEventListener('toggle', synchronizeTools, true);

@@ -1,4 +1,11 @@
-import type { BattingCounts, PitchingCounts } from './types.ts';
+import type { BattingCounts, Draft, PitchingCounts } from './types.ts';
+import { draftRules } from './rules.ts';
+
+export function draftProgress(draft: Draft): string {
+ const total = draftRules(draft.schemaVersion).slots.length;
+ return draft.picks.length === total ? 'Roster complete' : `${draft.picks.length} of ${total} picked`;
+}
+
 /** Baseball innings notation counts remainder outs, not decimal innings. */
 export function innings(outs: number): string { return `${Math.floor(outs / 3)}.${outs % 3}`; }
 export function average(value: number): string { return value.toFixed(3).replace(/^0\./, '.'); }

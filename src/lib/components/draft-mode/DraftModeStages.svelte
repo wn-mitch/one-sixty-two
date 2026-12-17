@@ -194,7 +194,7 @@ import { developed, lastingUpgrades, trainedLine } from '#lib/draft/training.ts'
  {:else if stop?.kind === 'window' && session.manifest}
   {@const current = stop}
   <Lineup
-   lineup={current.view} manifest={session.manifest} profiles={dealt} {rankings} rankingLoading={!rankings} rankingError={false}
+   lineup={current.view} manifest={session.manifest} profiles={dealt} {rankings} rankingError={false}
    busy={session.busy || working} title={current.run.chapter ? `Chapter ${current.run.chapter} market` : 'Opening window'} exit={false}
    action={current.step === 'market' ? { label: 'Close waivers', busyLabel: 'Closing waivers…', always: true } : { label: 'Submit roster', busyLabel: 'Submitting…' }}
    onMove={(id, key) => void step(session.place(id, key === BENCH ? null : key as DraftSlot))}
@@ -228,7 +228,7 @@ import { developed, lastingUpgrades, trainedLine } from '#lib/draft/training.ts'
  {:else if stop?.kind === 'season' && session.manifest}
   {@const current = stop}
   <Lineup
-   lineup={current.view} manifest={session.manifest} profiles={dealt} {rankings} rankingLoading={!rankings} rankingError={false}
+   lineup={current.view} manifest={session.manifest} profiles={dealt} {rankings} rankingError={false}
    busy={session.playing} title={stopTitle(current.played)}
    action={{ label: `Play games ${current.played * SEGMENT_MATCHDAYS + 1}–${(current.played + 1) * SEGMENT_MATCHDAYS}`, busyLabel: 'Playing…' }}
    form={id => trainedForm(id, current.season, current.lines)}

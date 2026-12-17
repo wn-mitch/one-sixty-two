@@ -7,9 +7,8 @@ async function holdCollectionData(page: Page) {
 	let release!: () => void;
 	const released = new Promise<void>(resolve => { release = resolve; });
 	await page.route('**/data/current.json', async route => {
-		const response = await route.fetch();
 		await released;
-		await route.fulfill({ response });
+		await route.continue();
 	});
 	return release;
 }
@@ -36,7 +35,32 @@ test('slow screen navigation shows eight static cards and clears when the destin
 	release();
 	await expect(page.getByRole('heading', { name: 'No cards yet' })).toBeVisible();
 	await expect(loader).toHaveCount(0, { timeout: 2000 });
+	const header = page.getByRole('main').locator('header').first();
+	await expect(header).not.toContainText(/\d+ cards?/);
+	await header.getByRole('link', { name: 'Card factory' }).click();
+	await expect(page).toHaveURL(/\/factory$/);
 });
+
+for (const [path, empty] of [['/collection', 'No cards yet'], ['/seasons', 'No teams yet']] as const) {
+	test(`${path} keeps a failed save read distinct from first use until storage recovers`, async ({ page }) => {
+		await page.route('**/sqlite3-*.wasm', route => route.abort());
+		await page.goto(path);
+		const main = page.getByRole('main');
+		await expect(main.getByRole('alert')).toContainText('storage');
+		await expect(main.getByRole('heading', { name: empty })).toHaveCount(0);
+		await expect(main.getByRole('link', { name: 'Start draft' })).toHaveCount(0);
+		if (path === '/seasons') {
+			await main.getByRole('button', { name: 'Use two replay links' }).click();
+			await expect(page.getByRole('heading', { name: 'Head-to-head', exact: true })).toBeFocused();
+			await main.getByRole('button', { name: 'Back to My teams' }).click();
+			await expect(main.getByRole('alert')).toBeVisible();
+		}
+		await page.unroute('**/sqlite3-*.wasm');
+		await main.getByRole('button', { name: 'Reload page' }).click();
+		await expect(main.getByRole('heading', { name: empty })).toBeVisible();
+		await expect(main.getByRole('link', { name: 'Start draft' })).toHaveAttribute('href', '/?build=1');
+	});
+}
 
 test('failed destination data removes the loader and exposes the error', async ({ page }) => {
 	let reject!: () => void;
@@ -46,6 +70,7 @@ test('failed destination data removes the loader and exposes the error', async (
 	const loader = await expectLoadingCards(page);
 	reject();
 	await expect(page.getByRole('alert')).toBeVisible();
+	await expect(page.getByRole('main').locator('header').first()).not.toContainText(/\d+ cards?/);
 	await expect(loader).toHaveCount(0, { timeout: 2000 });
 });
 
@@ -70,6 +95,7 @@ test('leaving a pending screen removes its loading signal', async ({ page }) => 
 	await page.goto('/collection', { waitUntil: 'domcontentloaded' });
 	const loader = await expectLoadingCards(page);
 	await page.getByRole('button', { name: 'Menu', exact: true }).click();
+	await page.getByRole('button', { name: 'Help & info' }).click();
 	await page.getByRole('link', { name: 'Rules & model' }).click();
 	await expect(page).toHaveURL(/\/about(?:#simulation)?$/);
 	await expect(loader).toHaveCount(0);
@@ -101,10 +127,13 @@ for (const outcome of ['loaded', 'failed'] as const) {
 		await page.goto('/collection', { waitUntil: 'domcontentloaded' });
 		const loader = await expectLoadingCards(page);
 		// Saved records are available, but the real card front still needs its profile.
+		const header = page.getByRole('main').locator('header').first();
+		await expect(header).not.toContainText(/\d+ cards?/);
 		await expect(page.getByRole('list', { name: 'Collected players' })).toHaveCount(0);
 		release();
 		const players = page.getByRole('list', { name: 'Collected players' });
 		await expect(players.getByRole('button')).toHaveCount(1);
+		await expect(header.getByText('1 card', { exact: true })).toBeVisible();
 		await expect(loader).toHaveCount(0);
 		if (outcome === 'loaded') await expect(players.locator('[data-card]').first()).toBeVisible();
 		else await expect(players).toContainText('Example player');

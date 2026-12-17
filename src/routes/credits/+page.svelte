@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { fetchJson, loadManifest } from '#lib/game/data.ts';
 	import type { Attribution } from '#lib/game/types.ts';
 	import MediaCredits from '#lib/components/MediaCredits.svelte';
+	import ReadingPage from '#lib/components/ReadingPage.svelte';
 
 	let attribution = $state<Attribution | null>(null);
 	let archiveUrl = $state('');
 	let loading = $state(true);
 	let error = $state('');
-	let mounted = $state(false);
 	let request = 0;
 
 	async function loadAttribution(): Promise<void> {
@@ -21,16 +21,24 @@
 			if (current !== request) return;
 			attribution = loaded;
 			archiveUrl = manifest.archiveUrl;
-		} catch (caught) {
+		} catch {
 			if (current !== request) return;
-			error = caught instanceof Error ? caught.message : 'The data notice could not be loaded.';
+			error = 'The source notice and data download couldn’t load.';
 		} finally {
-			if (current === request) loading = false;
+			if (current === request) {
+				// The notice expands above both fragments. Keep the target pinned only if the reader hasn't moved.
+				const target = document.querySelector<HTMLElement>(':is(#image-credits, #name-filter):target');
+				const pinned = target && Math.abs(target.getBoundingClientRect().top) < 1;
+				loading = false;
+				if (pinned) {
+					await tick();
+					target.scrollIntoView();
+				}
+			}
 		}
 	}
 
 	onMount(() => {
-		mounted = true;
 		void loadAttribution();
 		return () => { request++; };
 	});
@@ -41,26 +49,29 @@
 	<meta name="description" content="Data source, licence and image provenance for 162-0." />
 </svelte:head>
 
-<article class="credits">
-	<header class="intro">
-		<h1>Data and image credits</h1>
-		<p class="lede">Where the statistics and pictures in 162-0 come from, and the licences they are used under.</p>
-	</header>
+<ReadingPage title="Data and image credits" wide>
+	{#snippet intro()}
+		<p>Download the stats or look up a photo or logo.</p>
+		<nav aria-label="Credit sections">
+			<a href="#attribution">Game data</a>
+			<a href="#name-filter">Board name filter</a>
+			<a href="#image-credits">Image credits</a>
+		</nav>
+	{/snippet}
 
 	<section id="attribution">
 		<div>
-			<h2>Source, attribution, and download</h2>
-			<p>The browser loads the full required source notice from the same versioned dataset used by the game. The downloadable transformed archive is distributed under Creative Commons Attribution-ShareAlike 3.0 and includes the machine-readable payload, source revision, licence, attribution, and a description of changes.</p>
+			<h2>Game data</h2>
+			<p>The download includes the source revision, credits and changes. The transformed data uses Creative Commons Attribution-ShareAlike 3.0.</p>
 
 			<div class="attribution-panel" aria-busy={loading}>
 				{#if loading}
 					<div class="source-skeleton" aria-hidden="true"><span class="sk-line"></span><span class="sk-line" style:--sk-width="82%"></span><span class="sk-line" style:--sk-width="57%"></span></div>
-					<p class="muted" role="status">Loading the versioned source notice…</p>
+					<p class="muted" role="status">Loading source notice…</p>
 				{:else if error}
 					<p class="error" role="alert">{error}</p>
 					<button class="secondary" type="button" onclick={loadAttribution}>Retry source notice</button>
 				{:else if attribution}
-					<p class="notice" role="status">Attribution data loaded from the current game dataset.</p>
 					<dl>
 						<div><dt>Dataset</dt><dd>{attribution.title}</dd></div>
 						<div><dt>Credit</dt><dd>{attribution.credit}</dd></div>
@@ -78,36 +89,26 @@
 					</details>
 				{/if}
 			</div>
-			{#if !mounted}
-				<p class="muted ssr-note">The current versioned source notice loads after this page starts in your browser. All game rules above are available in the prerendered page.</p>
-			{/if}
-		</div>
-	</section>
-
-	<section id="image-credits">
-		<div>
-			<h2>Image provenance and licences</h2>
-			<MediaCredits />
+			<noscript>Enable JavaScript to load the source notice and data download.</noscript>
 		</div>
 	</section>
 
 	<section id="name-filter">
 		<div>
 			<h2>Board name filter</h2>
-			<p>The daily board’s name filter starts from the English <a href="https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words">List of Dirty, Naughty, Obscene, and Otherwise Bad Words</a>, used under <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">Creative Commons Attribution 4.0</a>, with terms of our own added.</p>
+			<p>We added terms to the English <a href="https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words">List of Dirty, Naughty, Obscene, and Otherwise Bad Words</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="license">Creative Commons Attribution 4.0</a>).</p>
 		</div>
 	</section>
-</article>
+
+	<section id="image-credits">
+		<h2>Image credits and licences</h2>
+		<MediaCredits />
+	</section>
+</ReadingPage>
 
 <style>
-	.credits { width: min(100% - 2rem, 52rem); margin: 0 auto; padding: var(--space-8) 0 var(--space-16); }
-	.intro { padding-bottom: var(--space-8); }
-	h1 { font-size: clamp(var(--text-2xl), 7vw, var(--text-3xl)); }
-	.lede { max-width: 60ch; margin: var(--space-3) 0 0; color: var(--muted); }
-	.credits > section { padding: var(--space-8) 0; border-top: 1px solid var(--border); }
-	h2 { margin: 0 0 var(--space-4); font-size: var(--text-xl); }
-	p { line-height: 1.6; max-width: 68ch; }
-	.attribution-panel { min-height: 10rem; margin-top: var(--space-6); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+	.attribution-panel { min-height: 10rem; margin-top: var(--space-4); }
+	#image-credits h2 { margin-bottom: var(--space-3); }
 	.source-skeleton { padding: var(--space-2) 0; line-height: 1.4; }
 	.attribution-panel dl { display: grid; margin: var(--space-5) 0; }
 	.attribution-panel dl div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
@@ -119,9 +120,7 @@
 	details { margin-top: var(--space-4); border-top: 1px solid var(--border); }
 	summary { font-weight: 750; }
 	.full-notice pre { max-height: 26rem; margin: var(--space-4) 0 0; padding: var(--space-4); overflow: auto; border-radius: var(--radius); background: var(--background); color: var(--muted); font: .72rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
-	.ssr-note { font-size: var(--text-sm); }
 	@media (max-width: 38rem) {
-		.attribution-panel { padding: var(--space-4); }
 		.attribution-panel dl div { grid-template-columns: 1fr; gap: var(--space-1); }
 		.data-actions { display: grid; }
 	}

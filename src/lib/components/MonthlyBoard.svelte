@@ -9,7 +9,7 @@
 	 * A month's Ball Knower board: a collectible 10-slot stamp card showing this device's best
 	 * `MONTH_BEST` dailies (lit chartreuse pills for counted runs, pulsing dashed slots for checking,
 	 * recessed empty slots to fill, and muted chips for runs outside the top 10), paired with the
-	 * ranked monthly leaderboard and Top 10 share-plate cutoff.
+	 * ranked monthly leaderboard and share-image cutoff.
 	 */
 	let { view, today, media = null }: { view: MonthlyView; today: string; media?: MediaManifest | null } = $props();
 	const me = $derived(view.me);
@@ -19,15 +19,11 @@
 	const dropped = $derived(me?.runs.filter(run => !run.best && run.state !== 'checking') ?? []);
 	const signed = (value: number) => value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '±0';
 
-	const SHARE_PLATE_CUTOFF = 10;
-	let board = $state<HTMLOListElement>();
-	let myRowVisible = $state(true);
 	const provisional = $derived(!view.preliminary ? view.provisional ?? [] : []);
-	const myRow = $derived(me?.entry ? view.board.find(row => row.entry === me.entry) ?? provisional.find(row => row.entry === me.entry) ?? null : null);
 	const totalRunDiff = $derived(me ? me.runsFor - me.runsAgainst : 0);
 	const playedToday = $derived(me?.runs.some(run => run.date === today) ?? false);
 	const nextOpenSlot = $derived.by(() => {
-		if (playedToday || view.final) return -1;
+		if (playedToday || view.final || !today.startsWith(`${view.month}-`)) return -1;
 		const used = counted.length + checking.length;
 		return used < MONTH_BEST ? used + 1 : -1;
 	});
@@ -52,48 +48,17 @@
 		return slots;
 	});
 
-	/** First row below the top-10 share plate cutoff, when rows sit on both sides of the line. */
-	const cutoffIndex = $derived.by(() => {
-		const index = view.board.findIndex(row => row.place > SHARE_PLATE_CUTOFF);
-		return index > 0 ? index : -1;
-	});
-
-	/** Scrolls this device's row to the middle of the screen. */
-	function jumpToMe(): void {
-		const row = board?.querySelector<HTMLElement>('li.mine');
-		if (!row) return;
-		const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-		row.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
-	}
-
-	$effect(() => {
-		if (!board || !myRow) {
-			myRowVisible = true;
-			return;
-		}
-		const row = board.querySelector<HTMLElement>('li.mine');
-		if (!row || typeof IntersectionObserver === 'undefined') {
-			myRowVisible = true;
-			return;
-		}
-		const observer = new IntersectionObserver(
-			(entries) => { myRowVisible = entries[0]?.isIntersecting ?? true; },
-			{ threshold: 0.1 }
-		);
-		observer.observe(row);
-		return () => observer.disconnect();
-	});
-
+	const cutoffIndex = $derived(view.preliminary ? -1 : view.board.findIndex(row => row.place > MONTHLY_BOARD_SIZE));
 	const NOTES = { checking: 'Being checked', unchecked: 'Not checked' } as const;
 	const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
 </script>
 
 <div class="bk-layout">
 	<!-- LEFT COLUMN: GAMIFIED 10-DAY BALL KNOWER STAMP CARD -->
-	<section class="stamp-card" aria-label="Your Ball Knower 10-day card">
+	<section class="stamp-card" aria-label="Your Ball Knower standings">
 		<div class="card-head">
 			<div class="card-title-wrap">
-				<span class="kicker">Your best {MONTH_BEST} total</span>
+				<span class="kicker">Your best {MONTH_BEST} Daily runs</span>
 				<div class="card-wins">
 					<span class="big" use:countUp={{ to: me?.wins ?? 0, duration: 850, delay: 60 }}>{(me?.wins ?? 0).toLocaleString('en-US')}</span>
 					<span class="unit">W</span>
@@ -103,18 +68,20 @@
 				</div>
 			</div>
 			<div class="card-status">
-				{#if me?.ranked}<span class="status-pill"><span class="dot"></span>Ranked #{me.place}</span>{/if}
+				{#if me?.ranked}<span class="status-pill"><span class="dot"></span>{view.final ? 'Final' : 'Ranked'} #{me.place}</span>{/if}
 			</div>
 		</div>
 
-		{#if !lines}
-			<p class="status-line"><strong>{MONTH_BEST} days to rank</strong></p>
+		{#if view.final && !me?.ranked}
+			<p class="status-line">Not ranked · {counted.length} of {MONTH_BEST} verified Daily runs.</p>
+		{:else if !lines}
+			<p class="status-line">Complete {MONTH_BEST} verified Daily runs this month to rank.</p>
 		{:else if lines.status || lines.gap}
 			<p class="status-line">{#if lines.status}<strong>{lines.status}</strong>{/if}{#if lines.status && lines.gap}{' · '}{/if}{#if lines.gap}<span>{lines.gap}</span>{/if}</p>
 		{/if}
 
 		{#if view.final && me?.ranked && me.place! <= MONTHLY_BOARD_SIZE}
-			<p class="honour">You finished #{me.place}. <a href="/shop">Print it on your share images</a></p>
+			<p class="honour"><a href="/shop">Add your rank to share images</a></p>
 		{/if}
 
 		<!-- 10 tactile stamp slots -->
@@ -148,7 +115,7 @@
 							<span class="s-meta"><span class="s-num">{pad2(slot.index)}</span><span class="s-date">Today</span></span>
 						</div>
 						<div class="s-bot">
-							<a class="s-play-now" href="/daily?play=1">Play today’s daily <span aria-hidden="true">→</span></a>
+							<a class="s-play-now" href="/daily?play=1">Play Daily <span aria-hidden="true">→</span></a>
 						</div>
 					</li>
 				{:else}
@@ -186,13 +153,15 @@
 	<div class="lb-col">
 		{#if view.board.length}
 			{#if view.preliminary}
-				<p class="preliminary"><strong>Preliminary</strong> Nobody has {MONTH_BEST} checked dailies yet, so this ranks everyone by their wins so far.{#if view.final} No one ranked, so no honours this month.{/if}</p>
+				<p class="preliminary"><strong>Provisional</strong> {view.final ? `No one finished ${MONTH_BEST} verified Daily runs this month.` : `These totals stay provisional until someone has ${MONTH_BEST} verified Daily runs.`}</p>
+			{:else}
+				<p class="muted">{view.total.toLocaleString('en-US')} ranked {view.total === 1 ? 'player' : 'players'}</p>
 			{/if}
-			<ol class="board" bind:this={board} aria-label={`${monthLabel(view.month)} Ball Knower board${view.preliminary ? ', preliminary' : ''}`}>
+			<ol class="board" aria-label={`${monthLabel(view.month)} Ball Knower board${view.preliminary ? ', provisional' : ''}`}>
 				{#each view.board as row, index (row.entry)}
 					{#if index === cutoffIndex}
-						<li class="cutoff" role="separator" aria-label="Top 10 share plate cutoff">
-							<span><i></i>Top {SHARE_PLATE_CUTOFF} · Share plate cutoff<i></i></span>
+						<li class="cutoff" role="separator" aria-label={`Top ${MONTHLY_BOARD_SIZE} share image cutoff`}>
+							<span><i></i>Top {MONTHLY_BOARD_SIZE} · Share image cutoff<i></i></span>
 						</li>
 					{/if}
 					<li class:mine={row.entry === me?.entry} aria-current={row.entry === me?.entry ? 'true' : undefined}>
@@ -231,21 +200,11 @@
 				{/if}
 			</ol>
 		{:else}
-			<p class="muted">Nobody has a checked daily this month yet.</p>
+			<p class="muted" role="status">{view.final ? 'No verified Daily runs this month.' : checking.length ? 'Your Daily run is awaiting verification.' : 'No verified Daily runs yet.'}</p>
 		{/if}
-		<p class="rules muted">Total wins over your best {MONTH_BEST} dailies of the month; ties go to most runs scored, then fewest allowed. You rank once you have {MONTH_BEST}. A daily counts once it is checked, which happens while its day is live.</p>
+		<p class="rules muted">Ties go to the player who scored more runs, then to the one who allowed fewer. Finish in the top {MONTHLY_BOARD_SIZE} to put your rank on share images.</p>
 	</div>
 </div>
-
-{#if myRow && !myRowVisible}
-	<div class="sticky-you" role="region" aria-label="Your standing">
-		<div class="sy-info">
-			<span class="sy-rank">Your standing · #{myRow.place}</span>
-			<span class="sy-rec">{myRow.wins.toLocaleString('en-US')} W · {myRow.days} {myRow.days === 1 ? 'day' : 'days'}</span>
-		</div>
-		<button type="button" class="sy-jump" onclick={jumpToMe}>Jump to me</button>
-	</div>
-{/if}
 
 <style>
 	p { margin: 0; }
@@ -349,7 +308,7 @@
 		background: color-mix(in oklch, var(--accent) 5%, var(--background));
 	}
 	.slot.empty.next .s-num, .slot.empty.next .s-date { color: var(--accent); font-weight: 700; }
-	.s-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+	.s-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 	.s-meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
 	.s-num { font-size: 10px; font-weight: 800; letter-spacing: .04em; color: var(--muted); }
 	.slot.filled .s-num { color: var(--accent); }
@@ -482,40 +441,6 @@
 	.preliminary { padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: var(--text-xs); line-height: 1.45; color: var(--muted); }
 	.preliminary strong { margin-right: var(--space-2); padding: .15rem .45rem; border-radius: var(--radius); background: color-mix(in oklch, var(--accent) 16%, transparent); color: var(--accent); font-size: var(--text-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
 
-	.sticky-you {
-		position: fixed;
-		z-index: 25;
-		left: var(--space-3);
-		right: var(--space-3);
-		bottom: calc(4.75rem + env(safe-area-inset-bottom));
-		max-width: 44rem;
-		margin-inline: auto;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		padding: 10px 14px;
-		border: 1px solid color-mix(in oklch, var(--accent) 50%, var(--border));
-		border-radius: 10px;
-		background: color-mix(in oklch, var(--background) 94%, black);
-		box-shadow: 0 8px 24px oklch(5% .01 255 / .65);
-		backdrop-filter: blur(.5rem);
-	}
-	.sy-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
-	.sy-rank { font-size: var(--text-xs); font-weight: 800; color: var(--accent); }
-	.sy-rec { font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
-	.sy-jump {
-		flex: none;
-		min-height: 2.25rem;
-		padding: 0 12px;
-		border: 0;
-		border-radius: 6px;
-		background: var(--accent);
-		color: var(--background);
-		font-size: var(--text-xs);
-		font-weight: 800;
-	}
-
 	@keyframes stamp-in { from { opacity: 0; transform: scale(.94) translateY(6px); } to { opacity: 1; transform: none; } }
 	@keyframes pulse-slot { 0%, 100% { border-color: color-mix(in oklch, var(--accent) 35%, var(--border)); } 50% { border-color: var(--accent); } }
 	@keyframes blink-dot { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
@@ -537,10 +462,6 @@
 		.sc-wins { min-width: 4.75rem; text-align: right; }
 		.sc-runs { min-width: 9.5rem; text-align: right; }
 		.sc-days { min-width: 4.5rem; text-align: right; }
-		.sticky-you { display: none; }
-	}
-	@media (min-width: 40.0625rem) {
-		.sticky-you { bottom: var(--space-4); }
 	}
 	.sc-days .gb { margin-left: 0.35em; }
 </style>

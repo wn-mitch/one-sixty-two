@@ -196,7 +196,7 @@
 	/* A phone-sized draft keeps the next pick in view: the main navigation folds into Menu and the footer waits for the lineup. */
 	.site:has(:global(:is(.draft-board, .draft-skeleton):not(.wide))) .primary-nav,
 	.site:has(:global(:is(.draft-board, .draft-skeleton):not(.wide))) footer { display: none; }
-	.site:has(:global(:is(.draft-board, .draft-skeleton):not(.wide))) :global(.menu-panel .nav-fallback) { display: flex; }
+	.site:has(:global(:is(.draft-board, .draft-skeleton):not(.wide))) :global(.menu-panel .destinations) { display: flex; }
 	.site-header {
 		position: relative;
 		/* Above the draft's sticky toolbar, so the Menu panel opens over it rather than under it. */
@@ -230,7 +230,7 @@
 	@media (max-width: 47.999rem) {
 		.site-header { min-height: 3.5rem; }
 		.primary-nav { display: none; }
-		.site-header :global(.menu-panel .nav-fallback) { display: flex; }
+		.site-header :global(.menu-panel .destinations) { display: flex; }
 	}
 	@media (max-width: 30rem) {
 		.site-header { column-gap: var(--space-2); }

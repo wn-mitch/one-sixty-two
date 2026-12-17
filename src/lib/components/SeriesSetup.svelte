@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { createCardViewModel, type CardMediaStatus } from '../cards/view-model.ts';
 	import { seasonGrade } from '../game/grade.ts';
 	import { stars as starSeasons } from '../game/library-stats.ts';
@@ -14,7 +14,8 @@
 	import ClubCard from './library/ClubCard.svelte';
 	import SeriesRosterRail, { type SeriesRosterCard } from './h2h/SeriesRosterRail.svelte';
 
-	let { fields, fieldErrors, clubs, clubStatus, manifest, loading, error, onValidate, onChange, onSubmit }: {
+	let { fields, fieldErrors, clubs, clubStatus, manifest, loading, error, savedOpponent = false, onValidate, onChange, onSubmit }: {
+		savedOpponent?: boolean;
 		fields: Record<SeriesTeamId, SeriesField>;
 		fieldErrors: Record<SeriesTeamId, string>;
 		clubs: Record<SeriesTeamId, SeriesClub | null>;
@@ -26,6 +27,21 @@
 		onChange: (id: SeriesTeamId) => void;
 		onSubmit: (event: SubmitEvent) => void;
 	} = $props();
+
+	async function validate(id: SeriesTeamId, trigger: HTMLButtonElement) {
+		await onValidate(id);
+		await tick();
+		// Pending validation replaces its button. Don't take focus back if the player moved on.
+		if (document.activeElement !== trigger && document.activeElement !== document.body) return;
+		const next = fieldErrors[id] ? id : TEAMS.find(team => !clubs[team.id])?.id;
+		document.getElementById(next ? `${next}-link` : 'play-series')?.focus();
+	}
+
+	async function changeTeam(id: SeriesTeamId) {
+		onChange(id);
+		await tick();
+		document.getElementById(`${id}-link`)?.focus();
+	}
 
 	const TEAMS: { id: SeriesTeamId; label: string }[] = [{ id: 'team-a', label: 'Team A' }, { id: 'team-b', label: 'Team B' }];
 	let media = $state.raw<MediaManifest | null>(null);
@@ -103,6 +119,13 @@
 </script>
 
 <form class="setup" onsubmit={onSubmit} novalidate>
+	{#if !clubs['team-a'] && !clubs['team-b']}
+		<p class="muted">Paste two season replay links to play a best-of-five.</p>
+	{:else if !clubs['team-a'] || !clubs['team-b']}
+		<p class="muted">{savedOpponent ? 'Paste a replay link or choose a saved opponent below.' : 'Paste the other team’s season replay link.'}</p>
+	{:else}
+		<p class="muted">The better record hosts games 1, 2 and 5.</p>
+	{/if}
 	<div class="matchup">
 		{#each TEAMS as team (team.id)}
 			{@const club = clubs[team.id]}
@@ -111,10 +134,10 @@
 				<header class="side-heading">
 					<div>
 						<p>{team.label}</p>
-						<h2 id={`${team.id}-heading`}>{presentation?.title ?? 'Add a replay'}</h2>
+						<h2 id={`${team.id}-heading`}>{presentation?.title ?? 'Add a team'}</h2>
 					</div>
 					{#if club}
-						<button class="quiet" type="button" onclick={() => onChange(team.id)}>Change team</button>
+						<button class="quiet" type="button" onclick={() => void changeTeam(team.id)}>Change team</button>
 					{/if}
 				</header>
 
@@ -148,13 +171,14 @@
 							aria-invalid={fieldErrors[team.id] ? 'true' : undefined}
 							aria-describedby={fieldErrors[team.id] ? `${team.id}-error` : undefined}
 						/>
-						<label for={`${team.id}-name`}>Club name <span class="muted">(optional)</span></label>
-						<input id={`${team.id}-name`} maxlength="40" placeholder={team.label} bind:value={fields[team.id].name} />
 						{#if fieldErrors[team.id]}<p id={`${team.id}-error`} class="field-error">{fieldErrors[team.id]}</p>{/if}
+						<label for={`${team.id}-name`}>Team name <span class="muted">(optional)</span></label>
+						<input id={`${team.id}-name`} maxlength="40" placeholder={team.label} bind:value={fields[team.id].name} />
 						{#if clubStatus[team.id] === 'pending'}
-							<p class="pending" role="status">Checking link and loading roster…</p>
+							<p class="pending" role="status">Checking replay…</p>
 						{:else}
-							<button type="button" class="secondary use-replay" aria-label={`Use ${team.label} replay`} disabled={!fields[team.id].link.trim()} onclick={() => void onValidate(team.id)}>{clubStatus[team.id] === 'error' ? 'Retry replay' : 'Use replay'}</button>
+							{@const action = clubStatus[team.id] === 'error' ? 'Retry' : 'Use'}
+							<button type="button" class="secondary use-replay" aria-label={`${action} ${team.label} replay`} disabled={!fields[team.id].link.trim()} onclick={event => void validate(team.id, event.currentTarget)}>{action} replay</button>
 						{/if}
 					</fieldset>
 				{/if}
@@ -164,12 +188,13 @@
 
 	<div class="action-area">
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
-		<button class="primary play" type="submit" disabled={loading || TEAMS.some(team => clubStatus[team.id] === 'pending' || (!clubs[team.id] && !fields[team.id].link.trim()))}>Play best-of-five</button>
+		<button class="primary play" id="play-series" type="submit" disabled={loading || TEAMS.some(team => clubStatus[team.id] === 'pending' || (!clubs[team.id] && !fields[team.id].link.trim()))}>Play best-of-five</button>
 	</div>
 </form>
 
 <style>
 	.setup { display: grid; gap: var(--space-8); min-width: 0; }
+	.setup > p { margin: 0; }
 	.matchup { display: grid; gap: var(--space-5); min-width: 0; }
 	.side { display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 	.side-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--space-3); }

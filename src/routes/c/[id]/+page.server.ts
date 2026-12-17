@@ -31,7 +31,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		record: null,
 		daily: null as DailyKind | null,
 		title: 'Challenge | 162-0',
-		description: 'Draft a historical roster, play 162 games, then take on this club in a best-of-five.',
+		description: 'Draft a team to beat this record, then play a best-of-five.',
 		canonical,
 		// Unpublished or unreadable seasons fall back to the site preview.
 		image: sitePreviewImage(env.PUBLIC_ORIGIN),
@@ -48,8 +48,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			daily,
 			title: themeName ? `Beat ${wins}-${losses} · ${themeName} event | 162-0` : `Beat ${wins}-${losses} | 162-0`,
 			description: themeName
-				? `Today’s ${themeName} event: draft your own club, play 162 games, then take on this ${wins}-${losses} club in a best-of-five.`
-				: `Draft your own club, play 162 games, then take on this ${wins}-${losses} club in a best-of-five.`,
+				? `Try to beat ${wins}-${losses} in today’s ${themeName} event, then play a best-of-five.`
+				: `Draft a team to beat ${wins}-${losses}, then play a best-of-five.`,
 			canonical,
 			image: {
 				url: new URL(publication.images.og.url, env.PUBLIC_ORIGIN).href,
