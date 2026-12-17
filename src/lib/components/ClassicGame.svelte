@@ -5,6 +5,7 @@
  import { page } from '$app/state';
  import Welcome from '#lib/components/Welcome.svelte';
  import ConfirmNewDraft from '#lib/components/ConfirmNewDraft.svelte';
+ import ReviewPrompt from '#lib/components/ReviewPrompt.svelte';
  import DailyNamePrompt from '#lib/components/DailyNamePrompt.svelte';
  import ActionDialog from '#lib/components/ActionDialog.svelte';
  import DraftSkeleton from '#lib/components/skeletons/DraftSkeleton.svelte';
@@ -316,6 +317,7 @@
     {/snippet}
    </ActionDialog>
    <ConfirmNewDraft open={currentSession.confirmNew} onKeep={() => currentSession.confirmNew = false} onConfirm={() => void currentSession.startNew()} />
+   <ReviewPrompt />
    <DailyNamePrompt open={currentSession.promptDailyName} busy={currentSession.loading} onSave={name => currentSession.confirmDailyName(name)} onAnonymous={() => currentSession.playDailyAnonymous()} onCancel={() => currentSession.cancelDailyName()} />
   </div>
 

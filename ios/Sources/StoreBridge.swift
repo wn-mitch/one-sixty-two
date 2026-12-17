@@ -1,8 +1,9 @@
 import StoreKit
 import WebKit
 
-/// StoreKit 2 behind the game's `store` script message handler (`src/lib/cosmetics/support.ts`), which
-/// also carries the one App Store rating request (`src/lib/app/review.ts`).
+/// StoreKit 2 behind the game's `store` script message handler (`src/lib/cosmetics/support.ts`).
+/// The page no longer sends `review`: it asks in its own dialog and links to the App Store
+/// (`src/lib/app/review.svelte.ts`). The case stays for pages cached from before that change.
 /// The web ledger decides coin quantities and credits each transaction once by its id; this bridge
 /// only reports StoreKit-verified transactions and finishes the ones the page says it has saved.
 /// `SKIncludeConsumableInAppPurchaseHistory` keeps finished consumables in `Transaction.all`, so a

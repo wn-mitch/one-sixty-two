@@ -2,7 +2,7 @@ import { goto } from '$app/navigation';
 import { loadRollProfiles, loadDraftProfiles, loadManifest, loadSimulation } from './data.ts';
 import { addPack, canReopenPacks, choosePack, commitPick, createDailyDraft, createDraft, reassignPick, reopenPacks, replayInput, rollDraft, rollLabel, selectHomeStadium, validateDraft, validateReplay } from './draft.ts';
 import { dailyRewardKey, libraryKey, saveSeason } from './library.ts';
-import { askForReviewAfterSeason } from '../app/review.ts';
+import { offerReviewAfterSeason, reviewPrompt } from '../app/review.svelte.ts';
 import { newCards, newStickers, type NewCard, type NewSticker } from '../collection/collection.ts';
 import { refreshStickers } from '../collection/store.svelte.ts';
 import { refreshShop, shopState } from '../cosmetics/store.svelte.ts';
@@ -339,7 +339,7 @@ export class Session {
      const reward = await grantedReward(db, `classic:${await libraryKey(draft)}`, now.toISOString(), draft.daily === undefined ? null : dailyRewardKey(draft.daily));
      if (epoch === this.epoch) this.reward = reward;
     } catch { /* the reward is saved; only its announcement is lost */ }
-    void askForReviewAfterSeason(db).catch(() => {});
+    void offerReviewAfterSeason(db).catch(() => {});
     if (this.draft === draft) this.archivedDraft = draft;
     void this.refreshStadiumStandings(draft, result.wins);
     if (draft.daily === undefined) {
@@ -453,6 +453,8 @@ export class Session {
    // The month follows the day: a failure leaves the day's standings without the monthly line.
    const month = await loadMonthly(monthOf(date), location.origin, await deviceToken(db)).catch(() => null);
    if (month && this.dailyStandings === view) this.dailyStandings = { ...view, month: month.me };
+   // A counted daily is on the Ball Knower board: worth asking about, but only beside the season just played.
+   if (month?.me?.place != null && this.phase === 'results') reviewPrompt.offer('ball-knower');
   } catch { /* offline or unavailable: shown once the next view succeeds */ }
  }
  /** Counts the own season at its home park and shows its place; offline or refused leaves none, and a later view retries. */
