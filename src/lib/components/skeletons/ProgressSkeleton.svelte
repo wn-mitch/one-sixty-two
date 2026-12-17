@@ -10,7 +10,6 @@
   <div class="tally"><span class="sk count"></span><span class="sk-line of" style:--sk-width="3.5rem"></span></div>
   <div class="reel-frame"><span class="sk reel"></span></div>
   <span class="sk track"></span>
-  <span class="sk-line explanation" style:--sk-width="17rem"></span>
   <span class="sk button"></span>
  </div>
 </Skeleton>
@@ -25,8 +24,7 @@
  /* SeasonReel's window is one month tall: 2px border, 16px padding, 20px header, 14px weekdays and six week rows 2px apart. */
  .reel-frame { width: 100%; max-width: 26rem; container-type: inline-size; }
  .reel { display: block; height: calc(62px + 6 * ((100cqi - 38px) / 7 * .8)); border-radius: var(--radius-lg); }
- .track { height: var(--space-2); margin-top: var(--space-3); border-radius: 0; }
- .explanation { margin: var(--space-2) 0 var(--space-3); font-size: var(--text-sm); }
+ .track { height: var(--space-2); margin-block: var(--space-3); border-radius: 0; }
  .button { width: 8.1rem; height: 2.75rem; }
  @media (max-width: 47.999rem) {
   .progress-skeleton { margin-top: var(--space-3); }

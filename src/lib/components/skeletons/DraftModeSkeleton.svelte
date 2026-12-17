@@ -6,10 +6,11 @@
 <Skeleton label="Loading Draft Mode…">
  <div class="entry-skeleton">
   <span class="sk-line heading" style:--sk-width="15rem"></span>
-  <div class="lede">{#each [100, 45, 100, 30] as width, index}<span class="sk-line" class:narrow={index >= 2} style:--sk-width="{width}%"></span>{/each}</div>
+  <!-- Full lines, then the short last line; more lines appear as the column narrows. -->
+  <div class="lede">{#each [[100, ''], [98, ''], [100, 'below-32'], [97, 'below-25'], [99, 'below-21'], [45, '']] as [width, from]}<span class="sk-line {from}" style:--sk-width="{width}%"></span>{/each}</div>
   <div class="fieldset">
    <span class="sk-line legend" style:--sk-width="7.5rem"></span>
-   <div class="note">{#each [[100, ''], [98, ''], [100, ''], [99, 'below-37'], [97, 'below-28'], [100, 'below-25'], [35, '']] as [width, from]}<span class="sk-line {from}" style:--sk-width="{width}%"></span>{/each}</div>
+   <div class="note">{#each [[100, ''], [98, ''], [99, 'below-37'], [97, 'below-28'], [100, 'below-23'], [98, 'below-21'], [35, '']] as [width, from]}<span class="sk-line {from}" style:--sk-width="{width}%"></span>{/each}</div>
    <div class="franchises">{#each { length: 30 } as _}<span class="choice"><span class="sk logo"></span><span class="sk-line" style:--sk-width="70%"></span></span>{/each}</div>
   </div>
   <div class="fieldset">
@@ -24,7 +25,6 @@
  .entry-skeleton { display: grid; gap: var(--space-6); }
  .heading { font-size: var(--text-2xl); line-height: 1.15; }
  .lede, .note { max-width: 68ch; }
- .narrow { display: none; }
  .legend { margin-bottom: var(--space-2); }
  .note { margin-bottom: var(--space-3); font-size: var(--text-sm); }
  .franchises { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); grid-auto-rows: 1fr; gap: var(--space-2); }
@@ -35,12 +35,14 @@
  .logo { flex: none; width: 2rem; height: 2rem; border-radius: 50%; }
  /* Club names wrap beside their package once the grid has columns, which sets each row's height. */
  @media (min-width: 30rem) { .franchises .choice { min-height: 68px; } }
- /* Phones wrap the lede and note onto more lines. */
- @media (max-width: 30rem) { .narrow { display: flex; } }
- .note :is(.below-37, .below-28, .below-25) { display: none; }
- @media (max-width: 37.5rem) { .note .below-37 { display: flex; } }
- @media (max-width: 28rem) { .note .below-28 { display: flex; } }
- @media (max-width: 25.5rem) { .note .below-25 { display: flex; } }
+ /* Narrower columns wrap the lede and note onto more lines. */
+ :is(.lede, .note) [class*='below-'] { display: none; }
+ @media (max-width: 37.5rem) { .below-37 { display: flex !important; } }
+ @media (max-width: 32.5rem) { .below-32 { display: flex !important; } }
+ @media (max-width: 28.75rem) { .below-28 { display: flex !important; } }
+ @media (max-width: 25.5rem) { .below-25 { display: flex !important; } }
+ @media (max-width: 23.5rem) { .below-23 { display: flex !important; } }
+ @media (max-width: 21rem) { .below-21 { display: flex !important; } }
  .difficulties { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--space-2); }
  .difficulty { flex-direction: column; align-items: stretch; gap: 0; font-size: var(--text-base); line-height: 1.5; }
  .difficulty .small { font-size: var(--text-xs); }

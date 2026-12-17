@@ -51,7 +51,7 @@
 
 	/** The heaviest face each role can carry: its grade plus every family, so the three rarest fill the face. */
 	const LOADS: Record<Role, readonly string[]> = {
-		hitter: ['grade-perfect', 'perfect', 'mvp', 'hr-70', 'hits-250', 'rbi-160', 'sb-100', 'obp-500', 'club-50', 'cycle-2', 'hr-game-4', 'grand-slam-3', 'walk-off-3'],
+		hitter: ['grade-perfect', 'perfect', 'mvp', 'hr-70', 'hits-250', 'rbi-160', 'sb-60', 'obp-500', 'club-50', 'cycle-2', 'hr-game-4', 'grand-slam-3', 'walk-off-3'],
 		starter: ['grade-s-plus', 'wins-160', 'k-600', 'ace-100', 'no-hitter-3', 'perfect-game-2', 'shutout-5', 'k-game-20'],
 		'two-way': ['grade-perfect', 'perfect', 'mvp', 'hr-70', 'cycle-2', 'no-hitter-3', 'perfect-game-2', 'k-game-20']
 	};

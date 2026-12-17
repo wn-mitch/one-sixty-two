@@ -376,7 +376,7 @@ test.describe('application workshop stories', () => {
 		await page.getByRole('button', { name: /inspect .*season (highlight|lowlight)/i }).first().click();
 		await expect(page.locator('.card-review')).toBeVisible();
 		await openStory(page, 'results-details--no-turning-points');
-		await expect(page.getByText(/no positive win-expectancy swing/i)).toBeVisible();
-		await expect(page.getByText(/no negative win-expectancy swing/i)).toBeVisible();
+		await expect(page.getByText(/no big positive momentum swings/i)).toBeVisible();
+		await expect(page.getByText(/no big negative momentum swings/i)).toBeVisible();
 	});
 });

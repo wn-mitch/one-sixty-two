@@ -91,7 +91,7 @@ test('Team cards retain grades for current and retired saves while flipping inde
 	const currentCard = current.locator('[data-card="club"]');
 	const retiredCard = retired.locator('[data-card="club"]');
 	await expect(currentCard).not.toHaveAttribute('data-grade', 'ungraded');
-	await expect(retiredCard).toHaveAttribute('data-grade', 'D');
+	await expect(retiredCard).toHaveAttribute('data-grade', 'F');
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	const bounds = (await currentCard.boundingBox())!;
 	await page.mouse.move(bounds.x + bounds.width * .2, bounds.y + bounds.height * .3);
@@ -110,7 +110,7 @@ test('Team cards retain grades for current and retired saves while flipping inde
 	await expect(currentCard).toHaveAttribute('data-face', 'front');
 	await retired.getByRole('button', { name: 'Turn over Last fall’s club', exact: true }).click();
 	await expect(retiredCard).toHaveAttribute('data-face', 'back');
-	await expect(retiredCard).toHaveAttribute('data-grade', 'D');
+	await expect(retiredCard).toHaveAttribute('data-grade', 'F');
 	await expect(retiredCard.locator('.back .roster-row')).toHaveCount(16);
 	await expect(retiredCard.locator('.back .roster-row').last()).toBeVisible();
 	await expect(current.locator('button[data-entry]')).toHaveAttribute('aria-pressed', 'true');

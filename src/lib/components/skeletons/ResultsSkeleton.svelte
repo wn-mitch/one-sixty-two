@@ -2,7 +2,7 @@
  import Skeleton from './Skeleton.svelte';
 </script>
 
-<!-- Mirrors Results: the scoreboard with its record, clipping, grades, ledger and actions, then awards beside sharing. -->
+<!-- Mirrors Results: the scoreboard with its framed score, clipping, grades, ledger and actions, then awards beside sharing. -->
 <Skeleton label="Loading the results…">
  <div class="results-skeleton">
   <div class="scoreboard">
@@ -31,21 +31,22 @@
 
 <style>
  .results-skeleton { display: grid; gap: var(--space-8); min-width: 0; }
- .scoreboard { display: grid; gap: var(--space-5); padding: var(--space-5) var(--space-6); background: var(--surface); border-block: 1px solid var(--border); }
+ .scoreboard { display: grid; gap: var(--space-5); padding: var(--space-5) var(--space-6); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
  .record-block { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); min-width: 0; }
  /* The loaded pieces' sizes: the score, the newspaper clipping, the grade cards and the season ledger. */
- .score { width: 14.25rem; height: var(--text-score); }
+ /* The framed score with its badge line. */
+ .score { width: 270px; height: 100px; border-radius: 12px; }
  /* The headline takes one line beside the score from 30rem, two on phones. */
  .clipping { flex: 1 1 16rem; max-width: 32rem; height: 47px; }
  /* Three grade cards: season, draft and scouting; the ledger wraps beneath them. */
- .grades { width: 48rem; max-width: 100%; height: 5.625rem; }
- .ledger { width: 18rem; max-width: 100%; height: 2.75rem; }
+ .grades { width: 47.5rem; max-width: 100%; height: 5.625rem; }
+ .ledger { width: 18.125rem; max-width: 100%; height: 2.75rem; }
  .grades, .ledger { display: flex; gap: var(--space-3); }
  .grades .sk, .ledger .sk { flex: 1; }
  /* The bottom padding stands for the loaded actions' empty outcome row and its gap. */
- .actions { display: grid; gap: var(--space-2); padding-bottom: var(--space-2); }
- .actions .sk { height: 50px; }
- .actions .sk + .sk { display: none; }
+ .actions { display: grid; gap: var(--space-2); width: min(100%, 24rem); padding-bottom: var(--space-2); }
+ .actions .sk { height: 3rem; }
+ .actions .sk + .sk { height: 2.75rem; }
  .awards-share { display: grid; gap: var(--space-8); min-width: 0; }
  .awards { min-width: 0; }
  /* The awards title beside its info button. */
@@ -65,7 +66,7 @@
   .scoreboard { grid-template-columns: minmax(15rem, 1fr) auto; align-items: center; gap: var(--space-6) var(--space-8); }
   .actions { width: 21.875rem; }
   .actions .sk { height: 2.75rem; }
-  .actions .sk + .sk { display: block; height: 2.25rem; }
+  .actions .sk + .sk { height: 2.25rem; }
  }
  @media (min-width: 64rem) { .awards-share { grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; } }
  @media (min-width: 64.001rem) {
@@ -76,14 +77,22 @@
   .name { font-size: var(--text-base); }
   .metric { font-size: var(--text-xl); }
  }
- @media (max-width: 30rem) { .clipping { height: 4.5rem; } }
  @media (max-width: 40rem) {
-  .scoreboard { padding: var(--space-4); }
-  .score { width: 12rem; height: var(--text-3xl); }
+  /* Phones drop the scoreboard's frame and stack its pieces as full-width cards; the actions move to the dock. */
+  .results-skeleton { gap: var(--space-6); }
+  .scoreboard { gap: var(--space-3); padding: 0; background: transparent; border: 0; border-radius: 0; }
+  .record-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .score { width: 100%; height: calc(clamp(3rem, 15vw, 4.25rem) + 3rem); border-radius: 14px; }
+  .clipping { max-width: none; height: 81px; border-radius: 12px; }
   /* The grade table's rows; scouting's stacks its label over its detail. */
-  .grades { flex-direction: column; width: 100%; height: 8.85rem; }
-  .ledger { height: 2.625rem; }
+  .grades { flex-direction: column; width: 100%; height: 123.6px; }
+  .ledger { width: 100%; height: 4rem; border-radius: 12px; }
+  .ledger .sk { border-radius: 0; }
+  .actions { height: 0; padding: 0; }
+  .actions .sk { display: none; }
   /* The award rail runs to the screen edges on phones. */
   .rail { grid-auto-columns: minmax(13rem, calc(100% - 3rem)); margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4); }
  }
+ /* The headline and the ledger's values wrap onto a second line. */
+ @media (max-width: 30rem) { .clipping { height: 106px; } .ledger { height: 85px; } }
 </style>

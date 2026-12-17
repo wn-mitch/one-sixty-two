@@ -20,12 +20,16 @@
  <div class="workload">{#each { length: lines + 1 } as _, index}<span class="sk-line" class:narrow={index === lines} style:--sk-width={index >= lines - 1 ? '55%' : '100%'}></span>{/each}</div>
 {/snippet}
 
-<!-- Mirrors Lineup: the header, batting order beside the rotation and relief, and the sticky Simulate bar. -->
+<!-- Mirrors Lineup: the title beside its tools, the Smart all note, batting order beside the rotation and relief, and the sticky Simulate bar. -->
 <Skeleton label="Loading the lineup…">
  <div class="lineup-skeleton">
   <div class="header">
-   <span class="heading"><span class="sk-line" style:--sk-width="13rem"></span><span class="sk-line second" style:--sk-width="6rem"></span></span>
-   <span class="sk smart"></span>
+   <div class="title">
+    <span class="heading"><span class="sk-line" style:--sk-width="13rem"></span><span class="sk-line second" style:--sk-width="6rem"></span></span>
+    <span class="sk smart"></span>
+   </div>
+   <!-- The Smart all note takes one line, two on phones. -->
+   <div class="note"><span class="sk-line" style:--sk-width="100%"></span><span class="sk-line second" style:--sk-width="55%"></span></div>
   </div>
   <div class="columns">
    <div class="column">
@@ -49,10 +53,13 @@
 <style>
  .lineup-skeleton { min-width: 0; }
  /* The title beside Smart all; phones wrap the title onto a second line. */
- .header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block: var(--space-6) var(--space-8); }
+ .header { margin-block: var(--space-6) var(--space-8); }
+ .title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
  .heading { flex: 0 1 13rem; min-width: 0; margin-bottom: var(--space-2); font-size: var(--text-2xl); line-height: 1.15; }
- .heading .second { display: none; }
+ .note { max-width: 60ch; font-size: var(--text-sm); line-height: 1.5; }
+ .header .second { display: none; }
  @media (max-width: 30rem) { .heading .second { display: flex; } }
+ @media (max-width: 33.5rem) { .note .second { display: flex; } }
  .header .smart { width: 145px; }
  .columns { display: grid; gap: var(--space-8); }
  .column { min-width: 0; }

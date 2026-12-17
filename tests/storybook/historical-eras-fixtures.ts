@@ -49,6 +49,9 @@ function buildManifest(decade: number, profiles: Profile[]): Manifest {
 		franchises: Array.from({ length: 30 }, (_, index) => ({ id: `F${String(index).padStart(2, '0')}`, name: `Fixture Club ${String(index).padStart(2, '0')}`, decades: [decade] })),
 		candidates,
 		jackpot: [],
+		bust: [],
+		players: {},
+		teams: {},
 		stadiums: syntheticStadiumSummaries(Array.from({ length: 30 }, (_, index) => `F${String(index).padStart(2, '0')}`)),
 		chunks: Object.fromEntries(profiles.map(profile => [
 			`${profile.franchiseId}-${decade}`,
@@ -127,7 +130,8 @@ export async function routeHistoricalFixture(page: Page, decade: number, options
 	await page.route('**/media/current.json', route => mediaFailure
 		? route.fulfill({ status: 503, body: 'media unavailable' })
 		: fulfillJson(route, { schemaVersion: 2, version: MEDIA_VERSION, manifestUrl: `/media/${MEDIA_VERSION}/manifest.json` }));
-	await page.route(`**/media/${MEDIA_VERSION}/manifest.json`, route => fulfillJson(route, mediaManifest()));
+	// The game reads the slim index; the credits page reads the full manifest.
+	await page.route(`**/media/${MEDIA_VERSION}/{client,manifest}.json`, route => fulfillJson(route, mediaManifest()));
 	await page.route('**/rankings/current.json', route => rankingsFailure
 		? route.fulfill({ status: 503, body: 'rankings unavailable' })
 		: fulfillJson(route, { schemaVersion: 1, dataVersion: DATA_VERSION, rankingVersion: RANKING_VERSION, manifestUrl: `/rankings/${RANKING_VERSION}/manifest.json` }));

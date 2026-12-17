@@ -31,9 +31,9 @@
 <style>
  .pool-skeleton, .rail, .content { min-width: 0; }
  /* Phones: the sort switch, then one swipeable row of position chips. */
- .sort-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); font-size: var(--text-sm); }
+ .sort-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-1); font-size: var(--text-sm); }
  .sort-row .label { flex: 0 0 3.5rem; }
- .options { flex: 1; height: 46px; }
+ .options { flex: 1; height: 2.75rem; }
  .filter-panel { display: flex; gap: var(--space-2); overflow: hidden; margin-bottom: var(--space-2); }
  .filter-panel .legend { display: none; }
  .filter { flex: none; width: 3.5rem; height: 2.75rem; }
@@ -49,6 +49,7 @@
  .wide .rail { position: sticky; top: 72px; padding: 0 .25rem .25rem; }
  .wide .sort-row { display: grid; gap: var(--space-2); margin-bottom: 20px; }
  .wide .sort-row .label { flex: none; }
+ .wide .options { height: 46px; }
  .wide .filter-panel { display: grid; overflow: visible; gap: 3px; margin-bottom: var(--space-2); font-size: var(--text-sm); }
  .wide .filter-panel .legend { display: block; margin-bottom: calc(var(--space-2) - 3px); }
  .wide .filter { width: auto; height: 44px; }
