@@ -422,6 +422,52 @@ export class Session {
   if (!date || !this.manifest) return null;
   return theme(eventTheme(date));
  }
+ /**
+  * What Results offers next: today's daily while it is unplayed or unfinished, then the event; null once both are done.
+  * Someone else's replay offers the kind of run it is: today's daily or event for theirs, New draft for a Classic season.
+  */
+ get nextPlay(): { kind: DailyKind; active: boolean } | null {
+  if (this.shared) {
+   const kind = this.draft ? dailyKind(this.draft) : null;
+   return kind && { kind, active: false };
+  }
+  const date = dailyDate();
+  for (const kind of ['classic', 'event'] as const) {
+   const today = this.runOf(kind);
+   // The daily on screen is the one just finished.
+   if (!today || today.date !== date || (this.draft?.daily === date && dailyKind(this.draft) === kind)) continue;
+   if (today.run.kind === 'unplayed' || today.run.kind === 'active') return { kind, active: today.run.kind === 'active' };
+  }
+  return null;
+ }
+ /** Leaves Results for the day's next daily, keeping a Classic season on screen for Resume as going home does. */
+ async playNext(): Promise<void> {
+  if (this.shared) {
+   const kind = this.nextPlay?.kind;
+   if (!kind || this.loading) return;
+   // A replay page hands off to `/daily`, which starts, resumes or reopens this device's own run.
+   if (location.pathname.startsWith('/r/')) {
+    const epoch = ++this.epoch;
+    this.loading = true;
+    try { await goto(kind === 'event' ? '/daily?kind=event&play=1' : '/daily?play=1', { replace: true }); }
+    catch (error) {
+     if (epoch === this.epoch) this.report('Couldn’t open today’s daily', error, 'Return to the game and choose Play daily.');
+    } finally { if (epoch === this.epoch) this.loading = false; }
+    return;
+   }
+   // A `#replay=` link shares the game's page: leave the replay as going home does, then play.
+   this.goHome();
+   await this.refreshDaily();
+   await this.playDaily(undefined, kind);
+   return;
+  }
+  // The device may hold a run started since the last read; starting over would replace it.
+  await this.refreshDaily();
+  const next = this.nextPlay;
+  if (!next) return;
+  if (!this.shared && this.draft && this.draft.daily === undefined) this.savedDraft = this.draft === this.archivedDraft ? null : this.draft;
+  await this.playDaily(undefined, next.kind);
+ }
  /** Reads today's dailies from the device: on load, on returning home, and when the day turns over. */
  async refreshDaily(): Promise<void> {
   if (!this.manifest || this.shared) return;

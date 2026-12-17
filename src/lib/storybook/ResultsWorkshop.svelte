@@ -1,6 +1,8 @@
 <script module lang="ts">
 	export interface ResultsWorkshopProps {
 		initial?: 'complete' | 'shareLink' | 'shareUnavailable' | 'firstSeasonReward';
+		/** Today's daily or event is still to play, so it takes the dock's main button. */
+		next?: 'daily' | 'event' | null;
 	}
 </script>
 
@@ -16,7 +18,7 @@
 	import { STICKER_BY_KIND } from '#lib/collection/stickers.ts';
 	import type { NewSticker } from '#lib/collection/collection.ts';
 
-	let { initial = 'complete' }: ResultsWorkshopProps = $props();
+	let { initial = 'complete', next = null }: ResultsWorkshopProps = $props();
 
 	const EXAMPLE_IMAGE = 'data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 2 2%22%3E%3Crect width%3D%222%22 height%3D%222%22 fill%3D%22%23344a68%22%2F%3E%3C%2Fsvg%3E';
 	const EXAMPLE_DIGEST = 'e'.repeat(64);
@@ -134,6 +136,7 @@
 				rankingLoading={false}
 				rankingError={false}
 				onNew={newDraft}
+				nextPlay={next && { label: `Play today’s ${next}`, onPlay: newDraft }}
 				onShare={share}
 				{publication}
 				sharing={false}

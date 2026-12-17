@@ -352,7 +352,9 @@
    {:else if currentSession.phase === 'results' && currentSession.result}
     {#if !currentSession.shared}<GuideTip step="results" anchor={() => document.querySelector<HTMLElement>('.scoreboard .record-block')} text="Here’s your final record — 162-0 is a perfect season. Season grades your actual wins, Draft shows how many wins your roster was built for, and the gap is luck. Every finished season earns a token for the Shop." />{/if}
     {#if Results}
-     <Results result={currentSession.result} draft={currentSession.draft} profiles={currentSession.profiles} manifest={currentSession.manifest} {rankings} {rankingLoading} {rankingError} onNew={() => currentSession.requestNew()} onShare={(action, format, model) => void currentSession.share(action, format, model)} publication={currentSession.publication} sharing={currentSession.sharing} shareStatus={currentSession.shareStatus}
+     <Results result={currentSession.result} draft={currentSession.draft} profiles={currentSession.profiles} manifest={currentSession.manifest} {rankings} {rankingLoading} {rankingError} onNew={() => currentSession.requestNew()}
+      nextPlay={currentSession.nextPlay && { label: `${currentSession.nextPlay.active ? 'Resume' : 'Play'} today’s ${currentSession.nextPlay.kind === 'event' ? 'event' : 'daily'}`, onPlay: () => void currentSession.playNext() }}
+      onShare={(action, format, model) => void currentSession.share(action, format, model)} publication={currentSession.publication} sharing={currentSession.sharing} shareStatus={currentSession.shareStatus}
       manualLink={currentSession.textCopyFallback ? currentSession.shareLink : undefined}
       challenge={currentSession.challenge} newStickers={currentSession.newStickers} newCards={currentSession.newCards} reward={currentSession.reward} ownSeason={!currentSession.shared} dailyStandings={currentSession.draftStandings} stadiumStandings={currentSession.stadiumStandings} onDailyName={(name) => currentSession.nameDaily(currentSession.draft!.daily!, name, dailyKind(currentSession.draft!) ?? 'classic')} />
     {:else if !phaseLoadError}<ResultsSkeleton />{/if}

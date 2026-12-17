@@ -53,6 +53,8 @@
 		rankingLoading: boolean;
 		rankingError: boolean;
 		onNew: () => void;
+		/** Today's daily or event still to play: Results offers it in place of New draft, which returns once both are done. */
+		nextPlay?: { label: string; onPlay: () => void } | null;
 		onShare: (action: ShareAction, format: ShareFormat, model: ShareRenderModel) => void;
 		publication: SharePublication | null;
 		sharing: boolean;
@@ -85,6 +87,7 @@
 		rankingLoading,
 		rankingError,
 		onNew,
+		nextPlay = null,
 		onShare,
 		publication,
 		sharing,
@@ -294,11 +297,12 @@
 					<button class="primary" type="button" disabled={sharing} onclick={() => onShare('challenge', quickFormat, shareModel)}>{sharing ? 'Preparing…' : 'Challenge a friend'}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 11l6-6M6 5h5v5"></path></svg></button>
 					<a class="button secondary dock-h2h" href={headToHeadHref}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 5.5h9l-2.5-2.5M13 10.5H4l2.5 2.5"></path></svg><span>Head-to-head</span></a>
 				</div>
-				<button class="dock-new-draft" type="button" onclick={onNew}><span>New draft</span><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button>
+				<button class="dock-new-draft" type="button" onclick={nextPlay?.onPlay ?? onNew}><span>{nextPlay?.label ?? 'New draft'}</span><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button>
 			</div>
 			<div class="more-actions">
 				<a class="button" href={headToHeadHref}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 5.5h9l-2.5-2.5M13 10.5H4l2.5 2.5"></path></svg>Head-to-head with this team</a>
-				<button class="new-draft" type="button" onclick={onNew}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.5v9M3.5 8h9"></path></svg>New draft</button>
+				{#if nextPlay}<button class="next-play" type="button" onclick={nextPlay.onPlay}>{nextPlay.label}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button>
+				{:else}<button class="new-draft" type="button" onclick={onNew}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.5v9M3.5 8h9"></path></svg>New draft</button>{/if}
 			</div>
 			<ResultsReward {reward} {ownSeason} />
 		{/snippet}
@@ -438,6 +442,7 @@
 	.share-shortcuts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 	.dock-chips { display: contents; }
 	.share-shortcuts .dock-h2h, .share-shortcuts .dock-new-draft { display: none; }
+	:global(.score-actions) .more-actions button.next-play { border-color: color-mix(in oklch, var(--accent) 40%, var(--border)); color: var(--accent); }
 	.share-shortcuts button { min-height: 3rem; }
 	.share-shortcuts .secondary { border-color: var(--border-strong, var(--border)); }
 	/* Wide screens set the 2×2 awards beside the share panel; narrower ones stack them. */

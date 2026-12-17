@@ -17,6 +17,8 @@
 {/snippet}
 
 <Story name="Complete" exportName="Complete" {template} />
+<Story name="Daily still to play" exportName="DailyNext" args={{ next: 'daily' }} {template} />
+<Story name="Event still to play" exportName="EventNext" args={{ next: 'event' }} {template} />
 <Story name="First season reward" exportName="FirstSeasonReward" args={{ initial: 'firstSeasonReward' }} {template} />
 
 <Story

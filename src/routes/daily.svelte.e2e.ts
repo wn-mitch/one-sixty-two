@@ -222,6 +222,13 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  // Forward lands on the same Results.
  await page.goForward();
  await expect(page.locator('#results-heading')).toBeVisible({ timeout: 60_000 });
+ // With the daily done, Results offers the day's event in place of New draft, and starts it.
+ const actions = page.locator('.scoreboard');
+ await expect(actions.getByRole('button', { name: 'New draft', exact: true })).toHaveCount(0);
+ await expect(actions.getByRole('button', { name: 'Play today’s daily', exact: true })).toHaveCount(0);
+ await actions.getByRole('button', { name: 'Play today’s event', exact: true }).click();
+ await expect(page.locator('#results-heading')).toHaveCount(0);
+ await expect.poll(() => deviceRows(page, 'SELECT kind FROM daily_runs WHERE date = ? ORDER BY kind', [date])).toEqual([{ kind: 'classic' }, { kind: 'event' }]);
 });
 
 test('opening someone else’s daily replay leaves this device’s teams, rewards and daily untouched', async ({ page, request, baseURL }) => {
@@ -240,6 +247,9 @@ test('opening someone else’s daily replay leaves this device’s teams, reward
   await expect(page.locator('#results-heading')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.daily-stamp')).toHaveText(`Daily ${dailyLabel(date)}`);
   await expect(page.locator('.reward-chip, [data-reward-flight], .reward-splash')).toHaveCount(0);
+  // A daily replay offers today's daily, the kind of run it is, in place of New draft.
+  await expect(page.locator('.scoreboard').getByRole('button', { name: 'Play today’s daily', exact: true })).toBeVisible();
+  await expect(page.locator('.scoreboard').getByRole('button', { name: 'New draft', exact: true })).toHaveCount(0);
   await page.waitForLoadState('networkidle');
   expect(await owned()).toEqual(nothing);
  }
@@ -249,6 +259,14 @@ test('opening someone else’s daily replay leaves this device’s teams, reward
  await page.goto('/seasons');
  await expect(page.getByRole('region', { name: /^Daily runs/ })).toHaveCount(0);
  expect(await owned()).toEqual(nothing);
+
+ // From either link the offer leaves the replay for this device's own daily: the board-name prompt on a first daily, then the opening pack.
+ for (const link of [`/r/${id}`, `/#replay=${encodeReplay(theirs)}`]) {
+  await page.goto(link);
+  await page.locator('.scoreboard').getByRole('button', { name: 'Play today’s daily', exact: true }).click();
+  await expect(page.locator('#results-heading')).toHaveCount(0);
+  await expect(page.getByRole('dialog').or(page.locator('.foil-pack')).first()).toBeVisible({ timeout: 30_000 });
+ }
 });
 
 test('the event daily surfaces its theme, joins the event board, and links back to /daily?kind=event', async ({ page, request }) => {
