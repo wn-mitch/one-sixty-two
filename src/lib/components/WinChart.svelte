@@ -2,17 +2,24 @@
 	import { runCount, type WinDistribution } from '../game/win-distribution.ts';
 
 	/**
-	 * Season records drawn as five-win bins. `wins` marks a run's own bin, kept visible even when the
-	 * distribution does not count it yet. `subject` names the runs ("daily runs", "runs at Truist Park") for
+	 * Season records drawn as bars by wins: one bar per win total while the spread fits, then two-win and
+	 * five-win bins. `wins` marks a run's own bin, kept visible even when the distribution does not count it yet. `subject` names the runs ("daily runs", "runs at Truist Park") for
 	 * the readout and screen readers. `spark` draws bare bars for a line of text that carries the numbers.
 	 */
 	let { distribution, wins = null, subject, spark = false }: { distribution: WinDistribution; wins?: number | null; subject: string; spark?: boolean } = $props();
-	const BIN = 5;
+	/** The most bars a phone-width plot draws legibly. */
+	const MAX_BARS = 32;
 	const count = (value: number) => value.toLocaleString('en-US');
 	const plural = (value: number) => `${count(value)} ${value === 1 ? 'run' : 'runs'}`;
+	const totals = $derived(distribution.map(([w]) => w).concat(wins === null ? [] : [wins]));
+	/** Wins per bar: the finest width whose bars fit. The spark has room for five-win bins only. */
+	const BIN = $derived.by(() => {
+		if (spark || !totals.length) return 5;
+		const fits = (size: number) => Math.floor(Math.max(...totals) / size) - Math.floor(Math.min(...totals) / size) < MAX_BARS;
+		return [1, 2].find(fits) ?? 5;
+	});
 	const floorOf = (value: number) => Math.floor(value / BIN) * BIN;
 	const bins = $derived.by(() => {
-		const totals = distribution.map(([w]) => w).concat(wins === null ? [] : [wins]);
 		if (!totals.length) return [];
 		const low = floorOf(Math.min(...totals));
 		const high = floorOf(Math.max(...totals));
@@ -25,8 +32,8 @@
 	});
 	const tallest = $derived(Math.max(1, ...bins.map(bin => bin.runs)));
 	// About five axis labels at round win totals, whatever the spread.
-	const step = $derived(bins.length <= 6 ? BIN : bins.length <= 12 ? 2 * BIN : 4 * BIN);
-	const range = (floor: number) => `${floor}–${floor + BIN - 1} wins`;
+	const step = $derived([1, 2, 5, 10, 20].find(size => size % BIN === 0 && bins.length * BIN <= 6 * size) ?? 50);
+	const range = (floor: number) => BIN === 1 ? `${floor} wins` : `${floor}–${floor + BIN - 1} wins`;
 	let hovered = $state<number | null>(null);
 	/** Pointing anywhere in a bin's column, not just its bar, reads that bin out. */
 	function point(event: PointerEvent): void {
