@@ -1,4 +1,4 @@
-import { finishFor, type Finish, type FinishRole } from '../cards/finish.ts';
+import { finishCuts, finishFor, finishRoleFor, type Finish, type FinishCuts, type FinishRole, type GradedRole } from '../cards/finish.ts';
 import { HITTER_SLOTS, STARTER_SLOTS, type DefensiveEnvironment, type HitterSlot, type Position, type Profile, type Rates, type Slot } from '../game/types.ts';
 import { createContactReference, type ContactReference, type EventRunWeights, type MatchupFit, type MatchupQuery, type ParkRunValue } from '../engine/node.ts';
 import { closerBudget, starterBudget } from '../sim/workload.ts';
@@ -47,6 +47,8 @@ export interface DraftCardTable {
   replacement: Partial<Record<PricingRole, number>>;
   /** Wins added to each printed role's sim wins so the average card prints what its published WAR/162 averages. */
   warOffset: Record<FinishRole, number>;
+  /** The printed WAR/162 at which each role's cards reach silver, gold and Gem (`FINISH_SHARES`). */
+  finishCuts: FinishCuts;
  };
  /** Columns aligned to the draftable manifest candidates (`draftableCandidates`). */
  seasonId: string[];
@@ -193,7 +195,7 @@ export function buildDraftCardTable(candidates: readonly Profile[], environment:
    simWins: {
     batting: batting === null ? null : batting / SALARY_METHOD.runsPerWin,
     pitching: pitching === null ? null : pitching / SALARY_METHOD.runsPerWin,
-    pitchingRole: (pitcherRole === 'SP' ? 'starter' : 'closer') as FinishRole
+    pitchingRole: (pitcherRole === 'SP' ? 'starter' : 'closer') as GradedRole
    }
   };
  });
@@ -206,12 +208,19 @@ export function buildDraftCardTable(candidates: readonly Profile[], environment:
  const warOffset = Object.fromEntries(Object.entries(offsetPairs).map(([role, pairs]) =>
   [role, pairs.length ? Math.round(1000 * pairs.reduce((sum, [ours, published]) => sum + published - ours, 0) / pairs.length) / 1000 : 0])) as Record<FinishRole, number>;
  const printed = (wins: number | null, role: FinishRole) => wins === null ? null : Math.round(100 * (wins + warOffset[role])) / 100;
+ // Finishes are shares of each role's cards, so the cuts follow whatever scale the role's WAR prints on.
+ const printedWar: Record<GradedRole, number[]> = { hitter: [], starter: [], closer: [] };
+ for (const { simWins } of valued) {
+  if (simWins.batting !== null) printedWar.hitter.push(printed(simWins.batting, 'hitter')!);
+  if (simWins.pitching !== null) printedWar[simWins.pitchingRole].push(printed(simWins.pitching, simWins.pitchingRole)!);
+ }
+ const cuts = finishCuts(printedWar);
  const market = Object.fromEntries((['hitter', 'starter', 'closer'] as const).map(role => [role, marketLine(valued.flatMap(card =>
   finishRole(card.slot) === role && card.publicWar !== null ? [{ war: card.publicWar, runs: card.valueRuns }] : []))])) as Record<FinishRole, MarketLine>;
 
  const table: DraftCardTable = {
   schemaVersion: 1, salaryVersion: SALARY_VERSION, provisional: true,
-  method: { ...SALARY_METHOD, hitterPlateAppearances, market, replacement, warOffset },
+  method: { ...SALARY_METHOD, hitterPlateAppearances, market, replacement, warOffset, finishCuts: cuts },
   seasonId: [], year: [], salary: [], finish: [], valueRuns: [], pricedSlot: [], battingWAR162: [], pitchingWAR162: []
  };
  for (const { profile, slot, valueRuns, publicWar, simWins } of valued) {
@@ -226,7 +235,7 @@ export function buildDraftCardTable(candidates: readonly Profile[], environment:
   const pitchingWAR162 = printed(simWins.pitching, simWins.pitchingRole);
   table.battingWAR162.push(battingWAR162);
   table.pitchingWAR162.push(pitchingWAR162);
-  table.finish.push(finishFor(finishRole(slot), battingWAR162, pitchingWAR162));
+  table.finish.push(finishFor(finishRoleFor(profile.eligibleSlots, slot), battingWAR162, pitchingWAR162, cuts));
  }
  return table;
 }

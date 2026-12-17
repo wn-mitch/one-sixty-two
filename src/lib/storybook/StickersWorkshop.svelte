@@ -17,7 +17,7 @@
 	import { STICKERS, STICKER_BY_KIND, STICKER_SPOTS, type PlacedSticker, type StickerFamily } from '#lib/collection/stickers.ts';
 	import type { Profile, RosterSlot } from '#lib/game/types.ts';
 	import { createExampleMedia } from './media-fixtures.ts';
-	import { createExampleFixtures, getExampleFinishRanking } from './fixtures.ts';
+	import { EXAMPLE_FINISH_CUTS, createExampleFixtures, getExampleFinishRanking } from './fixtures.ts';
 	import StoryFrame from './StoryFrame.svelte';
 
 	let { view = 'sheet', width = 280, fresh = false, drift = true }: StickersWorkshopProps = $props();
@@ -43,7 +43,7 @@
 
 	function cardFor(slot: RosterSlot) {
 		const role = slot === 'CL' ? 'closer' : slot === 'SP1' ? 'starter' : 'hitter';
-		return createCardViewModel({ profile: profileForSlot(slot), slot, ranking: getExampleFinishRanking(role, 'base'), media, mediaStatus: 'ready', manifest: fixtures.manifest });
+		return createCardViewModel({ profile: profileForSlot(slot), slot, ranking: getExampleFinishRanking(role, 'base'), finishCuts: EXAMPLE_FINISH_CUTS, media, mediaStatus: 'ready', manifest: fixtures.manifest });
 	}
 
 	/** Stickers at their family's default spot, as the collection places them when earned. */

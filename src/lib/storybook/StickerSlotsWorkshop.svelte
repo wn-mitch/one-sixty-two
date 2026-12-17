@@ -22,7 +22,7 @@
 	import { ERA_PLACEMENT, PROTECTED_LAYER_SELECTOR, STICKER_LAYOUT, STICKER_MARGIN } from '#lib/collection/sticker-slots.ts';
 	import type { Profile, RosterSlot } from '#lib/game/types.ts';
 	import { createExampleMedia } from './media-fixtures.ts';
-	import { createExampleFixtures, getExampleFinishRanking, type ExampleCardFinish, type ExampleCardRole } from './fixtures.ts';
+	import { EXAMPLE_FINISH_CUTS, createExampleFixtures, getExampleFinishRanking, type ExampleCardFinish, type ExampleCardRole } from './fixtures.ts';
 	import StoryFrame from './StoryFrame.svelte';
 
 	let { era, mode = 'era', width = 300, overlay = false }: StickerSlotsWorkshopProps = $props();
@@ -70,7 +70,7 @@
 		const player = media.players[sourceId];
 		const cardMedia = photo && player ? { ...media, players: { ...media.players, [profile.playerId]: { ...player, name } } } : null;
 		const rankingRole: ExampleCardRole = role === 'starter' ? 'starter' : 'hitter';
-		return createCardViewModel({ profile, slot: role === 'starter' ? 'SP1' : '2B', ranking: getExampleFinishRanking(rankingRole, finish), media: cardMedia, mediaStatus: 'ready', manifest: fixtures.manifest });
+		return createCardViewModel({ profile, slot: role === 'starter' ? 'SP1' : '2B', ranking: getExampleFinishRanking(rankingRole, finish), finishCuts: EXAMPLE_FINISH_CUTS, media: cardMedia, mediaStatus: 'ready', manifest: fixtures.manifest });
 	}
 
 	function stickersFor(role: Role): PlacedSticker[] {

@@ -15,7 +15,7 @@ function entry(id: string, slots: Slot[] = ['DH'], playerId = id): CandidateEntr
  return { profile, slots };
 }
 function rankings(seasons: WarRankings['seasons']): WarRankings {
- return { schemaVersion: 1, dataVersion: 'synthetic', rankingVersion: 'synthetic-war', source: { name: 'Synthetic rankings', url: 'https://example.invalid', licenceUrl: 'https://example.invalid/license', licenceText: 'Synthetic notice', commit: 'synthetic', description: 'Synthetic fixture' }, seasons, coverage: { candidates: 0, batting: 0, pitching: 0, missing: 0 } };
+ return { schemaVersion: 1, dataVersion: 'synthetic', rankingVersion: 'synthetic-war', source: { name: 'Synthetic rankings', url: 'https://example.invalid', licenceUrl: 'https://example.invalid/license', licenceText: 'Synthetic notice', commit: 'synthetic', description: 'Synthetic fixture' }, seasons, finishCuts: { hitter: [2, 4, 6], starter: [2, 4, 6], closer: [0.5, 1.5, 2.5] }, coverage: { candidates: 0, batting: 0, pitching: 0, missing: 0 } };
 }
 
 describe('candidate role ranking', () => {

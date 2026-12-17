@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { acquireTables } from './data/acquire.ts';
 import { canonicalJSON } from './data/compile.ts';
 import { compileRankings, type RankingDiagnostics } from './rankings/compile.ts';
+import type { FinishCuts } from '../src/lib/cards/finish.ts';
 import {
 	acquireRankingsSource,
 	RANKINGS_SOURCE_CHECKSUM,
@@ -124,9 +125,9 @@ async function prepare(): Promise<void> {
 	if (!warRows) throw new Error(`Pinned rankings source ${RANKINGS_SOURCE_FILE} was not parsed.`);
 	const hash = await compilerHash(dataVersion);
 	if (await reusePrepared(hash, dataVersion)) return;
-	const cards = JSON.parse(await readFile(join('static/data', dataVersion, 'draft-cards.json'), 'utf8')) as { seasonId: string[]; battingWAR162: (number | null)[]; pitchingWAR162: (number | null)[] };
+	const cards = JSON.parse(await readFile(join('static/data', dataVersion, 'draft-cards.json'), 'utf8')) as { method: { finishCuts: FinishCuts }; seasonId: string[]; battingWAR162: (number | null)[]; pitchingWAR162: (number | null)[] };
 	const printed = new Map(cards.seasonId.map((seasonId, index) => [seasonId, { battingWAR162: cards.battingWAR162[index], pitchingWAR162: cards.pitchingWAR162[index] }]));
-	const compilation = compileRankings(dataVersion, warRows, tables, printed);
+	const compilation = compileRankings(dataVersion, warRows, tables, printed, cards.method.finishCuts);
 	const { rankings, diagnostics } = compilation;
 	const directory = join(outputDir, rankings.rankingVersion);
 	await mkdir(directory, { recursive: true });

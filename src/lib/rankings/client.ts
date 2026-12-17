@@ -37,6 +37,11 @@ export function validateRankings(value: unknown, dataVersion: string, rankingVer
 		const count = value.coverage[key];
 		if (!Number.isInteger(count) || Number(count) < 0) throw new Error('Rankings coverage is invalid; refresh and retry.');
 	}
+	const cuts = value.finishCuts;
+	if (!record(cuts) || ['hitter', 'starter', 'closer'].some(role => {
+		const tiers = cuts[role];
+		return !Array.isArray(tiers) || tiers.length !== 3 || tiers.some(cut => typeof cut !== 'number' || !Number.isFinite(cut)) || tiers[0] > tiers[1] || tiers[1] > tiers[2];
+	})) throw new Error('Rankings finish cuts are invalid; refresh and retry.');
 	for (const [seasonId, ranking] of Object.entries(value.seasons)) {
 		if (!record(ranking) || !finiteOrNull(ranking.battingWAR162) || !finiteOrNull(ranking.pitchingWAR162)) {
 			throw new Error(`Rankings value for ${seasonId} is invalid; refresh and retry.`);

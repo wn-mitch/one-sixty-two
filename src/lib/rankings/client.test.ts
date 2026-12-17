@@ -20,7 +20,7 @@ const manifest: WarRankings = {
 		'player:1970:AL:OLD': { battingWAR162: -0.5, pitchingWAR162: null },
 		'pitcher:2025:NL:NEW': { battingWAR162: null, pitchingWAR162: 0 }
 	},
-	coverage: { candidates: 2, batting: 1, pitching: 1, missing: 0 }
+	finishCuts: { hitter: [2, 4, 6], starter: [2, 4, 6], closer: [0.5, 1.5, 2.5] }, coverage: { candidates: 2, batting: 1, pitching: 1, missing: 0 }
 };
 
 describe('rankings manifest validation', () => {

@@ -5,7 +5,7 @@ import { createContactReference, type MatchupQuery } from '../../src/lib/engine/
 import { contactRecord, FIT_TOLERANCE, type ContactModel } from '../../src/lib/sim/contact-profile.ts';
 import { stadiumRef } from '../../src/lib/sim/park.ts';
 import { compileStadiums, type StadiumCatalog } from './stadiums.ts';
-import { finishFor, finishRoleFor, type Finish, type FinishRole } from '../../src/lib/cards/finish.ts';
+import { finishFor, finishRoleFor, type Finish, type FinishCuts, type FinishRole } from '../../src/lib/cards/finish.ts';
 import { buildDraftCardTable, buildParkFits } from '../../src/lib/draft/salary.ts';
 import { cachedParkBasis } from './contact-model.ts';
 import { applyDefense } from './defense.ts';
@@ -119,9 +119,9 @@ function showcaseOption(profile: Profile, role: ShowcaseRole, value: ShowcaseWar
  };
 }
 
-function showcaseFinish(option: ShowcaseOption, value: ShowcaseWar | undefined): Finish {
+function showcaseFinish(option: ShowcaseOption, value: ShowcaseWar | undefined, cuts: FinishCuts): Finish {
  const role: FinishRole = option.role === 'hitter' ? 'hitter' : option.slot === 'CL' ? 'closer' : 'starter';
- return finishFor(role, value?.battingWAR162, value?.pitchingWAR162);
+ return finishFor(role, value?.battingWAR162, value?.pitchingWAR162, cuts);
 }
 
 function dealtWar(profile: Pick<Profile, 'seasonId' | 'eligibleSlots'>, war: ReadonlyMap<string, ShowcaseWar>): [number | null | undefined, number | null | undefined] {
@@ -132,9 +132,9 @@ function dealtWar(profile: Pick<Profile, 'seasonId' | 'eligibleSlots'>, war: Rea
 }
 
 /** The finish a draftable season's unslotted card prints, as a pack shows it; WAR counts only for roles the season can fill. */
-export function dealtFinish(profile: Pick<Profile, 'seasonId' | 'eligibleSlots'>, war: ReadonlyMap<string, ShowcaseWar>): Finish {
+export function dealtFinish(profile: Pick<Profile, 'seasonId' | 'eligibleSlots'>, war: ReadonlyMap<string, ShowcaseWar>, cuts: FinishCuts): Finish {
  const [batting, pitching] = dealtWar(profile, war);
- return finishFor(finishRoleFor(profile.eligibleSlots), batting, pitching);
+ return finishFor(finishRoleFor(profile.eligibleSlots), batting, pitching, cuts);
 }
 
 /** Card WAR below these cuts puts a season on the bust list that Mendoza Line's bust packs deal from. */
@@ -159,8 +159,8 @@ export function bustSeasons(draftable: readonly Pick<Profile, 'seasonId' | 'elig
  * only those whose unslotted card, as the pack shows it, prints in the gem finish. WAR counts only for
  * roles the season can fill, matching the published rankings the cards read.
  */
-export function jackpotSeasons(draftable: readonly Pick<Profile, 'seasonId' | 'eligibleSlots'>[], war: ReadonlyMap<string, ShowcaseWar>, valueRuns: ReadonlyMap<string, number>): string[] {
- return draftable.filter(profile => dealtFinish(profile, war) === 'gem').map(profile => profile.seasonId)
+export function jackpotSeasons(draftable: readonly Pick<Profile, 'seasonId' | 'eligibleSlots'>[], war: ReadonlyMap<string, ShowcaseWar>, valueRuns: ReadonlyMap<string, number>, cuts: FinishCuts): string[] {
+ return draftable.filter(profile => dealtFinish(profile, war, cuts) === 'gem').map(profile => profile.seasonId)
   .sort((left, right) => valueRuns.get(right)! - valueRuns.get(left)! || compareId(left, right));
 }
 
@@ -170,7 +170,7 @@ function compareShowcaseOption(a: ShowcaseOption, b: ShowcaseOption): number {
   || compareId(a.role, b.role);
 }
 
-function buildShowcase(candidates: Profile[], war: ReadonlyMap<string, ShowcaseWar>): ShowcaseCard[] {
+function buildShowcase(candidates: Profile[], war: ReadonlyMap<string, ShowcaseWar>, cuts: FinishCuts): ShowcaseCard[] {
  const tiers: readonly Finish[] = ['base', 'foil', 'emboss', 'gem'];
  const preferredRoles: readonly ShowcaseRole[] = ['hitter', 'pitcher', 'hitter', 'pitcher'];
  const showcase: ShowcaseCard[] = [];
@@ -184,7 +184,7 @@ function buildShowcase(candidates: Profile[], war: ReadonlyMap<string, ShowcaseW
    const available = era.filter(profile => !selected.has(profile.seasonId));
    const roleOptions = (role: ShowcaseRole) => available.flatMap(profile => {
     const option = showcaseOption(profile, role, war.get(profile.seasonId));
-    return option && showcaseFinish(option, war.get(profile.seasonId)) === tier ? [option] : [];
+    return option && showcaseFinish(option, war.get(profile.seasonId), cuts) === tier ? [option] : [];
    });
    const preferredOptions = roleOptions(preferred);
    const alternateOptions = preferredOptions.length ? preferredOptions : roleOptions(other);
@@ -268,6 +268,7 @@ export function compileData(tables: Tables, attribution: Attribution, sourceComm
  // Cards print the sim's WAR/162 (`draftCards`), so their finishes, jackpots and showcase follow it too.
  const cardWar = new Map<string, ShowcaseWar>(draftCards.seasonId.map((seasonId, index) =>
   [seasonId, { battingWAR162: draftCards.battingWAR162[index], pitchingWAR162: draftCards.pitchingWAR162[index] }]));
+ const { finishCuts } = draftCards.method;
  const parkFits = buildParkFits(draftable, defenseEnvironment, stadiums.configs, draftCards, cachedParkBasis);
  const simulationBase = {
   schemaVersion: 1 as const,
@@ -312,15 +313,15 @@ export function compileData(tables: Tables, attribution: Attribution, sourceComm
   estimatedProfiles: candidates.filter(profile => profile.estimatedFields.length > 0).length
  };
  const diagnostics = { ...diagnosticCounts, defense: defenseDiagnostics, contactFits, messages: compiled.diagnostics };
- const showcase = buildShowcase(candidates, cardWar);
- const jackpot = jackpotSeasons(draftable, cardWar, valueRuns);
+ const showcase = buildShowcase(candidates, cardWar, finishCuts);
+ const jackpot = jackpotSeasons(draftable, cardWar, valueRuns, finishCuts);
  const bust = bustSeasons(draftable, cardWar, valueRuns);
  const gallery = buildGallery(chunks);
  // The manifest's pick list is hashed too, so a new candidate field moves the immutable data path.
  const bios = buildBios(tables, candidates);
  const manifestCandidates: Manifest['candidates'] = candidates.map(profile => ({
   seasonId: profile.seasonId, playerId: profile.playerId, franchiseId: profile.franchiseId, decade: Math.floor(profile.year / 10) * 10, eligibleSlots: profile.eligibleSlots,
-  ...(profile.bullpen ? {} : { finish: dealtFinish(profile, cardWar) }),
+  ...(profile.bullpen ? {} : { finish: dealtFinish(profile, cardWar, finishCuts) }),
   // Batting average and ERA for the stat themes, rounded as a card prints them.
   ...(profile.bullpen || !profile.batting?.AB ? {} : { avg: Math.round(1000 * profile.batting.H / profile.batting.AB) / 1000 }),
   ...(profile.bullpen || !profile.pitching?.IPouts ? {} : { era: Math.round(100 * 27 * profile.pitching.ER / profile.pitching.IPouts) / 100 }),

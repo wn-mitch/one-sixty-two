@@ -126,8 +126,8 @@ describe('card front defensive estimate', () => {
    primaryHitterSlot: 'DH',
    pitching: { G: 10, GS: 10, IPouts: 90, H: 20, HR: 2, BB: 5, HBP: 1, SO: 40, BFP: 110, ER: 10, SV: 0 }
   });
-  const hitter = createCardViewModel({ profile: twoWay, slot: 'DH', ranking: { battingWAR162: 2.1, pitchingWAR162: 6.2 } });
-  const pitcher = createCardViewModel({ profile: twoWay, slot: 'SP1', ranking: { battingWAR162: 2.1, pitchingWAR162: 6.2 } });
+  const hitter = createCardViewModel({ profile: twoWay, slot: 'DH', ranking: { battingWAR162: 2.1, pitchingWAR162: 6.2 }, finishCuts: { hitter: [2, 4, 6], starter: [2, 4, 6], closer: [0.5, 1.5, 2.5] } });
+  const pitcher = createCardViewModel({ profile: twoWay, slot: 'SP1', ranking: { battingWAR162: 2.1, pitchingWAR162: 6.2 }, finishCuts: { hitter: [2, 4, 6], starter: [2, 4, 6], closer: [0.5, 1.5, 2.5] } });
   expect(hitter.st3).toMatchObject({ l: 'HR', v: '1' });
   expect(pitcher.st1).toMatchObject({ l: 'PIT WAR/162', v: '6.20' });
   expect(pitcher.st2).toMatchObject({ l: 'ERA', v: '3.00' });

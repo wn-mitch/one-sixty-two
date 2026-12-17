@@ -1,6 +1,7 @@
 import { commitPick, createDraft, legalSlots, rollDraft, selectHomeStadium } from '../game/draft.ts';
 import { stadiumSummary } from '../sim/park.ts';
 import { HITTER_SLOTS, POSITIONS, SLOTS, draftableCandidates, isJackpot, type Candidate, type Draft, type HitterSlot, type Manifest, type Position, type Profile, type SimulationData, type Slot } from '../game/types.ts';
+import type { FinishCuts } from '../cards/finish.ts';
 import type { WarSeasonRanking, WarRankings } from '../rankings/types.ts';
 import type { StoredDraftCardTable } from '../draft/card-table.ts';
 import { SALARY_VERSION } from '../draft/versions.ts';
@@ -28,16 +29,13 @@ type RosterProfile = { profile: Profile; slot: Slot };
 export type ExampleCardRole = 'hitter' | 'starter' | 'closer' | 'bullpen';
 export type ExampleCardFinish = 'base' | 'foil' | 'emboss' | 'gem';
 
-const FINISH_WAR: Record<Exclude<ExampleCardRole, 'bullpen'>, Record<ExampleCardFinish, number>> = {
- hitter: { base: 0, foil: 2, emboss: 4, gem: 6 },
- starter: { base: 0, foil: 2, emboss: 4, gem: 6 },
- closer: { base: 0, foil: 0.5, emboss: 1.5, gem: 2.5 }
-};
+/** Illustrative cuts for synthetic rankings; published data derives its own from each role's cards. */
+export const EXAMPLE_FINISH_CUTS: FinishCuts = { hitter: [2, 4, 6], starter: [2, 4, 6], closer: [0.5, 1.5, 2.5] };
 
 /** Produces the ranking input that selects a card material through real card logic. */
 export function getExampleFinishRanking(role: ExampleCardRole, finish: ExampleCardFinish): WarSeasonRanking {
  if (role === 'bullpen') return { battingWAR162: null, pitchingWAR162: null };
- const value = FINISH_WAR[role][finish];
+ const value = finish === 'base' ? 0 : EXAMPLE_FINISH_CUTS[role][['foil', 'emboss', 'gem'].indexOf(finish)];
  return role === 'hitter'
   ? { battingWAR162: value, pitchingWAR162: null }
   : { battingWAR162: null, pitchingWAR162: value };
@@ -288,6 +286,7 @@ function rankingsFor(profiles: Profile[], dataVersion: string): WarRankings {
    description: 'Illustrative WAR values for Storybook ordering and card finishes.'
   },
   seasons,
+  finishCuts: EXAMPLE_FINISH_CUTS,
   coverage: {
    candidates: profiles.length,
    batting: profiles.filter(profile => profile.eligibleSlots.some(slot => HITTER_SLOTS.includes(slot as typeof HITTER_SLOTS[number]))).length,

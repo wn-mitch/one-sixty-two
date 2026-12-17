@@ -85,7 +85,7 @@ function rankingsManifest(): Record<string, unknown> {
 		rankingVersion: RANKING_VERSION,
 		source: { name: 'Fixture', url: 'https://example.invalid/source', licenceUrl: 'https://example.invalid/license', licenceText: 'Fixture', commit: 'a'.repeat(40), description: 'Fixture' },
 		seasons: {},
-		coverage: { candidates: 0, batting: 0, pitching: 0, missing: 0 }
+		finishCuts: { hitter: [2, 4, 6], starter: [2, 4, 6], closer: [0.5, 1.5, 2.5] }, coverage: { candidates: 0, batting: 0, pitching: 0, missing: 0 }
 	};
 }
 function galleryCard(profile: Profile): ShowcaseCard {

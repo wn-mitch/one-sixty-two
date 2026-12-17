@@ -26,7 +26,7 @@
 	import { createCardViewModel, type CardViewModel } from '#lib/cards/view-model.ts';
 	import type { Profile, RosterSlot } from '#lib/game/types.ts';
 	import { createExampleMedia } from './media-fixtures.ts';
-	import { createExampleFixtures, exampleBullpen, getExampleFinishRanking, type ExampleCardRole } from './fixtures.ts';
+	import { EXAMPLE_FINISH_CUTS, createExampleFixtures, exampleBullpen, getExampleFinishRanking, type ExampleCardRole } from './fixtures.ts';
 	import StoryFrame from './StoryFrame.svelte';
 
 	let {
@@ -92,7 +92,7 @@
 	const card = $derived(createCardViewModel({
 		profile,
 		slot: slotFor(previewRole),
-		ranking: getExampleFinishRanking(rankingRole(previewRole), previewFinish),
+		ranking: getExampleFinishRanking(rankingRole(previewRole), previewFinish), finishCuts: EXAMPLE_FINISH_CUTS,
 		media,
 		mediaStatus: 'ready',
 		manifest
@@ -110,7 +110,7 @@
 		return createCardViewModel({
 			profile: wallProfile,
 			slot: slotFor(wallRole),
-			ranking: getExampleFinishRanking(wallRole, wallFinish),
+			ranking: getExampleFinishRanking(wallRole, wallFinish), finishCuts: EXAMPLE_FINISH_CUTS,
 			media: mediaFor(wallProfile, sourcePlayerId),
 			mediaStatus: 'ready',
 			manifest
@@ -126,7 +126,7 @@
 		return createCardViewModel({
 			profile: galleryProfile,
 			slot: slotFor(previewRole),
-			ranking: getExampleFinishRanking(rankingRole(previewRole), previewFinish),
+			ranking: getExampleFinishRanking(rankingRole(previewRole), previewFinish), finishCuts: EXAMPLE_FINISH_CUTS,
 			media: mediaFor(galleryProfile, sourcePlayerId),
 			mediaStatus: 'ready',
 			manifest
@@ -139,7 +139,7 @@
 		return createCardViewModel({
 			profile: compactProfile,
 			slot: slotFor(previewRole),
-			ranking: getExampleFinishRanking(rankingRole(previewRole), previewFinish),
+			ranking: getExampleFinishRanking(rankingRole(previewRole), previewFinish), finishCuts: EXAMPLE_FINISH_CUTS,
 			media: mediaFor(compactProfile, sourcePlayerId),
 			mediaStatus: 'ready',
 			manifest

@@ -16,7 +16,7 @@
 	import { createShareRenderModel } from '#lib/share/model.ts';
 	import { SITE_ORIGIN } from '#lib/share/site-preview.ts';
 	import { NO_SHARE_STYLE, type ShareStyleChoice } from '#lib/share/style.ts';
-	import { createExampleFixtures, getExampleFinishRanking } from './fixtures.ts';
+	import { EXAMPLE_FINISH_CUTS, createExampleFixtures, getExampleFinishRanking } from './fixtures.ts';
 	import { createExampleMedia } from './media-fixtures.ts';
 	import { getExampleSeason } from './season-fixtures.ts';
 	import StoryFrame from './StoryFrame.svelte';
@@ -35,7 +35,7 @@
 	const cards = $derived(CARD_ERAS.map(era => {
 		const year = parseInt(era, 10) + 5;
 		const profile = { ...hitter, year, seasonId: `${hitter.playerId}:${year}:AL:T` };
-		return createCardViewModel({ profile, manifest, media, mediaStatus: 'ready', slot: '2B', ranking: getExampleFinishRanking('hitter', tier) });
+		return createCardViewModel({ profile, manifest, media, mediaStatus: 'ready', slot: '2B', ranking: getExampleFinishRanking('hitter', tier), finishCuts: EXAMPLE_FINISH_CUTS });
 	}));
 
 	function loadWallet(state: CosmeticsProps['wallet']) {

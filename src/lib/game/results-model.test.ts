@@ -142,7 +142,7 @@ function fixture(): Fixture {
 		rankingVersion: 'ranking-test',
 		source: { name: 'Test', url: 'https://example.com', licenceUrl: 'https://example.com/license', licenceText: 'Test', commit: 'test', description: 'Test rankings' },
 		seasons: Object.fromEntries(profiles.map(profile => [profile.seasonId, { battingWAR162: 1, pitchingWAR162: 1 }])),
-		coverage: { candidates: 14, batting: 9, pitching: 5, missing: 0 }
+		finishCuts: { hitter: [2, 4, 6], starter: [2, 4, 6], closer: [0.5, 1.5, 2.5] }, coverage: { candidates: 14, batting: 9, pitching: 5, missing: 0 }
 	};
 	return { draft, profiles, manifest, result, rankings };
 }

@@ -11,7 +11,7 @@ import { isHitter } from '../components/candidate-ranking.ts';
 import { STOCK, roles } from './tokens.ts';
 import type { Roles } from './tokens.ts';
 import { finishFor, finishRoleFor, materialFor } from './finish.ts';
-import type { FinishMaterial, FinishRole } from './finish.ts';
+import type { FinishCuts, FinishMaterial, FinishRole } from './finish.ts';
 
 import type { CardEra } from './era.ts';
 export type { CardEra };
@@ -115,6 +115,8 @@ export interface CreateCardViewModelInput {
 	profile: Profile;
 	slot?: CardSlot | null;
 	ranking?: WarSeasonRanking | null;
+	/** The cuts that grade `ranking` when no `rankings` manifest carries them. */
+	finishCuts?: FinishCuts | null;
 	war?: number | null;
 	media?: MediaManifest | null;
 	mediaStatus?: CardMediaStatus;
@@ -320,6 +322,7 @@ export function createCardViewModel(input: CreateCardViewModelInput): CardViewMo
 	// Draft Mode's deep relievers print their own slot and otherwise read as any named reliever.
 	const slot: RosterSlot | null = input.slot === 'RP4' || input.slot === 'RP5' ? 'RP3' : input.slot ?? null;
 	const ranking = input.ranking ?? rankings?.seasons[profile.seasonId] ?? null;
+	const cuts = input.finishCuts ?? rankings?.finishCuts ?? null;
 	const role = cardRole(profile, slot);
 	const pos = slot === 'RP3' && input.slot !== 'RP3' ? input.slot! : position(profile, slot, role);
 	const hasBatting = !profile.bullpen && profile.eligibleSlots.some(isHitter) && !!profile.batting;
@@ -411,7 +414,7 @@ export function createCardViewModel(input: CreateCardViewModelInput): CardViewMo
 		logoShape,
 		k: roles({ primary: media?.teams[profile.franchiseId]?.color || STOCK, secondary: STOCK }),
 		// Finish follows WAR, so a blindfolded card prints as base too.
-		fin: materialFor(input.blind ? 'base' : profile.finish ?? finishFor(finishRoleFor(profile.eligibleSlots, slot, role === 'bullpen'), ranking?.battingWAR162, ranking?.pitchingWAR162)),
+		fin: materialFor(input.blind ? 'base' : profile.finish ?? (cuts ? finishFor(finishRoleFor(profile.eligibleSlots, slot, role === 'bullpen'), ranking?.battingWAR162, ranking?.pitchingWAR162, cuts) : 'base')),
 		mediaStatus
 	};
 	const supplemental: Supplemental = profile.bullpen ? {

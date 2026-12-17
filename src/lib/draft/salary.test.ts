@@ -29,15 +29,22 @@ function starter(id: string, rates: Rates): Profile {
  return profile;
 }
 
+function reliever(id: string, rates: Rates): Profile {
+ const profile = starter(id, rates);
+ profile.eligibleSlots = ['CL', 'RP1', 'RP2', 'RP3'];
+ return profile;
+}
+
 describe('draft salary table', () => {
  const environment = testDefenseEnvironment();
  const profiles = [
   hitter('weak', power(-0.02)), hitter('average', AVERAGE_RATES), hitter('good', power(0.02)), hitter('great', power(0.04)),
   hitter('glove', AVERAGE_RATES, 12), hitter('stone', AVERAGE_RATES, -12),
-  starter('ace', power(-0.02)), starter('arm', AVERAGE_RATES), starter('gopher', power(0.03))
+  starter('ace', power(-0.02)), starter('arm', AVERAGE_RATES), starter('gopher', power(0.03)),
+  reliever('stopper', power(-0.02)), reliever('mopup', power(0.03))
  ];
  // Public WAR runs against modeled value on purpose: the market sees the great hitter as ordinary.
- const WAR: Record<string, number> = { weak: 1, average: 1, good: 3, great: 1, glove: 2, stone: 2, ace: 4, arm: 2, gopher: 0 };
+ const WAR: Record<string, number> = { weak: 1, average: 1, good: 3, great: 1, glove: 2, stone: 2, ace: 4, arm: 2, gopher: 0, stopper: 2, mopup: 0 };
  const warOf = (seasonId: string) => {
   const war = WAR[seasonId.split(':')[0]];
   return war === undefined ? undefined : { battingWAR162: war, pitchingWAR162: war };
@@ -95,5 +102,9 @@ describe('draft salary table', () => {
   // Finish follows sim WAR/162 rather than public WAR.
   const tierOrder = { base: 0, foil: 1, emboss: 2, gem: 3 } as const;
   expect(tierOrder[table.finish[at('great')]]).toBeGreaterThanOrEqual(tierOrder[table.finish[at('good')]]);
+  // Each role's best card is a Gem by its own cuts, however small the role's WAR scale.
+  for (const id of ['great', 'ace', 'stopper']) expect(table.finish[at(id)]).toBe('gem');
+  expect(table.finish[at('mopup')]).toBe('base');
+  expect(table.method.finishCuts.closer[2]).toBe(table.pitchingWAR162[at('stopper')]);
  });
 });

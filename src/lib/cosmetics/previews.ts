@@ -13,7 +13,7 @@ export async function previewCards(tier: Finish, manifest: Manifest, rankings: W
 	for (const candidate of manifest.candidates) {
 		const slot = candidate.eligibleSlots.find(value => (HITTER_SLOTS as readonly string[]).includes(value));
 		const ranking = rankings.seasons[candidate.seasonId];
-		if (!slot || !ranking || finishFor('hitter', ranking.battingWAR162, ranking.pitchingWAR162) !== tier) continue;
+		if (!slot || !ranking || finishFor('hitter', ranking.battingWAR162, ranking.pitchingWAR162, rankings.finishCuts) !== tier) continue;
 		const war = Math.max(ranking.battingWAR162 ?? -Infinity, ranking.pitchingWAR162 ?? -Infinity);
 		const previous = samples.get(candidate.decade);
 		if (!previous || war > previous.war) samples.set(candidate.decade, { candidate, slot, war });
@@ -36,7 +36,7 @@ export async function previewEraSpread(tier: Finish, decade: number, count: numb
 		if (candidate.decade !== decade) continue;
 		const slot = candidate.eligibleSlots.find(value => (HITTER_SLOTS as readonly string[]).includes(value));
 		const ranking = rankings.seasons[candidate.seasonId];
-		if (!slot || !ranking || finishFor('hitter', ranking.battingWAR162, ranking.pitchingWAR162) !== tier) continue;
+		if (!slot || !ranking || finishFor('hitter', ranking.battingWAR162, ranking.pitchingWAR162, rankings.finishCuts) !== tier) continue;
 		picks.push({ candidate, slot, war: Math.max(ranking.battingWAR162 ?? -Infinity, ranking.pitchingWAR162 ?? -Infinity) });
 	}
 	const players = new Set<string>();

@@ -6,7 +6,7 @@ import { encodeReplay } from '../lib/game/share.ts';
 import { seriesHash } from '../lib/game/replay-link.ts';
 import { SLOTS, type Draft, type Manifest } from '../lib/game/types.ts';
 import { currentManifest, currentMedia, currentRankings, deviceDraftText, STORAGE_KEY } from './draft-test-fixtures.ts';
-import { finishFor } from '../lib/cards/finish.ts';
+import { finishFor, finishRoleFor } from '../lib/cards/finish.ts';
 import type { Db } from '../lib/storage/sql.ts';
 import { selectPhoto } from '../lib/media/client.ts';
 import { isHitter } from '../lib/components/candidate-ranking.ts';
@@ -138,8 +138,8 @@ test('pairs gallery cards, preserves cancelled selections, shares identical game
  const rankings = await currentRankings(request);
  const finishCase = aces.picks.map((pick, index) => {
   const ranking = rankings.seasons[pick.seasonId];
-  const role = pick.slot === 'CL' || pick.slot.startsWith('RP') ? 'closer' : 'hitter';
-  return { index, finish: finishFor(role, ranking?.battingWAR162, ranking?.pitchingWAR162) };
+  const eligible = manifest.candidates.find(candidate => candidate.seasonId === pick.seasonId)?.eligibleSlots ?? [];
+  return { index, finish: finishFor(finishRoleFor(eligible, pick.slot), ranking?.battingWAR162, ranking?.pitchingWAR162, rankings.finishCuts) };
  }).find(item => item.finish !== 'base');
  if (!finishCase) throw new Error('This browser fixture needs a ranked foil, gold, or Gem card.');
  const library = [

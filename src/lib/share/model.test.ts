@@ -77,7 +77,7 @@ function publishedAssets(dataVersion: string): { media: MediaManifest; rankings:
 		rankings: {
 			schemaVersion: 1, dataVersion, rankingVersion: 'ranking-pin',
 			source: { name: 'Synthetic source', url: 'https://example.test/source', licenceUrl: 'https://example.test/license', licenceText: 'Test', commit: 'synthetic', description: 'Synthetic fixture' },
-			seasons: {}, coverage: { candidates: 0, batting: 0, pitching: 0, missing: 0 }
+			seasons: {}, finishCuts: { hitter: [2, 4, 6], starter: [2, 4, 6], closer: [0.5, 1.5, 2.5] }, coverage: { candidates: 0, batting: 0, pitching: 0, missing: 0 }
 		}
 	};
 }

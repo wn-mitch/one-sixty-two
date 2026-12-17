@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { canonicalJSON } from '../data/compile.ts';
 import { compileProfiles } from '../data/profiles.ts';
 import { compareId, type Profile } from '../../src/lib/game/types.ts';
+import type { FinishCuts } from '../../src/lib/cards/finish.ts';
 import type { WarRankings, WarRankingSource, WarSeasonRanking } from '../../src/lib/rankings/types.ts';
 import {
 	RANKINGS_LICENSE_TEXT,
@@ -103,7 +104,7 @@ function pitchingEligible(profile: Profile): boolean {
  * Cards print `printed`, the sim's own WAR/162 from the draft card table, so a card is worth what it says; the
  * published rows only feed the source diagnostics.
  */
-export function compileRankings(dataVersion: string, warRows: CsvRow[], tables: Tables, printed: ReadonlyMap<string, WarAggregation>): RankingCompilation {
+export function compileRankings(dataVersion: string, warRows: CsvRow[], tables: Tables, printed: ReadonlyMap<string, WarAggregation>, finishCuts: FinishCuts): RankingCompilation {
 	if (!/^[a-f0-9]{64}$/.test(dataVersion)) throw new Error(`Invalid core data version: ${dataVersion}`);
 	const profiles = compileProfiles(tables).candidates.filter(profile => !profile.eligibleSlots.includes('BP')).sort((a, b) => compareId(a.seasonId, b.seasonId));
 	const aggregation = aggregateWarRows(warRows, { people: tables.People, teams: tables.Teams });
@@ -146,7 +147,7 @@ export function compileRankings(dataVersion: string, warRows: CsvRow[], tables: 
 		pitching: expectedPitching - missingPitching,
 		missing: missingBatting + missingPitching
 	};
-	const payload = { schemaVersion: 1 as const, dataVersion, source: source(), seasons, coverage };
+	const payload = { schemaVersion: 1 as const, dataVersion, source: source(), seasons, finishCuts, coverage };
 	const rankingVersion = createHash('sha256').update(canonicalJSON(payload)).digest('hex');
 	const diagnostics: RankingDiagnostics = {
 		...aggregation.diagnostics,

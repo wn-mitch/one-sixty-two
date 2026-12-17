@@ -330,9 +330,11 @@ describe('historical data compiler', () => {
   expect(priced).toHaveLength(first.manifest.candidates.filter(candidate => !candidate.eligibleSlots.includes('BP')).length);
   const ranked = cards.seasonId.map((seasonId, index) => ({ seasonId, value: cards.valueRuns[index] }))
    .sort((left, right) => right.value - left.value || compareId(left.seasonId, right.seasonId));
-  // This fixture's WAR source matches no season, so no card is a gem and no jackpot can be dealt.
   expect(ranked.length).toBe(priced.length);
-  expect(first.manifest.jackpot).toEqual([]);
+  // A jackpot deals exactly the cards dealt as Gems.
+  const gems = first.manifest.candidates.filter(candidate => candidate.finish === 'gem').map(candidate => candidate.seasonId);
+  expect(gems.length).toBeGreaterThan(0);
+  expect([...first.manifest.jackpot].sort(compareId)).toEqual(gems.sort(compareId));
   expect(first.manifest).not.toHaveProperty('jackpotHeadliners');
   expect(first.payload).not.toHaveProperty('jackpotHeadliners');
   expect(simulation.opponents).toHaveLength(30);
@@ -393,7 +395,7 @@ describe('jackpot pool', () => {
  const value = new Map(pool.map((profile, index) => [profile.seasonId, index === 4 ? 100 : 10 - index]));
 
  it('keeps only seasons whose dealt card is a gem, ranked by value', () => {
-  expect(jackpotSeasons(pool, war, value)).toEqual(['gem-closer', 'gem-hitter', 'gem-starter', 'two-way']);
+  expect(jackpotSeasons(pool, war, value, { hitter: [2, 4, 6], starter: [2, 4, 6], closer: [0.5, 1.5, 2.5] })).toEqual(['gem-closer', 'gem-hitter', 'gem-starter', 'two-way']);
  });
 
 });

@@ -18,7 +18,7 @@
 	import { createCardViewModel } from '#lib/cards/view-model.ts';
 	import type { Profile } from '#lib/game/types.ts';
 	import { createExampleMedia } from './media-fixtures.ts';
-	import { createExampleFixtures, getExampleFinishRanking } from './fixtures.ts';
+	import { EXAMPLE_FINISH_CUTS, createExampleFixtures, getExampleFinishRanking } from './fixtures.ts';
 	import StoryFrame from './StoryFrame.svelte';
 
 	let { era = '1990s', finish = 'emboss', width = 300 }: SurfaceWorkshopProps = $props();
@@ -50,7 +50,7 @@
 	const card = $derived.by(() => {
 		const year = eraYear[previewEra];
 		const profile: Profile = { ...source, year, seasonId: `storybook-surface:${year}:AL:T`, eligibleSlots: ['2B'], primaryHitterSlot: '2B', pitching: undefined, pitchingRates: undefined };
-		return createCardViewModel({ profile, slot: '2B', ranking: getExampleFinishRanking('hitter', previewFinish), media, mediaStatus: 'ready', manifest: fixtures.manifest });
+		return createCardViewModel({ profile, slot: '2B', ranking: getExampleFinishRanking('hitter', previewFinish), finishCuts: EXAMPLE_FINISH_CUTS, media, mediaStatus: 'ready', manifest: fixtures.manifest });
 	});
 
 	const labels: Record<ReliefProfile, string> = {
