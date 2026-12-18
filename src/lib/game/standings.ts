@@ -44,8 +44,8 @@ export interface DailyBoardRow {
 	wins: number;
 	losses: number;
 	runDiff: number;
-	replayId: string;
-	/** Verified runs that drafted this exact roster and orders. */
+	replayId: string | null;
+	/** Verified runs that drafted this exact roster and orders on the same versions. */
 	copies: number;
 }
 
@@ -137,10 +137,18 @@ export async function loadDailyStandings(db: Db, manifest: Manifest, date: strin
 	let entry = run.board_entry;
 	let boardName = run.board_name;
 	let nameRefusal: NameRefusal | null = null;
+	let draft = null;
 	if (run.replay && run.runs_scored !== null && run.runs_allowed !== null) {
+		try { draft = decodeReplay(run.replay, manifest); }
+		catch (error) {
+			// An accepted score can outlive the replay that produced it.
+			if (run.submission !== 'accepted') throw error;
+		}
+	}
+	if (draft && run.runs_scored !== null && run.runs_allowed !== null) {
 		const requested = name ?? (boardName === null ? await savedBoardName(db) : null);
 		const team = await equippedTeam(db);
-		const replay = await storeReplay(decodeReplay(run.replay, manifest), origin, fetcher);
+		const replay = await storeReplay(draft, origin, fetcher);
 		const response = await fetcher(dailyUrl(date, kind, origin), {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },

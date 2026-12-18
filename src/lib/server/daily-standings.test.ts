@@ -35,7 +35,7 @@ describe('daily standings', () => {
 		expect(await reject('2026-10-21', { replayId: daily, token: token(3), record: record(100) })).toBe(410);
 	});
 
-	it('leaves banned devices and other data versions out of everyone else\'s numbers', async () => {
+	it('excludes banned devices and incompatible pending runs from public standings', async () => {
 		const { sqlite, bindings } = setup();
 		const replay = await stored(bindings, complete(createDailyDraft(manifest, DATE), 2));
 		for (const [n, wins] of [[1, 110], [2, 140], [3, 150]] as const) await submitDaily(bindings, DATE, { replayId: replay, token: token(n), record: record(wins) }, NOON);
@@ -121,7 +121,7 @@ describe('daily standings', () => {
 				('${DATE}', 'dev2', 'rep2', '${manifest.dataVersion}', 'contact-v2', 'classic-v9', 110, 52, 700, 550, NULL, 'shown', 'unverified', '2026-10-20T15:02:00Z', NULL, 'bbbbbbbbbbbbbbbb', NULL);
 		`);
 		// Trigger migration step 6 through dailyStandings.
-		expect(await dailyStandings(bindings, DATE, null, NOON)).toMatchObject({ total: 2, distribution: [[130, 1], [110, 1]] });
+		expect(await dailyStandings(bindings, DATE, null, NOON)).toMatchObject({ total: 1, distribution: [[130, 1]] });
 		expect(sqlite.prepare('SELECT device, kind, name, status, entry FROM daily_submissions ORDER BY device').all()).toEqual([
 			{ device: 'dev1', kind: 'classic', name: 'Slugger', status: 'verified', entry: 'aaaaaaaaaaaaaaaa' },
 			{ device: 'dev2', kind: 'classic', name: null, status: 'unverified', entry: 'bbbbbbbbbbbbbbbb' }

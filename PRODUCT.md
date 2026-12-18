@@ -12,6 +12,8 @@ The player's device data is the exception: the season library, head-to-head hist
 
 Version the current contracts and reject incompatible data explicitly rather than silently interpreting it under different rules. Determinism is required within the same supported model and data version, not across releases. Breaking compatibility does not excuse regressions in current intended behavior.
 
+Verified daily and event scores stay on their original leaderboards across releases even when their replays no longer play. Before changing the data, model or rules, follow the [daily verification checklist](design/daily/README.md#version-boundaries) for pending submissions.
+
 ## Users
 
 Baseball fans drafting on phones while watching a game, then inspecting and sharing the simulated season. Desktop users need the same complete flow, not a separate dashboard.

@@ -3,7 +3,7 @@ import { createDailyDraft } from '../game/draft.ts';
 import { eventTheme } from '../game/daily.ts';
 import type { Draft, Replay } from '../game/types.ts';
 import { approveName, banName, BOARD_SIZE, dailyBoard, reportName, verifyBoard } from './daily-board.ts';
-import { submitDaily, type DailyBindings, type DailyRecord } from './daily-standings.ts';
+import { dailyStandings, submitDaily, type DailyBindings, type DailyRecord } from './daily-standings.ts';
 import { complete, DATE, manifest, NOON, record, setup, stored, token } from './daily-test-fixtures.ts';
 
 /** What each stored replay really plays to, keyed by its picks and batting order; recomputing a replay not listed fails as data loss. */
@@ -62,6 +62,27 @@ describe('daily board', () => {
 		expect(sqlite.prepare("SELECT d.flags FROM devices d JOIN daily_submissions s USING (device) WHERE s.status = 'rejected'").all()).toEqual([{ flags: 1 }]);
 		// A rejected run leaves everyone's counts; nothing is left to check.
 		expect(await verifyBoard(bindings, DATE, 10, NOON)).toBe(0);
+	});
+
+	it('keeps verified scores and the first submission on the same board across a release', async () => {
+		const { sqlite, bindings } = setup();
+		const before = await honest(bindings, 130);
+		const original = await submit(bindings, before, 1, 130);
+		await verifyBoard(bindings, DATE, 10, NOON);
+		await submit(bindings, before, 2, 145);
+		sqlite.exec("UPDATE daily_submissions SET data_version = 'old'");
+		expect((await dailyBoard(bindings, DATE)).board).toMatchObject([{ entry: original.entry, wins: 130, replayId: null }]);
+		expect((await dailyStandings(bindings, DATE, null, NOON)).distribution).toEqual([[130, 1]]);
+
+		const after = await honest(bindings, 120);
+		expect(await submit(bindings, after, 3, 120)).toMatchObject({ rank: 2, total: 2 });
+		expect(await submit(bindings, after, 1, 120)).toMatchObject({ entry: original.entry, rank: 1, total: 2, record: record(130) });
+		expect(await verifyBoard(bindings, DATE, 10, NOON)).toBe(1);
+		expect((await dailyBoard(bindings, DATE)).board.map(row => [row.wins, row.replayId])).toEqual([[130, null], [120, after]]);
+		await reportName(bindings, DATE, { entry: original.entry, token: token(2) }, NOON);
+		expect(sqlite.prepare('SELECT COUNT(*) AS n FROM name_reports').get()).toEqual({ n: 0 });
+		expect(sqlite.prepare('SELECT status FROM daily_submissions WHERE wins = 145').get()).toEqual({ status: 'unverified' });
+		expect((await dailyStandings(bindings, DATE, null, NOON, 'event')).total).toBe(0);
 	});
 
 	it('checks every run of a live day, best claim first', async () => {

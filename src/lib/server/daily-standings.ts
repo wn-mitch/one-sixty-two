@@ -1,7 +1,7 @@
 import { dailyDate, dailyKind, dailySeed, eventTheme, isDailyDate, type DailyKind } from '../game/daily.ts';
 import { THEME_FRANCHISES } from '../share/style.ts';
 import { loadCurrentDataVersion, loadReplay, REPLAY_ID_PATTERN, ReplayIncompatibleError, ReplayNotFoundError, type ReplayAssets, type ReplayBucket } from './replays.ts';
-import type { Replay } from '../game/types.ts';
+import { MODEL_VERSION, RULES_VERSION, type Replay } from '../game/types.ts';
 import { checkName, type NameRefusal, type NameRules } from './names.ts';
 
 /** The subset of Cloudflare's D1 binding (`DAILY` in wrangler.jsonc) used here, kept structural for tests. */
@@ -302,10 +302,14 @@ async function nameRules(db: DailyDatabase): Promise<NameRules> {
 	return { block: results.filter(rule => rule.kind === 'block').map(rule => rule.term), allow: results.filter(rule => rule.kind === 'allow').map(rule => rule.term) };
 }
 
-/** Rows that count toward a board: its versions, not rejected or retired, from devices not banned. */
-export const COUNTED = `date = ?1 AND kind = ?2 AND data_version = ?3 AND model_version = ?4 AND rules_version = ?5
-	AND status NOT IN ('rejected', 'retired')
+export const ELIGIBLE_DAY = `date = ?1 AND kind = ?2
 	AND device NOT IN (SELECT device FROM devices WHERE banned_at IS NOT NULL)`;
+export const CURRENT_VERSIONS = `data_version = ?3 AND model_version = ?4 AND rules_version = ?5`;
+export const COUNTED = `${ELIGIBLE_DAY} AND (status = 'verified' OR (status = 'unverified' AND ${CURRENT_VERSIONS}))`;
+
+export function boardVersions(date: string, kind: DailyKind, dataVersion: string) {
+	return [date, kind, dataVersion, MODEL_VERSION, RULES_VERSION] as const;
+}
 
 export function standing(rank: number, total: number): DailyStanding {
 	return { rank, total, topPercent: Math.ceil(100 * rank / total) };
@@ -356,17 +360,15 @@ export async function submitDaily(bindings: DailyBindings, date: string, body: u
 		db.prepare('DELETE FROM daily_submissions WHERE date < ?').bind(cutoff),
 		db.prepare('DELETE FROM name_reports WHERE date < ?').bind(cutoff)
 	]);
-	const mine = await db.prepare(`SELECT wins, losses, runs_for, runs_against, data_version, model_version, rules_version, status, entry, name,
-		EXISTS (SELECT 1 FROM devices WHERE devices.device = daily_submissions.device AND banned_at IS NOT NULL) AS banned
+	const mine = await db.prepare(`SELECT wins, losses, runs_for, runs_against, entry, name
 		FROM daily_submissions WHERE date = ? AND kind = ? AND device = ?`).bind(date, kind, device)
-		.first<{ wins: number; losses: number; runs_for: number; runs_against: number; data_version: string; model_version: string; rules_version: string; status: string; entry: string; name: string | null; banned: number }>();
+		.first<{ wins: number; losses: number; runs_for: number; runs_against: number; entry: string; name: string | null }>();
 	if (!mine) throw new DailyRequestError(503, 'Daily standings are unavailable.');
-	const versions = [date, kind, mine.data_version, mine.model_version, mine.rules_version];
-	const counts = await db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(wins > ?6), 0) AS better FROM daily_submissions WHERE ${COUNTED}`)
-		.bind(...versions, mine.wins).first<{ total: number; better: number }>();
-	// A banned or rejected device still sees where its own run would stand.
-	const counted = !mine.banned && mine.status !== 'rejected' && mine.status !== 'retired';
-	const total = (counts?.total ?? 0) + (counted ? 0 : 1);
+	const versions = boardVersions(date, kind, dataVersion);
+	const counts = await db.prepare(`SELECT COUNT(*) AS total, SUM(wins > ?6) AS better, MAX(device = ?7) AS mine
+		FROM daily_submissions WHERE ${COUNTED}`).bind(...versions, mine.wins, device).first<{ total: number; better: number | null; mine: number | null }>();
+	// A device whose run doesn't count still sees where it would stand.
+	const total = (counts?.total ?? 0) + (counts?.mine ? 0 : 1);
 	return {
 		...standing(1 + (counts?.better ?? 0), total),
 		record: { wins: mine.wins, losses: mine.losses, runsFor: mine.runs_for, runsAgainst: mine.runs_against },
@@ -377,25 +379,14 @@ export async function submitDaily(bindings: DailyBindings, date: string, body: u
 	};
 }
 
-/**
- * The `COUNTED` bindings for a day's board on the deployed data version: the model and rules of its latest
- * submission, since a deploy that changes either starts a new board. Null before the day's first run.
- */
-export async function boardVersions(db: DailyDatabase, date: string, dataVersion: string, kind: DailyKind = 'classic'): Promise<[string, DailyKind, string, string, string] | null> {
-	const latest = await db.prepare('SELECT model_version, rules_version FROM daily_submissions WHERE date = ? AND kind = ? AND data_version = ? ORDER BY submitted_at DESC LIMIT 1')
-		.bind(date, kind, dataVersion).first<{ model_version: string; rules_version: string }>();
-	return latest ? [date, kind, dataVersion, latest.model_version, latest.rules_version] : null;
-}
-
-/** A day's counted runs on the current versions, with the standing of `wins` when given. */
+/** Verified and current pending runs for the day, with the standing of `wins` when given. */
 export async function dailyStandings(bindings: DailyBindings, date: string, wins: number | null, now = new Date(), kind: DailyKind = 'classic'): Promise<DailyStandings> {
 	if (!isDailyDate(date) || date > dailyDate(now)) throw new DailyRequestError(404, 'That daily does not exist.');
 	if (wins !== null && (!Number.isInteger(wins) || wins < 0 || wins > 162)) throw new DailyRequestError(400, 'The win total is invalid.');
 	const dataVersion = await loadCurrentDataVersion(bindings.ASSETS);
 	const db = await database(bindings);
-	const versions = await boardVersions(db, date, dataVersion, kind);
+	const versions = boardVersions(date, kind, dataVersion);
 	const final = isFinal(date, now);
-	if (!versions) return { date, total: 0, distribution: [], ...(wins === null ? {} : { standing: standing(1, 1) }), final };
 	const { results } = await db.prepare(`SELECT wins, COUNT(*) AS count FROM daily_submissions WHERE ${COUNTED} GROUP BY wins ORDER BY wins DESC`)
 		.bind(...versions).all<{ wins: number; count: number }>();
 	const distribution = results.map(row => [row.wins, row.count] as [number, number]);

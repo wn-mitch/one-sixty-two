@@ -211,10 +211,14 @@
 							</summary>
 							<div class="row-drawer">
 								<div class="row-actions">
-									<a class="replay-btn" href={`/r/${row.replayId}`} aria-label={`Replay ${row.name ?? 'Anonymous'}’s season`}>
-										<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><polygon points="4 2.5 13 8 4 13.5 4 2.5"></polygon></svg>
-										<span>Replay season</span>
-									</a>
+									{#if row.replayId}
+										<a class="replay-btn" href={`/r/${row.replayId}`} aria-label={`Replay ${row.name ?? 'Anonymous'}’s season`}>
+											<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><polygon points="4 2.5 13 8 4 13.5 4 2.5"></polygon></svg>
+											<span>Replay season</span>
+										</a>
+									{:else}
+										<span class="muted">Replay unavailable for this version.</span>
+									{/if}
 									{#if row.name && mine && row.entry !== mine && !view.final}
 										{#if reported.has(row.entry)}<span class="muted reported-tag">Reported</span>
 										{:else}<button class="report" type="button" aria-label={`Report the name ${row.name}`} onclick={() => void report(row.entry)}>Report name</button>{/if}

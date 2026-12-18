@@ -44,7 +44,9 @@ Rejected: **a native `engine-cli` job outside Cloudflare.** It has no CPU limit,
 
 ### Version boundaries
 
-A board is keyed by date plus `dataVersion`, `modelVersion` and `rulesVersion`. `loadReplay` rejects a replay from another data version, so a deploy that changes any of the three during a day starts a new board for the rest of that day. Rows from the earlier version become `retired`: they keep their device's one submission and are neither verified nor counted. This follows the release policy: replays and seeded results are disposable across releases. Avoiding data deploys during the day is an operational choice, not a code requirement.
+Each date has one Classic board and one Event board. Verified scores stay on their original board with their original result and versions. A release can make a replay unplayable without removing its score. The board groups identical rosters and orders only within the same data, model and rules versions.
+
+Only the release that supports a pending replay can verify it. Before deploying a change to the data, model or rules, query production D1 for unverified submissions on the outgoing versions, grouped by date and kind. Check today's New York date and yesterday's during its two-hour grace period. Open the affected boards to let the outgoing Worker verify pending scores, then recheck D1 just before deployment. The public board cannot tell you the pending count. If verification cannot finish, postpone the incompatible deploy. A score submitted between the last check and the release can still be stranded. An incompatible pending score keeps its device's submission slot but does not count; never mark it verified or change its version to carry it forward.
 
 ## Identity, names and bans
 
@@ -107,7 +109,7 @@ The Worker applies this schema itself, in numbered steps on first use in an isol
 
 **Retention.** Submissions, names and reports are deleted 90 days after their date, the same schedule as share images, on each submission. A board older than 90 days is no longer viewable; its replays stay public, as every replay does.
 
-Percentile and distribution queries join `devices` to exclude banned rows. They count only rows on the board's current versions whose status is not `rejected` or `retired`.
+Percentiles and distributions include verified scores from any version and pending scores from the current version. They exclude banned devices and rejected or retired submissions.
 
 ## API
 

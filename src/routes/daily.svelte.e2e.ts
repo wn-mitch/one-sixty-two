@@ -89,6 +89,28 @@ for (const width of [360, 1280]) {
  });
 }
 
+test('the Event board shows older scores without linking incompatible replays', async ({ page }, testInfo) => {
+ const date = dailyDate();
+ const replayId = 'a'.repeat(22);
+ await page.route(`**/api/daily/${date}?kind=event`, route => route.fulfill({ json: {
+  date, total: 2, distribution: [[130, 1], [120, 1]], final: false, checkedAt: null,
+  board: [
+   { entry: 'old', name: 'Before Update', wins: 130, losses: 32, runDiff: 300, replayId: null, copies: 1 },
+   { entry: 'new', name: 'After Update', wins: 120, losses: 42, runDiff: 245, replayId, copies: 1 }
+  ]
+ } }));
+ await page.goto(`/daily/${date}?kind=event`);
+ const board = page.getByRole('list', { name: /^Event .* board$/ });
+ const older = board.getByRole('listitem').filter({ hasText: 'Before Update' });
+ const current = board.getByRole('listitem').filter({ hasText: 'After Update' });
+ await older.getByText('Before Update').click();
+ await expect(older.getByText('Replay unavailable for this version.')).toBeVisible();
+ await expect(older.getByRole('link')).toHaveCount(0);
+ await current.getByText('After Update').click();
+ await expect(current.getByRole('link', { name: /Replay .* season/ })).toHaveAttribute('href', `/r/${replayId}`);
+ await board.screenshot({ path: testInfo.outputPath('event-replay-availability.png') });
+});
+
 test('a first visit leads with drafting a team; the daily skips the stadium choice, keeps its own slot and resumes at /daily', async ({ page, request }) => {
  const manifest = await currentManifest(request);
  const date = dailyDate();
@@ -229,6 +251,13 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  await actions.getByRole('button', { name: 'Play today’s event', exact: true }).click();
  await expect(page.locator('#results-heading')).toHaveCount(0);
  await expect.poll(() => deviceRows(page, 'SELECT kind FROM daily_runs WHERE date = ? ORDER BY kind', [date])).toEqual([{ kind: 'classic' }, { kind: 'event' }]);
+
+ // A release can make the saved replay incompatible without removing the accepted standing.
+ const [{ token: saved }] = await deviceRows(page, 'SELECT token FROM seasons');
+ const oldReplay = { ...JSON.parse(Buffer.from(String(saved), 'base64url').toString('utf8')), dataVersion: 'f'.repeat(64) };
+ await runDeviceSql(page, [{ sql: 'UPDATE seasons SET token = ?', bind: [Buffer.from(JSON.stringify(oldReplay)).toString('base64url')] }]);
+ await page.goto('/');
+ await expect(panel.getByRole('region', { name: 'Today’s daily standings' }).locator('.summary')).toHaveText(standing);
 });
 
 test('opening someone else’s daily replay leaves this device’s teams, rewards and daily untouched', async ({ page, request, baseURL }) => {
