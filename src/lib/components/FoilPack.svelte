@@ -121,8 +121,11 @@
 	}
 	/** A ghost without a slot keeps the size it would have in one. */
 	const layout = $derived({ size: fit(ghostSlot).size, ghost: fit(true).ghost });
-	/** Half the dealt cards' laid-out width, so the row centers on them. */
-	const anchor = $derived((planned * layout.size * LIFT - (LIFT - 1) * layout.size + Math.max(0, planned - 1) * GAP) / 2);
+	/**
+	 * Half the dealt cards' laid-out width, so the row centers on them. An empty row is laid out for its first card:
+	 * the card then appears centered behind the pack, rather than sliding in from beside it as the row re-centers.
+	 */
+	const anchor = $derived((Math.max(1, planned) * layout.size * LIFT - (LIFT - 1) * layout.size + Math.max(0, planned - 1) * GAP) / 2);
 	/** Show the tap caption right away on pick 1 or during the guided first run; later picks wait so the pack stays quiet. */
 	let hinting = $state(false);
 	const immediateHint = $derived(pickNumber === 1 || guide.active);
@@ -281,21 +284,26 @@
 			// that has come out of the top shows, never the card sliding along inside it as the row re-centers.
 			const mouth = card && to && ghostTo ? insideClip(card, to, ghostTo.top, insideScale) : undefined;
 			const clipped = mouth && card?.animate([{ clipPath: mouth[0] }, { clipPath: mouth[1] }], { duration: MOTION.addRise / speed, delay: riseDelay, fill: 'both', easing: EASE_OUT });
-			// Face down from the first frame; it turns over as it comes forward.
-			const flip = play(flippers[key], [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], { duration: MOTION.addFlip / speed, delay: riseDelay + MOTION.addRise / speed + clear, fill: 'both' });
+			// Face down from the first frame. The turn starts with the move forward below, on the same clock, so the
+			// card never shows its face while it is still small above the pack.
+			const flipper = flippers[key];
+			if (flipper) flipper.style.transform = 'rotateY(180deg)';
 			await Promise.all([
 				play(ghost, [{ opacity: .4, filter: 'saturate(.3)' }, { opacity: 1, filter: 'none' }], { duration: MOTION.ghostOpen / speed }),
 				play(ghostSeal, [{ transform: 'none', opacity: 1 }, { transform: 'translate(18%, -140%) rotate(9deg)', opacity: 0 }], { duration: MOTION.ghostOpen / speed }),
 				rise
 			]);
 			const falling = dropCopy(ghost);
+			// The pack is solid now and hides the card inside it; the card shows as the pack falls away from it.
+			clipped?.cancel();
 			spentOut = true;
 			ghostKey += 1;
 			// The spent pack falls on its own; the new card is ready once it has turned face up.
 			void play(falling, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(115%) rotate(-4deg)', opacity: 0 }], { duration: MOTION.packDrop / speed, easing: EASE_IN_OUT }).then(() => falling?.remove());
 			await wait(clear);
 			if (card) card.style.zIndex = '';
-			clipped?.cancel();
+			const flip = play(flipper, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], { duration: MOTION.addFlip / speed });
+			if (flipper) flipper.style.transform = '';
 			await Promise.all([
 				play(card, [{ translate: '0 -45%', scale: `${insideScale}` }, { translate: '0 0', scale: `${LIFT}` }], { duration: MOTION.addSettle / speed }),
 				flip
