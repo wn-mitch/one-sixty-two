@@ -65,7 +65,7 @@ test.describe('application workshop stories', () => {
 
 	test('keeps all eight welcome eras in a non-scrolling rail', async ({ page }) => {
 		await openStory(page, 'application-welcome--start');
-		const strip = page.getByRole('region', { name: 'Card designs from eight eras', exact: true });
+		const strip = page.getByRole('region', { name: 'Card designs from different eras', exact: true });
 		await expect(strip.locator('figure')).toHaveCount(8);
 		for (const width of [320, 402, 768, 1212]) {
 			await page.setViewportSize({ width, height: 788 });

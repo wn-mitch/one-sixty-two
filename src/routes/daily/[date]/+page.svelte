@@ -6,7 +6,7 @@
 	import { dailyDate, dailyLabel } from '#lib/game/daily.ts';
 	import { loadMonthly, MONTH_BEST, monthLabel, monthOf, type MonthlyView } from '#lib/game/monthly.ts';
 	import { dailyEntry, deviceToken, loadDailyBoard, reportDailyName, type DailyBoardView } from '#lib/game/standings.ts';
-	import { loadMedia } from '#lib/media/client.ts';
+	import { loadMedia, selectPhoto } from '#lib/media/client.ts';
 	import type { MediaManifest } from '#lib/media/types.ts';
 	import { deviceDb } from '#lib/storage/db.ts';
 	import type { PageProps } from './$types';
@@ -210,6 +210,25 @@
 								<span class="row-chev" aria-hidden="true">›</span>
 							</summary>
 							<div class="row-drawer">
+								{#if row.runsFor != null && row.runsAgainst != null}
+									<dl class="run-totals">
+										<div><dt>Runs scored</dt><dd>{row.runsFor.toLocaleString('en-US')}</dd></div>
+										<div><dt>Runs allowed</dt><dd>{row.runsAgainst.toLocaleString('en-US')}</dd></div>
+									</dl>
+								{/if}
+								{#if row.topWar?.length}
+									<p class="war-heading">Top cards · estimated season WAR</p>
+									<ol class="war-leaders" aria-label="Top cards by estimated season WAR">
+										{#each row.topWar as card (card.seasonId)}
+											{@const photo = selectPhoto(media, card.playerId, card.year, card.franchiseId)}
+												<li>
+													{#if photo}<img src={photo.url} alt="" width="28" height="34" loading="lazy" />{/if}
+													<span><strong>{card.name}</strong><small>{card.year} · {card.slot}</small></span>
+													<b>{card.war.toFixed(2)}</b>
+												</li>
+										{/each}
+									</ol>
+								{/if}
 								<div class="row-actions">
 									{#if row.replayId}
 										<a class="replay-btn" href={`/r/${row.replayId}`} aria-label={`Replay ${row.name ?? 'Anonymous'}’s season`}>
@@ -270,13 +289,13 @@
 	.stand-rank em { font-style: normal; color: var(--accent); font-weight: 800; }
 
 	.board { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-	.board li {
+	.board > li {
 		border: 1px solid var(--border);
 		border-radius: 10px;
 		background: var(--surface);
 		scroll-margin-block: 5rem;
 	}
-	.board li.mine {
+	.board > li.mine {
 		background: color-mix(in oklch, var(--accent) 8%, var(--surface));
 		border-color: color-mix(in oklch, var(--accent) 42%, var(--border));
 	}
@@ -329,6 +348,17 @@
 	.record small .pos { color: var(--success); }
 	.record small .neg { color: var(--error); }
 	.record .gb { margin-left: 0.35em; }
+
+	.run-totals { display: flex; gap: var(--space-5); margin: 0 0 var(--space-3); }
+	.run-totals dt, .war-leaders small { color: var(--muted); font-size: var(--text-xs); }
+	.run-totals dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+	.war-heading { margin: 0 0 var(--space-2); color: var(--muted); font-size: var(--text-xs); }
+	.war-leaders { list-style: none; padding: 0; margin: 0 0 var(--space-3); }
+	.war-leaders li { display: flex; align-items: center; gap: var(--space-2); padding-block: 4px; border-top: 1px solid var(--border); font-size: var(--text-sm); }
+	.war-leaders img { flex: none; object-fit: cover; border-radius: 3px; }
+	.war-leaders span { flex: 1; }
+	.war-leaders small { display: block; }
+	.war-leaders b { font-variant-numeric: tabular-nums; }
 
 	.row-actions {
 		display: flex;

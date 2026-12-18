@@ -5,7 +5,7 @@ import { contrast, roles } from '../cards/tokens.ts';
 import { dailyLabel } from '../game/daily.ts';
 import { theme as themeOf } from '../game/themes.ts';
 import { seasonGrade } from '../game/grade.ts';
-import { THEME_FRANCHISES, type ShareTier } from './style.ts';
+import { shareMarkGround, THEME_FRANCHISES, type ShareTier } from './style.ts';
 import type { ShareRenderModel } from './types.ts';
 
 export { SHARE_ERAS, type ShareEra, type ShareTier } from './style.ts';
@@ -25,7 +25,7 @@ export function eraParts(model: ShareRenderModel) {
 		'--on-paper': k.fieldOnPaper, '--dark': k.dark, '--raised': k.raised, '--muted-dark': k.mutedOnDark, '--tint-dark': k.tintOnDark,
 		'--stripe': k.stripe, '--stripe-field': k.stripeOnField,
 		// Without a club there is no pennant, so the roster takes its room.
-		'--pennant-w': club ? '60cqw' : '0cqw',
+		'--pennant-w': club ? '60cqw' : '0cqw', '--mark-ground': shareMarkGround(theme?.franchiseId),
 		// Standard prints its trim flat in the club's second colour where the metals stamp foil.
 		'--stamp': tier === 'base' ? k.accent : material.stamp, '--emb': material.emb, '--ring': GEM_RING, '--holo': GEMHOLO
 	};

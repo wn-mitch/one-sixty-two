@@ -15,7 +15,7 @@ vi.mock('./daily-verify.ts', async original => ({
 	recomputeReplay: vi.fn(async (_assets: unknown, replay: Replay) => {
 		const known = truth.get(keyOf(replay));
 		if (!known) throw new Error('Simulation data could not be loaded');
-		return { record: known, rosterKey: keyOf(replay) };
+		return { record: known, rosterKey: keyOf(replay), topWar: [] };
 	})
 }));
 

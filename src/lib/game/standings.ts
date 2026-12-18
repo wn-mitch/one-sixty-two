@@ -44,9 +44,22 @@ export interface DailyBoardRow {
 	wins: number;
 	losses: number;
 	runDiff: number;
+	runsFor: number;
+	runsAgainst: number;
+	topWar: DailyWarCard[] | null;
 	replayId: string | null;
 	/** Verified runs that drafted this exact roster and orders on the same versions. */
 	copies: number;
+}
+
+export interface DailyWarCard {
+	seasonId: string;
+	playerId: string;
+	name: string;
+	year: number;
+	franchiseId: string;
+	slot: string;
+	war: number;
 }
 
 /** A day's standings for any viewer: the spread of every counted run and the named board. */

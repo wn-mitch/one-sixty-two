@@ -2,7 +2,7 @@
 	import { defineMeta } from '@storybook/addon-svelte-csf';
 	import ShareStylesWorkshop from './ShareStylesWorkshop.svelte';
 
-	const { Story } = defineMeta({ title: 'Results/Share styles', component: ShareStylesWorkshop });
+	const { Story } = defineMeta({ title: 'Results/Share styles', component: ShareStylesWorkshop, parameters: { mediaState: 'runtime' } });
 </script>
 
 <Story name="1950s tiers" exportName="Era1950sTiers" args={{ format: 'fan', theme: 'ATL', finish: 'gold', era: '1950s' }} />

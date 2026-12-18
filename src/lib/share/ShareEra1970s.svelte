@@ -6,7 +6,7 @@
 	import { gradeRange, seasonGrade } from '../game/grade.ts';
 	import EraPennant from './EraPennant.svelte';
 	import ShareFan from './ShareFan.svelte';
-	import { THEME_FRANCHISES } from './style.ts';
+	import { shareMarkGround, THEME_FRANCHISES } from './style.ts';
 	import type { ShareRenderModel } from './types.ts';
 
 	/**
@@ -57,6 +57,7 @@
 		style.nameplate ? { label: 'Streak', value: String(record.longestWinningStreak) } : { label: 'First loss', value: record.firstLoss === null ? 'None' : `Game ${record.firstLoss}` }
 	]);
 	const vars = $derived([
+		`--mark-ground:${shareMarkGround(theme?.franchiseId)}`,
 		`--stock:${k.stock}`, `--field:${k.field}`, `--on-field:${k.onField}`, `--ink:${k.fieldOnStock}`, `--display:${k.display}`,
 		`--accent:${k.accent}`, `--on-accent:${k.onAccent}`, `--accent-ink:${k.accentOnStock}`, `--paper:${k.paper}`, `--stamp:${tier === 'base' ? k.accent : material.stamp}`, `--emb:${material.emb}`, `--ring:${GEM_RING}`, `--holo:${GEMHOLO}`
 	].join(';'));

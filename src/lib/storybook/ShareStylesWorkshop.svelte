@@ -7,6 +7,7 @@
 	import { NAMEPLATE_FINISHES, resolveShareStyle, THEME_FRANCHISES, THEME_PREFIX, type NameplateFinish } from '#lib/share/style.ts';
 	import type { ShareFormat } from '#lib/share/types.ts';
 	import { SHARE_ERAS, type ShareEra, type ShareTier } from '#lib/share/era.ts';
+	import { createExampleMedia } from './media-fixtures.ts';
 	import { getExampleSeason, type ExampleSeason } from './season-fixtures.ts';
 
 	/** The era looks at each tier, or the standard image, in one team theme and nameplate finish at the published proportions. */
@@ -20,14 +21,13 @@
 	let selectedBrags = $state(2);
 	let selectedEra = $state<ShareEra>('1970s');
 	const BRAGS = [{ label: '#1 Ball Knower', detail: 'Nov 2026' }, { label: '162-0 Club' }];
+	const exampleMedia = createExampleMedia();
 	$effect.pre(() => { selectedTheme = theme; selectedFinish = finish; selectedFormat = format; if (era) selectedEra = era; });
 
 	onMount(() => {
 		void Promise.all([getExampleSeason(), loadMedia()]).then(([value, loaded]) => {
 			season = value;
-			// Fixture clubs are synthetic; every theme club borrows the fixture's one illustrative mark.
-			const mark = Object.values(loaded.teams).find(team => team.logo)?.logo ?? null;
-			media = { ...loaded, teams: { ...loaded.teams, ...Object.fromEntries(THEME_FRANCHISES.map(([id, name, color]) => [id, { name, color, logo: mark, historical: [] }])) } };
+			media = loaded;
 		})
 			.catch(reason => { error = reason instanceof Error ? reason.message : 'The example season could not be prepared.'; });
 	});
@@ -39,7 +39,7 @@
 		const resolved = resolveShareStyle(choice, 'thealpacalypse', media) ?? { theme: null, nameplate: null };
 		const brags = BRAGS.slice(0, selectedBrags);
 		const style = era ? { ...resolved, era: selectedEra, tier: variant as ShareTier, brags } : { ...resolved, brags };
-		return createShareRenderModel({ ...season!, media, style });
+		return createShareRenderModel({ ...season!, media: exampleMedia, style });
 	}
 </script>
 

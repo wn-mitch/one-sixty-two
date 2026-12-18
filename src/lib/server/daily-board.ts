@@ -1,4 +1,5 @@
 import { isDailyDate, type DailyKind } from '../game/daily.ts';
+import type { DailyBoardRow } from '../game/standings.ts';
 import { boardTeam, boardVersions, COUNTED, CURRENT_VERSIONS, ELIGIBLE_DAY, DailyRequestError, database, deviceHash, validToken, type DailyBindings, type DailyDatabase } from './daily-standings.ts';
 import { InvalidReplayError, recomputeReplay } from './daily-verify.ts';
 import { normalizeName } from './names.ts';
@@ -11,21 +12,7 @@ const CLAIM_MS = 2 * 60 * 1000;
 /** Reports from this many distinct devices hold a name until an admin reviews it. */
 export const REPORTS_TO_HOLD = 3;
 
-export interface BoardRow {
-	entry: string;
-	/** Null shows as Anonymous: no name, or a held or hidden one. */
-	name: string | null;
-	/** Chosen share-theme club id ('ATL', etc.), the developer's '162-0', or null before the player picks one in the Shop. */
-	team: string | null;
-	wins: number;
-	losses: number;
-	runDiff: number;
-	replayId: string | null;
-	/** Verified runs with this exact roster, orders and versions, listed once at the earliest. */
-	copies: number;
-}
-
-export interface DailyBoard { board: BoardRow[]; checkedAt: string | null }
+export interface DailyBoard { board: DailyBoardRow[]; checkedAt: string | null }
 
 interface Candidate { device: string; replay_id: string; wins: number; losses: number; runs_for: number; runs_against: number }
 
@@ -69,9 +56,9 @@ async function settle(db: DailyDatabase, bindings: DailyBindings, date: string, 
 	const { record } = recomputed ?? {};
 	const matches = !!record && record.wins === row.wins && record.losses === row.losses && record.runsFor === row.runs_for && record.runsAgainst === row.runs_against;
 	const stamp = now.toISOString();
-	if (matches) {
-		await db.prepare("UPDATE daily_submissions SET status = 'verified', verified_at = ?, verifying_at = NULL, roster_key = ? WHERE date = ? AND kind = ? AND device = ?")
-			.bind(stamp, recomputed!.rosterKey, date, kind, row.device).run();
+	if (matches && recomputed) {
+		await db.prepare("UPDATE daily_submissions SET status = 'verified', verified_at = ?, verifying_at = NULL, roster_key = ?, top_war = ? WHERE date = ? AND kind = ? AND device = ?")
+			.bind(stamp, recomputed.rosterKey, JSON.stringify(recomputed.topWar), date, kind, row.device).run();
 		return;
 	}
 	await db.batch([
@@ -90,14 +77,17 @@ export async function dailyBoard(bindings: DailyBindings, date: string, kind: Da
 			COUNT(*) OVER roster AS copies FROM verified
 			WINDOW roster AS (PARTITION BY roster_key, data_version, model_version, rules_version))
 		SELECT grouped.entry, CASE WHEN grouped.name_state = 'shown' THEN grouped.name END AS name, ${boardTeam('grouped.device', 'devices.team')} AS team,
-			grouped.wins, grouped.losses, grouped.runs_for - grouped.runs_against AS run_diff, grouped.playable_replay_id AS replay_id, grouped.copies
+			grouped.wins, grouped.losses, grouped.runs_for, grouped.runs_against, grouped.top_war,
+			grouped.runs_for - grouped.runs_against AS run_diff, grouped.playable_replay_id AS replay_id, grouped.copies
 		FROM grouped LEFT JOIN devices ON devices.device = grouped.device
 		WHERE grouped.position = 1 ORDER BY grouped.wins DESC, run_diff DESC, grouped.submitted_at ASC LIMIT ${BOARD_SIZE}`)
-		.bind(...versions).all<{ entry: string; name: string | null; team: string | null; wins: number; losses: number; run_diff: number; replay_id: string | null; copies: number }>();
+		.bind(...versions).all<{ entry: string; name: string | null; team: string | null; wins: number; losses: number; runs_for: number; runs_against: number; top_war: string | null; run_diff: number; replay_id: string | null; copies: number }>();
 	const checked = await db.prepare(`SELECT MAX(verified_at) AS at FROM daily_submissions WHERE ${ELIGIBLE_DAY} AND status = 'verified'`)
 		.bind(date, kind).first<{ at: string | null }>();
 	return {
-		board: results.map(row => ({ entry: row.entry, name: row.name, team: row.team ?? null, wins: row.wins, losses: row.losses, runDiff: row.run_diff, replayId: row.replay_id, copies: row.copies })),
+		board: results.map(row => ({ entry: row.entry, name: row.name, team: row.team ?? null, wins: row.wins, losses: row.losses,
+			runDiff: row.run_diff, runsFor: row.runs_for, runsAgainst: row.runs_against, topWar: row.top_war ? JSON.parse(row.top_war) : null,
+			replayId: row.replay_id, copies: row.copies })),
 		checkedAt: checked?.at ?? null
 	};
 }

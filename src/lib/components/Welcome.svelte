@@ -44,9 +44,23 @@
   showcaseStatus?: 'ready' | 'loading' | 'unavailable';
   mediaStatus?: CardMediaStatus;
  } = $props();
+ let loadedPhotos = $state.raw(new Set<string>());
+ const galleryCards = $derived(cards.filter(({ model }) => loadedPhotos.has(model.photo)));
+ $effect(() => {
+  const urls = [...new Set(cards.map(({ model }) => model.photo).filter(Boolean))];
+  let active = true;
+  for (const url of urls) {
+   const image = new Image();
+   image.src = url;
+   void image.decode().then(() => {
+    if (active && !loadedPhotos.has(url)) loadedPhotos = new Set([...loadedPhotos, url]);
+   }, () => { /* A gallery card needs a readable photo. */ });
+  }
+  return () => { active = false; };
+ });
  const ERAS = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020] as const;
  const eraCards = $derived.by(() => ERAS.flatMap(decade => {
-  const card = cards.find(entry => Math.floor(Number(entry.model.year) / 10) * 10 === decade);
+  const card = galleryCards.find(entry => Math.floor(Number(entry.model.year) / 10) * 10 === decade);
   return card ? [{ decade, card }] : [];
  }));
  const noDetails = () => {};
@@ -181,11 +195,11 @@
   {:else if showcaseStatus === 'unavailable'}
    <p class="start-status muted" role="status">Preview cards couldn’t load, but you can still start a draft.</p>
   {:else if mediaStatus === 'unavailable'}
-   <p class="start-status muted" role="status">Player photos couldn’t load right now. Cards still show their stats and team colors.</p>
+   <p class="start-status muted" role="status">Preview photos couldn’t load, but you can still start a draft.</p>
   {/if}
  </div>
  {#if eraCards.length}
-  <div class="era-strip" role="region" aria-label="Card designs from eight eras">
+  <div class="era-strip" role="region" aria-label="Card designs from different eras">
    {#each eraCards as era (era.decade)}
     <figure>
      <button type="button" class="era-card" aria-label="Look at the {era.decade}s card, {era.card.model.year} {era.card.model.full}" aria-expanded={raisedDecade === era.decade && raisedOpened} aria-controls="era-card-review" onclick={event => void raise(era.decade, event.currentTarget)}><Card s={era.card.model} onDetails={noDetails} /></button>
@@ -199,7 +213,7 @@
    <CardReview id="era-card-review" s={raisedCard} bind:opened={raisedOpened} bind:turned={raisedTurned} showControl={false} sourceElement={raisedSource} raisedOnly onClose={lower} />
   {/key}
  {/if}
- <HomeWall {cards} franchises={manifest?.franchises ?? []} />
+ <HomeWall cards={galleryCards} franchises={manifest?.franchises ?? []} />
  <ShopMilestone />
 </section>
 

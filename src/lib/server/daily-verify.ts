@@ -1,7 +1,9 @@
 import { validateReplay } from '../game/draft.ts';
 import { prepareSeasonInput } from '../game/season-input.ts';
-import type { Manifest, Profile, Replay, SimulationData } from '../game/types.ts';
+import { HITTER_SLOTS, type HitterSlot, type Manifest, type Profile, type Replay, type SimulationData } from '../game/types.ts';
+import type { DailyWarCard } from '../game/standings.ts';
 import type { SeasonInput, SeasonResult } from '../sim/types.ts';
+import { estimatedHitterWar, estimatedPitcherWar } from '../sim/value.ts';
 import type { ReplayAssets } from './replays.ts';
 import type { DailyRecord } from './daily-standings.ts';
 
@@ -14,6 +16,7 @@ export interface Recomputed {
 	record: DailyRecord;
 	/** Identifies the roster and its orders, so identical rosters share one board row. */
 	rosterKey: string;
+	topWar: DailyWarCard[];
 }
 
 /** The parsed manifest and simulation data for one data version, kept for the isolate's life. */
@@ -75,8 +78,18 @@ export async function recomputeReplay(assets: ReplayAssets, replay: Replay): Pro
 	const wanted = new Set(draft.picks.map(pick => pick.seasonId));
 	const profiles = (await Promise.all(chunks.map(url => assetJson<Profile[]>(assets, url)))).flat().filter(profile => wanted.has(profile.seasonId));
 	const result = await play(invalid(() => prepareSeasonInput(draft, profiles, simulation)));
+	const batting = new Map(result.batting.map(line => [line.seasonId, estimatedHitterWar(line)]));
+	const pitching = new Map(result.pitching.map(line => [line.seasonId, estimatedPitcherWar(line)]));
+	const topWar = draft.picks.flatMap(({ seasonId, slot, franchiseId }) => {
+		const war = (HITTER_SLOTS.includes(slot as HitterSlot) ? batting : pitching).get(seasonId);
+		const profile = profiles.find(item => item.seasonId === seasonId);
+		return profile && war !== undefined && Number.isFinite(war)
+			? [{ seasonId, slot, franchiseId, war, year: profile.year, name: profile.displayName, playerId: profile.playerId }]
+			: [];
+	}).sort((a, b) => b.war - a.war || a.seasonId.localeCompare(b.seasonId)).slice(0, 4);
 	return {
 		record: { wins: result.wins, losses: result.losses, runsFor: result.runsFor, runsAgainst: result.runsAgainst },
-		rosterKey: await rosterKey(draft)
+		rosterKey: await rosterKey(draft),
+		topWar
 	};
 }

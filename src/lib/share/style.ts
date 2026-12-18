@@ -20,6 +20,13 @@ export const THEME_FRANCHISES = [
 	['TEX', 'Rangers', '#003278', '#C0111F'], ['TOR', 'Blue Jays', '#134A8E', '#E8291C'], ['WSN', 'Nationals', '#14225A', '#AB0003']
 ] as const satisfies readonly (readonly [string, string, string, string])[];
 
+// These marks read best on dark stock. The other current logo assets read best on light stock.
+const DARK_MARK_GROUNDS = new Set(['BAL', 'CIN', 'FLA', 'MIL', 'PHI', 'PIT', 'SEA', 'TOR']);
+
+export function shareMarkGround(franchiseId: string | null | undefined): string {
+	return franchiseId && DARK_MARK_GROUNDS.has(franchiseId) ? '#19212e' : '#f5f7fa';
+}
+
 /** The metal a nameplate tag is stamped in, cheapest first; each metal needs the one before it. */
 export const NAMEPLATE_FINISHES = [
 	{ id: 'chrome', name: 'Chrome' },

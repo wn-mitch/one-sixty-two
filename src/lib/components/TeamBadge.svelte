@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { MediaManifest } from '../media/types.ts';
 	import favicon from '#lib/assets/favicon.svg';
-	import { THEME_FRANCHISES } from '../share/style.ts';
+	import { shareMarkGround, THEME_FRANCHISES } from '../share/style.ts';
 
 	/**
 	 * A player's chosen club emblem beside their leaderboard name. Players without a team theme yet
@@ -21,7 +21,7 @@
 		class="team-badge has-club"
 		title={club[1]}
 		aria-label={club[1]}
-		style:--club-ground={club[2]}
+		style:--club-ground={shareMarkGround(club[0])}
 		style:--club-accent={club[3]}
 	>
 		<img src={logo} alt="" width="16" height="16" loading="lazy" decoding="async" />
@@ -52,7 +52,7 @@
 		user-select: none;
 	}
 	.team-badge.has-club {
-		background: color-mix(in oklch, var(--club-ground) 72%, var(--background));
+		background: var(--club-ground);
 		border: 1px solid color-mix(in oklch, var(--club-accent) 55%, var(--border));
 		box-shadow: inset 0 1px 0 color-mix(in oklch, white 12%, transparent);
 	}
@@ -68,6 +68,7 @@
 		display: block;
 	}
 	.team-badge.fallback {
+		background: color-mix(in oklch, var(--club-ground) 72%, var(--background));
 		color: #fff;
 		font-size: 8px;
 		font-weight: 850;

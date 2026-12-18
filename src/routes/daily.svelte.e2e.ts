@@ -95,7 +95,7 @@ test('the Event board shows older scores without linking incompatible replays', 
  await page.route(`**/api/daily/${date}?kind=event`, route => route.fulfill({ json: {
   date, total: 2, distribution: [[130, 1], [120, 1]], final: false, checkedAt: null,
   board: [
-   { entry: 'old', name: 'Before Update', wins: 130, losses: 32, runDiff: 300, replayId: null, copies: 1 },
+   { entry: 'old', name: 'Before Update', team: 'LAD', wins: 130, losses: 32, runsFor: 900, runsAgainst: 600, runDiff: 300, replayId: null, copies: 1 },
    { entry: 'new', name: 'After Update', wins: 120, losses: 42, runDiff: 245, replayId, copies: 1 }
   ]
  } }));
@@ -104,11 +104,39 @@ test('the Event board shows older scores without linking incompatible replays', 
  const older = board.getByRole('listitem').filter({ hasText: 'Before Update' });
  const current = board.getByRole('listitem').filter({ hasText: 'After Update' });
  await older.getByText('Before Update').click();
+ await expect(older.getByText('Runs scored')).toBeVisible();
+ await expect(older.getByText('900', { exact: true })).toBeVisible();
+ await expect(older.getByTitle('Dodgers').locator('img')).toBeVisible();
  await expect(older.getByText('Replay unavailable for this version.')).toBeVisible();
  await expect(older.getByRole('link')).toHaveCount(0);
  await current.getByText('After Update').click();
  await expect(current.getByRole('link', { name: /Replay .* season/ })).toHaveAttribute('href', `/r/${replayId}`);
  await board.screenshot({ path: testInfo.outputPath('event-replay-availability.png') });
+});
+
+test('the home gallery shows ready photos without waiting for a stalled portrait', async ({ page }, testInfo) => {
+ await page.goto('/');
+ const gallery = page.getByRole('region', { name: 'Card designs from different eras' });
+ const photo = gallery.locator('[data-layer="photo.image"]').first();
+ const url = await photo.getAttribute('src');
+ expect(url).toBeTruthy();
+ const release = Promise.withResolvers<void>();
+ const stalled = Promise.withResolvers<void>();
+ await page.route(new URL(url!, page.url()).href, async route => {
+  stalled.resolve();
+  await release.promise;
+  await route.abort();
+ });
+ try {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await stalled.promise;
+  await expect(photo).toBeVisible();
+  await expect(page.locator('.wall-grid [data-layer="photo.image"]').first()).toBeAttached();
+  await expect(page.locator('.era-strip [data-layer="photo.empty"], .wall-grid [data-layer="photo.empty"]')).toHaveCount(0);
+  const photos = await page.locator('.era-strip [data-layer="photo.image"], .wall-grid [data-layer="photo.image"]').evaluateAll(images => images.map(image => image.getAttribute('src')));
+  expect(photos).not.toContain(url);
+ } finally { release.resolve(); }
+ await gallery.screenshot({ path: testInfo.outputPath('home-gallery-photos.png') });
 });
 
 test('a first visit leads with drafting a team; the daily skips the stadium choice, keeps its own slot and resumes at /daily', async ({ page, request }) => {
@@ -298,7 +326,7 @@ test('opening someone else’s daily replay leaves this device’s teams, reward
  }
 });
 
-test('the event daily surfaces its theme, joins the event board, and links back to /daily?kind=event', async ({ page, request }) => {
+test('the event daily shows the verified season’s four WAR leaders and links back to results', async ({ page, request }, testInfo) => {
  const manifest = await currentManifest(request);
  const date = dailyDate();
  const draft = completeDaily(manifest, date, 'event');
@@ -313,9 +341,21 @@ test('the event daily surfaces its theme, joins the event board, and links back 
  await expect.poll(async () => deviceRows(page, "SELECT submission FROM daily_runs WHERE date = ? AND kind = 'event'", [date]), { timeout: 15_000 }).toEqual([{ submission: 'accepted' }]);
  const ticket = page.getByRole('region', { name: 'Event standings' });
  await expect(ticket).not.toContainText('Ball Knower');
+ const [{ board_entry: entry }] = await deviceRows(page, 'SELECT board_entry FROM daily_runs WHERE kind = ?', ['event']);
+ await expect.poll(async () => {
+  const response = await request.get(`/api/daily/${date}?kind=event`);
+  return (await response.json()).board?.some((row: { entry: string }) => row.entry === entry);
+ }).toBe(true);
  await ticket.getByRole('link', { name: /Event leaderboard/ }).click();
  await expect(page).toHaveURL(`/daily/${date}?kind=event`);
  await expect(page.getByRole('heading', { name: 'Event leaderboard' })).toBeVisible();
+ const own = page.locator('.row-disclosure').filter({ hasText: 'You' });
+ await own.locator('summary').click();
+ const leaders = own.getByRole('list', { name: 'Top cards by estimated season WAR' });
+ await expect(leaders.getByRole('listitem')).toHaveCount(4);
+ const wars = (await leaders.locator('b').allTextContents()).map(Number);
+ expect(wars).toEqual([...wars].sort((a, b) => b - a));
+ await own.screenshot({ path: testInfo.outputPath('event-war-leaders.png') });
  await page.locator('.mobile-dock').getByRole('link', { name: 'Back to results' }).click();
  await expect(page).toHaveURL(/\/daily\?kind=event$/);
  await expect(page.locator('#results-heading')).toBeVisible({ timeout: 60_000 });

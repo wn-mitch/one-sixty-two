@@ -27,11 +27,18 @@ async function expectLoadingCards(page: Page) {
 	return loader;
 }
 
-test('slow screen navigation shows eight static cards and clears when the destination is ready', async ({ page }) => {
+test('slow screen navigation deals eight cards, swaps them each turn, and clears when ready', async ({ page }) => {
 	await page.goto('/about');
 	const release = await holdCollectionData(page);
 	await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Collection' }).click();
 	const loader = await expectLoadingCards(page);
+	const images = loader.locator('img');
+	const sources = () => images.evaluateAll(nodes => nodes.map(node => (node as HTMLImageElement).src));
+	for (let turn = 0; turn < 2; turn++) {
+		const previous = await sources();
+		await expect.poll(async () => (await sources()).filter(source => !previous.includes(source))).toHaveLength(8);
+		await expectLoadingCards(page);
+	}
 	release();
 	await expect(page.getByRole('heading', { name: 'No cards yet' })).toBeVisible();
 	await expect(loader).toHaveCount(0, { timeout: 2000 });

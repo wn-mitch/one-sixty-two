@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { NAMEPLATE_FINISHES, type ShareStyle } from './style.ts';
+	import { NAMEPLATE_FINISHES, shareMarkGround, type ShareStyle } from './style.ts';
 
 	/**
 	 * The player's board name stamped on a metal tag in its finish. Every length is in em, so each image sets the
@@ -10,14 +10,14 @@
 
 <div class={['nameplate', `finish-${nameplate.finish}`]} data-nameplate={nameplate.finish}
 	aria-label={`${nameplate.name}${nameplate.team ? `, ${nameplate.team}` : ''}, ${NAMEPLATE_FINISHES.find(entry => entry.id === nameplate.finish)?.name} nameplate`}>
-	{#if logo}<img class="tag-logo" src={logo} alt="" />{/if}
+	{#if logo}<img class="tag-logo" src={logo} alt="" style:background={shareMarkGround(nameplate.team)} />{/if}
 	<span class="tag-name">{nameplate.name}</span>
 	{#if nameplate.team && showTeam}<span class="tag-sep" aria-hidden="true">·</span><span>{nameplate.team}</span>{/if}
 </div>
 
 <style>
 	.nameplate { flex:none; min-width:0; display:flex; align-items:center; gap:.41em; max-width:100%; padding:.3em .77em .3em .45em; border-radius:.27em; color:oklch(22% .02 60); font:italic 900 1em / 1 'Barlow Condensed', sans-serif; letter-spacing:.05em; text-transform:uppercase; white-space:nowrap; overflow:hidden; box-shadow:inset 0 .07em 0 rgb(255 255 255 / .55), inset 0 -.09em 0 rgb(0 0 0 / .25), 0 .18em .45em rgb(0 0 0 / .4); }
-	.tag-logo { width:1.23em; height:1.23em; object-fit:contain; }
+	.tag-logo { flex:none; width:1.23em; height:1.23em; padding:.12em; border-radius:.2em; object-fit:contain; }
 	.tag-name { overflow:hidden; text-overflow:ellipsis; }
 	.tag-sep { opacity:.55; }
 	.finish-gold { background:linear-gradient(105deg, #8a6a1c, #f6dc7a 22%, #b38a2a 40%, #fff1b0 55%, #a07a22 75%, #e9c766); }

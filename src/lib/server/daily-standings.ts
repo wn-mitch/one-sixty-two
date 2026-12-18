@@ -202,7 +202,8 @@ const SCHEMA: readonly { version: number; statements: readonly string[] }[] = [
 			// Entries stay unique across a day's two boards, so a report or review by entry finds one run.
 			'CREATE UNIQUE INDEX daily_entry ON daily_submissions (date, entry)'
 		]
-	}
+	},
+	{ version: 7, statements: ['ALTER TABLE daily_submissions ADD COLUMN top_war TEXT'] }
 ];
 
 const migrated = new WeakMap<DailyDatabase, Promise<void>>();
