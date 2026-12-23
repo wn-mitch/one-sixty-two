@@ -38,6 +38,8 @@ On a first visit, Start draft leads to stadium choice. When a Classic draft is i
 
 Daily and Event each allow one attempt and save separately. For returning players, Play daily or Resume daily leads until the daily is complete. The finished daily shows the record, standing, countdown, See results and Leaderboard. See results reopens the day's Results at `/daily` without playing the season back. It’s hidden once that season is deleted from My teams or retired by a game update.
 
+When Results offers today's event, the button names it and shows the rules beside it. An event result also shows the rules for the run being viewed, even if today's event is different. The draft explains its rules above the opening pack and keeps them available under Rules in the draft header.
+
 Before your first finished season, tips guide you from stadium choice to results. Tap a control or Got it to dismiss a tip. Skip guidance turns the tips off in this browser. Replay tips in Settings brings them back. Neither changes the bonus extra pack on your first Classic draft.
 
 The iOS app marks the document with `data-host="ios-app"` before page scripts run; the website alone shows the footer's Support the developer (Ko-fi) link.

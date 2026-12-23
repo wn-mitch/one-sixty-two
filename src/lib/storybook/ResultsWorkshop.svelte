@@ -13,12 +13,14 @@
 	import type { SeasonReward } from '#lib/cosmetics/ledger.ts';
 	import type { ShareAction, ShareFormat, SharePublication } from '#lib/share/types.ts';
 	import { createExamplePublication, getExampleSeason, type ExampleSeason } from './season-fixtures.ts';
+	import { theme } from '#lib/game/themes.ts';
 	import DraftWorkshop from './DraftWorkshop.svelte';
 	import StoryFrame from './StoryFrame.svelte';
 	import { STICKER_BY_KIND } from '#lib/collection/stickers.ts';
 	import type { NewSticker } from '#lib/collection/collection.ts';
 
 	let { initial = 'complete', next = null }: ResultsWorkshopProps = $props();
+	const exampleEvent = theme('postseason:champions');
 
 	const EXAMPLE_IMAGE = 'data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 2 2%22%3E%3Crect width%3D%222%22 height%3D%222%22 fill%3D%22%23344a68%22%2F%3E%3C%2Fsvg%3E';
 	const EXAMPLE_DIGEST = 'e'.repeat(64);
@@ -136,7 +138,7 @@
 				rankingLoading={false}
 				rankingError={false}
 				onNew={newDraft}
-				nextPlay={next && { label: `Play today’s ${next}`, onPlay: newDraft }}
+				nextPlay={next && { label: next === 'event' ? `Play ${exampleEvent.name}` : 'Play today’s daily', summary: next === 'event' ? exampleEvent.summary : undefined, onPlay: newDraft }}
 				onShare={share}
 				{publication}
 				sharing={false}

@@ -54,7 +54,7 @@
 		rankingError: boolean;
 		onNew: () => void;
 		/** Today's daily or event still to play: Results offers it in place of New draft, which returns once both are done. */
-		nextPlay?: { label: string; onPlay: () => void } | null;
+		nextPlay?: { label: string; summary?: string; onPlay: () => void } | null;
 		onShare: (action: ShareAction, format: ShareFormat, model: ShareRenderModel) => void;
 		publication: SharePublication | null;
 		sharing: boolean;
@@ -102,6 +102,8 @@
 		stadiumStandings = null,
 		onDailyName
 	}: Props = $props();
+	const uid = $props.id();
+	const playedEvent = $derived(draft.theme ? themeOf(draft.theme) : null);
 	const grade = $derived(seasonGrade(result.wins, result.losses));
 	// Head-to-head setup opens with this team already in place; only the opponent is left to choose.
 	const headToHeadHref = $derived(`/seasons${seriesHash({
@@ -246,7 +248,7 @@
 
 <svelte:window onkeydown={handKeys} />
 
-<section class="results" aria-labelledby="results-heading">
+<section class="results" class:event-next={!!nextPlay?.summary} aria-labelledby="results-heading">
 	{#if challenge}
 		<aside class="challenge-offer" aria-labelledby="challenge-offer-heading">
 			<div>
@@ -257,9 +259,10 @@
 	{/if}
 	<ResultsScoreboard wins={result.wins} losses={result.losses} bind:heading={resultsHeading} busy={sharing}>
 		{#snippet badge()}
-			{#if draft.daily}<p class="daily-stamp">{draft.theme ? 'Event' : 'Daily'} <span>{draft.theme ? `${themeOf(draft.theme).name} · ${dailyLabel(draft.daily)}` : dailyLabel(draft.daily)}</span></p>{/if}
+			{#if draft.daily}<p class="daily-stamp">{playedEvent ? 'Event' : 'Daily'} <span>{playedEvent ? `${playedEvent.name} · ${dailyLabel(draft.daily)}` : dailyLabel(draft.daily)}</span></p>{/if}
 		{/snippet}
 		{#snippet record()}
+			{#if playedEvent}<p class="played-event-rules">{playedEvent.summary}</p>{/if}
 			{#if phrase}<SeasonClipping {phrase} />{/if}
 			<ResultsGrades wins={result.wins} {grade} {rosterGrade} {expected} {scouting} />
 			<dl class="season-ledger">
@@ -297,12 +300,14 @@
 					<button class="primary" type="button" disabled={sharing} onclick={() => onShare('challenge', quickFormat, shareModel)}>{sharing ? 'Preparing…' : 'Challenge a friend'}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 11l6-6M6 5h5v5"></path></svg></button>
 					<a class="button secondary dock-h2h" href={headToHeadHref}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 5.5h9l-2.5-2.5M13 10.5H4l2.5 2.5"></path></svg><span>Head-to-head</span></a>
 				</div>
-				<button class="dock-new-draft" type="button" onclick={nextPlay?.onPlay ?? onNew}><span>{nextPlay?.label ?? 'New draft'}</span><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button>
+				<button class="dock-new-draft" type="button" aria-describedby={nextPlay?.summary ? `${uid}-dock-rules` : undefined} onclick={nextPlay?.onPlay ?? onNew}><span>{nextPlay?.label ?? 'New draft'}</span><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button>
+				{#if nextPlay?.summary}<p class="next-event-rules dock-rules" id="{uid}-dock-rules">{nextPlay.summary}</p>{/if}
 			</div>
 			<div class="more-actions">
 				<a class="button" href={headToHeadHref}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 5.5h9l-2.5-2.5M13 10.5H4l2.5 2.5"></path></svg>Head-to-head with this team</a>
-				{#if nextPlay}<button class="next-play" type="button" onclick={nextPlay.onPlay}>{nextPlay.label}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button>
+				{#if nextPlay}<button class="next-play" type="button" aria-describedby={nextPlay.summary ? `${uid}-next-rules` : undefined} onclick={nextPlay.onPlay}>{nextPlay.label}<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button>
 				{:else}<button class="new-draft" type="button" onclick={onNew}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.5v9M3.5 8h9"></path></svg>New draft</button>{/if}
+				{#if nextPlay?.summary}<p class="next-event-rules" id="{uid}-next-rules">{nextPlay.summary}</p>{/if}
 			</div>
 			<ResultsReward {reward} {ownSeason} />
 		{/snippet}
@@ -441,8 +446,12 @@
 	.daily-stamp span { color: var(--text); }
 	.share-shortcuts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 	.dock-chips { display: contents; }
-	.share-shortcuts .dock-h2h, .share-shortcuts .dock-new-draft { display: none; }
+	.share-shortcuts .dock-h2h, .share-shortcuts .dock-new-draft, .dock-rules { display: none; }
 	:global(.score-actions) .more-actions button.next-play { border-color: color-mix(in oklch, var(--accent) 40%, var(--border)); color: var(--accent); }
+	:global(.score-actions) .more-actions button.next-play[aria-describedby] { white-space: normal; }
+	.played-event-rules, .next-event-rules { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.35; }
+	.played-event-rules { flex-basis: 100%; }
+	.more-actions .next-event-rules { grid-column: 1 / -1; max-width: 38ch; }
 	.share-shortcuts button { min-height: 3rem; }
 	.share-shortcuts .secondary { border-color: var(--border-strong, var(--border)); }
 	/* Wide screens set the 2×2 awards beside the share panel; narrower ones stack them. */
@@ -531,6 +540,7 @@
 	@media (max-width: 40rem) {
 		/* The fixed thumb dock never covers the last item; the site footer keeps its own clearance. */
 		.results { gap: var(--space-6); padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+		.results.event-next { padding-bottom: calc(13rem + env(safe-area-inset-bottom)); }
 		.standing-card {
 			padding: var(--space-4);
 			border-radius: 12px;
@@ -587,6 +597,7 @@
 			color: var(--text);
 		}
 		.share-shortcuts .dock-h2h { display: inline-flex; text-decoration: none; }
+		.dock-rules { display: block; padding-inline: var(--space-4); }
 		.share-shortcuts .dock-new-draft {
 			display: flex;
 			align-items: center;

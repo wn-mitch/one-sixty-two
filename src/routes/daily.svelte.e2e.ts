@@ -1,9 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { dailyDate, dailyLabel, dailyStadium } from '../lib/game/daily.ts';
+import { dailyDate, dailyLabel, dailyStadium, eventTheme } from '../lib/game/daily.ts';
 import { availableCandidates, commitPick, createDailyDraft, legalSlots, rollDraft } from '../lib/game/draft.ts';
 import { encodeReplay, storeReplay } from '../lib/game/share.ts';
 import { MONTHLY_BOARD_SIZE, monthOf } from '../lib/game/monthly.ts';
 import { SLOTS, type Draft, type Manifest } from '../lib/game/types.ts';
+import { theme } from '../lib/game/themes.ts';
 import { currentManifest, deviceRows, openPack, runDeviceSql } from './draft-test-fixtures.ts';
 
 test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
@@ -276,7 +277,10 @@ test('a finished daily pays two tokens, carries its stamp, joins the standings, 
  const actions = page.locator('.scoreboard');
  await expect(actions.getByRole('button', { name: 'New draft', exact: true })).toHaveCount(0);
  await expect(actions.getByRole('button', { name: 'Play today’s daily', exact: true })).toHaveCount(0);
- await actions.getByRole('button', { name: 'Play today’s event', exact: true }).click();
+ const event = theme(eventTheme(date));
+ const playEvent = actions.getByRole('button', { name: `Play ${event.name}`, exact: true });
+ await expect(playEvent).toHaveAccessibleDescription(event.summary);
+ await playEvent.click();
  await expect(page.locator('#results-heading')).toHaveCount(0);
  await expect.poll(() => deviceRows(page, 'SELECT kind FROM daily_runs WHERE date = ? ORDER BY kind', [date])).toEqual([{ kind: 'classic' }, { kind: 'event' }]);
 
@@ -324,6 +328,42 @@ test('opening someone else’s daily replay leaves this device’s teams, reward
   await expect(page.locator('#results-heading')).toHaveCount(0);
   await expect(page.getByRole('dialog').or(page.locator('.foil-pack')).first()).toBeVisible({ timeout: 30_000 });
  }
+});
+
+test('an older event replay explains its rules and offers today’s event', async ({ page, request, baseURL }, testInfo) => {
+ const manifest = await currentManifest(request);
+ const theirs = completeDaily(manifest, '2026-12-22', 'event');
+ const origin = baseURL!;
+ const { id } = await storeReplay(theirs, origin, (input, init) => fetch(input, { ...init, headers: { ...init?.headers, origin } }));
+ await page.clock.setFixedTime(new Date('2026-12-23T16:00:00Z'));
+ await page.goto(`/r/${id}`);
+ const scoreboard = page.locator('.scoreboard');
+ await expect(scoreboard.getByText('Only teams whose city or name starts with A, B, C, D or F.')).toBeVisible({ timeout: 60_000 });
+ const play = scoreboard.getByRole('button', { name: 'Play Champagne Showers', exact: true });
+ const rules = 'Only seasons from World Series winners.';
+ await expect(play).toHaveAccessibleDescription(rules);
+ await page.screenshot({ path: testInfo.outputPath('event-results-phone.png') });
+ await page.setViewportSize({ width: 1280, height: 800 });
+ await expect(play).toBeVisible();
+ await page.screenshot({ path: testInfo.outputPath('event-results-desktop.png') });
+ await page.setViewportSize({ width: 390, height: 844 });
+ await play.click();
+ const namePrompt = page.getByRole('dialog');
+ await namePrompt.getByRole('button', { name: /anonymous/i }).click();
+ const draft = page.getByRole('region', { name: 'Make your next pick' });
+ await expect(draft.getByText(rules)).toBeVisible();
+ await expect(draft.getByRole('button', { name: 'Open next pack' })).toBeInViewport();
+ await page.screenshot({ path: testInfo.outputPath('event-draft-phone.png') });
+ await openPack(page);
+ const disclosure = page.getByText('Champagne Showers Rules', { exact: true });
+ await expect(draft.getByText(rules)).toHaveCount(0);
+ await disclosure.click();
+ await expect(disclosure.locator('..').getByText(rules)).toBeVisible();
+ await page.screenshot({ path: testInfo.outputPath('event-draft-rules-phone.png') });
+ await page.setViewportSize({ width: 1280, height: 800 });
+ await disclosure.click();
+ await expect(disclosure.locator('..').getByText(rules)).toBeVisible();
+ await page.screenshot({ path: testInfo.outputPath('event-draft-desktop.png') });
 });
 
 test('the event daily shows the verified season’s four WAR leaders and links back to results', async ({ page, request }, testInfo) => {

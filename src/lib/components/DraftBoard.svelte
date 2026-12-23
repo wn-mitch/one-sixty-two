@@ -2,7 +2,7 @@
  import { onMount, tick, untrack, type Snippet } from 'svelte';
  import { canReopenPacks, extraPackAllowance, extraPacksLeft, maxPacks, rollYears } from '../game/draft.ts';
  import type { BoardSource } from '../game/board-source.ts';
- import { isBustTheme } from '../game/themes.ts';
+ import { isBustTheme, theme } from '../game/themes.ts';
  import { HITTER_SLOTS, compareId, isJackpot, type Draft, type FieldSlot, type HitterSlot, type Manifest, type Profile } from '../game/types.ts';
  import { loadMedia } from '../media/client.ts';
  import type { MediaManifest } from '../media/types.ts';
@@ -52,6 +52,7 @@
   caption?: Snippet<[Profile]>;
  } = $props();
  const draft = $derived(classic?.draft);
+ const event = $derived(draft?.theme ? theme(draft.theme) : null);
  const uid = $props.id();
  let wide = $state(false);
  // An iPhone Duo fold splits the board: cards and header on the left pane, the field on the right.
@@ -834,10 +835,19 @@
   <div class="pile-status">{@render pile.status()}</div>
  {/if}
 {/snippet}
+{#snippet eventRules()}
+ {#if event}
+  <details class="event-rules">
+   <summary><strong>{event.name}</strong> <span>Rules</span></summary>
+   <p>{event.summary}</p>
+  </details>
+ {/if}
+{/snippet}
  {#if wide}
   <header class="draft-header" bind:offsetHeight={headerHeight}>
    <div class="header-lead">
    <a class="wordmark" href="/" aria-label="162-0 home"><span class="mark" aria-hidden="true"></span>162-0</a>
+   {@render eventRules()}
    {@render reveal()}
    {@render rerollControl()}
    {#if (roll && !(dealing && !dealtArrived)) || (pile && phase === 'choosing')}<p class="eyebrow header-pick">Pick {source.pickNumber} of {pickTotal}</p>{/if}
@@ -854,6 +864,7 @@
  <!-- Phones keep the roll and the field together in one sticky bar above the pool. -->
  <div class="draft-toolbar">
   {#if !wide}
+   {@render eventRules()}
    {@render reveal()}
    {@render rerollControl()}
    <button type="button" class="secondary open-field" aria-label={`Open your field, ${picked} of ${pickTotal} picked`} onclick={event => { trigger = event.currentTarget; sheetTab = 'field'; sheetOpen = true; }}>
@@ -878,6 +889,7 @@
  <div class="board-columns">
   <section class="draft-browser" aria-label="Make your next pick" inert={leaving}>
    {#if classic && draft && draft.picks.length === 0 && (phase === 'ready' || dealing)}
+    {#if event}<p class="opening-event-rules">{event.summary}</p>{/if}
     <GuideTip step="pack" anchor={() => visible('.foil-pack')} text="You get one pick. Look through the whole pack before you decide." />
    {:else if classic && draft && showingCandidates && draft.picks.length === 0}
     <GuideTip step="card" anchor={() => visible('.candidate-card')} text={source.blind
@@ -936,6 +948,14 @@
  .draft-board, .draft-browser { min-width: 0; }
  /* Holds the fading copy of the pool when a pack is added; the foil pack shows above it. */
  .draft-browser { position: relative; }
+ .event-rules { position: relative; min-width: 0; font-size: var(--text-sm); }
+ .event-rules summary { align-content: center; min-height: 44px; cursor: pointer; color: var(--accent); line-height: 1.25; }
+ .event-rules summary span { margin-inline-start: var(--space-1); color: var(--muted); text-decoration: underline; }
+ .event-rules p, .opening-event-rules { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.35; }
+ .event-rules p { padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); }
+ .opening-event-rules { padding-block: var(--space-2); }
+ .draft-toolbar > .event-rules { flex: 1 1 100%; }
+ .wide .event-rules p { position: absolute; top: 100%; left: 0; width: 16rem; }
  .draft-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; position: sticky; top: 0; z-index: 5; background: var(--background); padding-block: .5rem; padding-inline: var(--clear-top-left, 0px) var(--clear-top-right, 0px); }
  .open-field { flex: none; display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding-inline: .75rem; white-space: nowrap; }
  .field-count { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
